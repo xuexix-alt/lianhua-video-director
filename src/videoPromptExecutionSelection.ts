@@ -2,6 +2,7 @@ import type { AppSettings, Project, Storyboard } from './types';
 import { chapterIdForStoryboard, chapterWorkspace } from './chapters';
 import { emptyVideoDraft, readVideoDirectorChapterDraft } from './videoDirectorDraft';
 import { videoConfiguredApiState } from './videoGenerationSource';
+import { resolveComfyVideoWorkflow } from './videoWorkflowSelection';
 import { buildVideoPromptExecutionContext } from './videoPromptExecutionContext';
 
 /** Describe the already selected destination; authoring never probes or changes it. */
@@ -27,7 +28,6 @@ export function videoPromptExecutionForStoryboard(project: Project, settings: Ap
     && snapshot.draft.workflowId === draft.workflowId && snapshot.draft.apiProfileId === draft.apiProfileId
     && snapshot.draft.runningHubWorkflowId === draft.runningHubWorkflowId ? snapshot.connection : undefined;
   const api = videoConfiguredApiState(settings, draft, frozen?.backend === 'api' ? frozen.api : undefined).api;
-  const workflow = frozen?.backend === 'comfyui' ? frozen.workflow : settings.comfyuiVideo?.workflows.find((entry) =>
-    entry.id === (draft.workflowId || settings.comfyuiVideo?.activeWorkflowId));
+  const workflow = frozen?.backend === 'comfyui' ? frozen.workflow : resolveComfyVideoWorkflow(settings.comfyuiVideo, draft.workflowId);
   return buildVideoPromptExecutionContext({ backend: draft.backend, api, workflow, parameters });
 }

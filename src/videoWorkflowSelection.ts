@@ -1,4 +1,5 @@
 import type { ComfyVideoConfig, ComfyVideoWorkflowPreset } from './videoGenerationTypes';
+import { withComfyEasyH3Media } from './comfyuiVideo';
 
 /** An explicit destination never silently falls through to another workflow. */
 export const resolveComfyVideoWorkflow = (
@@ -6,9 +7,9 @@ export const resolveComfyVideoWorkflow = (
   workflowId?: string | null,
 ): ComfyVideoWorkflowPreset | undefined => {
   if (!config) return undefined;
-  if (workflowId) return config.workflows.find((workflow) => workflow.id === workflowId);
-  if (config.activeWorkflowId === undefined) return config.workflows[0];
-  return config.workflows.find((workflow) => workflow.id === config.activeWorkflowId);
+  const selectedId = workflowId || config.activeWorkflowId;
+  const workflow = selectedId === undefined ? config.workflows[0] : config.workflows.find((item) => item.id === selectedId);
+  return workflow && withComfyEasyH3Media(workflow);
 };
 
 /** Restore editable forms from the explicitly selected current connection.

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Project, ReferenceAsset, VideoTaskApiConfig } from '../types';
-import type { VideoGenerationDraft } from '../videoGenerationTypes';
+import type { ComfyVideoWorkflowPreset, VideoGenerationDraft } from '../videoGenerationTypes';
 import type { AudioRetainMode, FrozenVideoAudioReference, ProjectVoicePresets, VideoAudioReference, VideoAudioTarget, VideoVoicePreset } from '../videoAudioTypes';
 import { audioRetainModes, isVideoDirectorAudio, resolveVideoAudioReferences, validateVideoAudioReferences, videoAudioBindingId, videoAudioCharacterPreset, videoAudioSpeakingCharacterIds, videoAudioTargetLabel } from '../videoAudioReferences';
 import { videoAudioCapability, videoAudioTextConstraintState } from '../videoAudioCapabilities';
@@ -56,6 +56,7 @@ export interface VideoAudioReferenceEditorProps {
   project: Project;
   draft: VideoGenerationDraft;
   api?: AudioApi;
+  workflow?: Pick<ComfyVideoWorkflowPreset, 'mapping'>;
   scope: string;
   disabled?: boolean;
   frozenAudios?: FrozenVideoAudioReference[];
@@ -64,19 +65,19 @@ export interface VideoAudioReferenceEditorProps {
 }
 
 /** Viewing the collapsed editor never changes project inheritance or task provenance. */
-export function VideoAudioReferenceEditor({ project, draft, api, scope, disabled = false, frozenAudios, onChange, onImportAudio }: VideoAudioReferenceEditorProps) {
+export function VideoAudioReferenceEditor({ project, draft, api, workflow, scope, disabled = false, frozenAudios, onChange, onImportAudio }: VideoAudioReferenceEditorProps) {
   const selectedApi = draft.backend === 'api' ? api : undefined;
-  const capability = useMemo(() => videoAudioCapability(selectedApi, draft.backend), [selectedApi, draft.backend]);
+  const capability = useMemo(() => videoAudioCapability(selectedApi, draft.backend, workflow), [selectedApi, draft.backend, workflow]);
   const capacity = capability.capacity;
   const hasSamples = useMemo(() => project.characters.some((character) => Boolean(videoAudioCharacterPreset(project, character.id))), [project.characters, project.voicePresets]);
   const speakingIds = useMemo(() => capacity || hasSamples ? videoAudioSpeakingCharacterIds(project, draft) : [], [project, draft, capacity, hasSamples]);
-  const references = useMemo(() => resolveVideoAudioReferences(project, draft, selectedApi, speakingIds), [project, draft, selectedApi, speakingIds]);
+  const references = useMemo(() => resolveVideoAudioReferences(project, draft, selectedApi, speakingIds, workflow), [project, draft, selectedApi, speakingIds, workflow]);
   const assets = useMemo(() => project.assets.filter(isVideoDirectorAudio), [project.assets]);
   const mode = draft.audioSelectionMode || (draft.audioReferences?.length || draft.reuseTaskId ? 'override' : 'project');
   const activeFrozen = draft.reuseTaskId ? frozenAudios : undefined;
   const textConstraints = useMemo(() => videoAudioTextConstraintState(draft.prompt), [draft.prompt]);
   const inheritedSamples = useMemo(() => speakingIds.filter((id) => Boolean(videoAudioCharacterPreset(project, id))).length, [project, speakingIds]);
-  const issues = useMemo(() => validateVideoAudioReferences(project, { ...draft, audioReferences: references }, selectedApi, activeFrozen), [project, draft, references, selectedApi, activeFrozen]);
+  const issues = useMemo(() => validateVideoAudioReferences(project, { ...draft, audioReferences: references }, selectedApi, activeFrozen, workflow), [project, draft, references, selectedApi, activeFrozen, workflow]);
   const { importing, importError, importAudio } = useAudioImport(onImportAudio);
   const patchReferences = (next: VideoAudioReference[]) => onChange({ audioSelectionMode: 'override', audioReferences: next, reuseTaskId: undefined });
   const changeMode = (next: 'project' | 'override' | 'none') => onChange({
@@ -91,7 +92,7 @@ export function VideoAudioReferenceEditor({ project, draft, api, scope, disabled
   const chooseAsset = (slotIndex: number, assetId: string) => {
     if (!assetId) { patchReferences(references.filter((reference) => reference.slotIndex !== slotIndex)); return; }
     const index = references.findIndex((reference) => reference.slotIndex === slotIndex);
-    const bindingId = videoAudioBindingId(selectedApi, slotIndex);
+    const bindingId = videoAudioBindingId(selectedApi, slotIndex, draft.backend === 'comfyui' ? workflow : undefined);
     if (index >= 0) {
       replaceSlot(slotIndex, { assetId, bindingId });
     } else {

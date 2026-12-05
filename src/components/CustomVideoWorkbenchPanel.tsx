@@ -116,7 +116,7 @@ export function CustomVideoWorkbenchPanel({ project, settings, controller, draft
     : api?.provider === 'runninghub' ? api.runningHubImageRoles?.length
       : api?.provider === 'rh_web' ? api.rhWebFields?.filter((field) => field.bind === 'image').length
         : api?.provider === 'minimax_h3' ? h3Keyframe ? 2 : 9 : api?.provider === 'minimax' ? 2 : getVideoApiImageCapacity(api)?.maxCount;
-  const audioCapability = videoAudioCapability(api, draft.backend);
+  const audioCapability = videoAudioCapability(api, draft.backend, workflow);
   const audioCapacity = api?.provider === 'minimax_h3' ? 3 : api?.provider === 'rh_web'
     ? api.rhWebFields?.filter((field) => field.bind === 'audio').length || 0 : audioCapability.capacity;
   const audioAssets = project.assets.filter(isVideoDirectorAudio);
@@ -384,8 +384,7 @@ export function CustomVideoWorkbenchPanel({ project, settings, controller, draft
         <p className="custom-video-note">只使用此处明确选择的音频；不继承项目声音预设。音色及原音的使用效果由模型或工作流决定。</p>
         <div className="custom-video-audio-grid">{Array.from({ length: Math.max(audioCapacity, ...(draft.audioReferences || []).map((reference) => reference.slotIndex + 1), 0) }, (_, slotIndex) => {
           const reference = draft.audioReferences?.find((item) => item.slotIndex === slotIndex);
-          const bindingId = api?.provider === 'minimax_h3' ? `minimax-h3-audio-${slotIndex + 1}`
-            : api?.provider === 'rh_web' ? `rh-web-audio-${slotIndex + 1}` : videoAudioBindingId(api, slotIndex);
+          const bindingId = videoAudioBindingId(api, slotIndex, draft.backend === 'comfyui' ? workflow : undefined);
           const asset = reference && audioAssets.find((item) => item.id === reference.assetId);
           return <label key={slotIndex} className="field"><span>音频槽 {slotIndex + 1}</span><select aria-label={`自定义参考音频 ${slotIndex + 1}`} value={reference?.assetId || ''} onChange={(event) => {
             const references = (draft.audioReferences || []).filter((item) => item.slotIndex !== slotIndex);

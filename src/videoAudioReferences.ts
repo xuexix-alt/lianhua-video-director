@@ -1,8 +1,9 @@
 import type { Project, ReferenceAsset, VideoTaskApiConfig } from './types';
 import { isReelBoxVideoApi } from './reelBoxVideoApi';
-import type { VideoGenerationDraft } from './videoGenerationTypes';
+import type { ComfyVideoWorkflowPreset, VideoGenerationDraft } from './videoGenerationTypes';
 import type { AudioRetainMode, FrozenVideoAudioReference, ProjectVoicePresets, VideoAudioReference, VideoAudioTarget, VideoVoicePreset } from './videoAudioTypes';
 import { sourceContentHash } from './sourceIntegrity';
+import { comfyEasyH3AudioCapacity, comfyEasyH3ReferenceNumbers } from './comfyuiVideo';
 import { videoAudioCapability } from './videoAudioCapabilities';
 import { maskVideoPictureReferenceLiterals } from './videoPictureReferences';
 import { cleanSeedanceReferenceClaims } from './seedanceReferenceClaims';
@@ -21,8 +22,12 @@ export const videoAudioMappedFields = (api: AudioApi) => api?.provider === 'runn
   ? (Array.isArray(api.runningHubMappedFields) ? api.runningHubMappedFields : []).filter((field) => field?.kind === 'audio'
     && typeof field.nodeId === 'string' && field.nodeId.trim() && typeof field.fieldName === 'string' && field.fieldName.trim()
     && Number.isSafeInteger(field.audioIndex) && field.audioIndex! >= 0).sort((a, b) => a.audioIndex! - b.audioIndex!) : [];
-export const videoAudioSlotCount = (api: AudioApi): number => videoAudioCapability(api).capacity;
-export const videoAudioBindingId = (api: AudioApi, slotIndex: number): string => {
+type AudioWorkflow = Pick<ComfyVideoWorkflowPreset, 'mapping'>;
+
+export const videoAudioSlotCount = (api: AudioApi, workflow?: AudioWorkflow): number => comfyEasyH3AudioCapacity(workflow) || videoAudioCapability(api).capacity;
+export const videoAudioBindingId = (api: AudioApi, slotIndex: number, workflow?: AudioWorkflow): string => {
+  const media = workflow?.mapping.easyH3Media;
+  if (media) return JSON.stringify([media.nodeId, 'audio_' + String(slotIndex + 1)]);
   if (isReelBoxVideoApi(api)) return `reelbox-audio-${slotIndex + 1}`;
   if (api?.provider === 'minimax_h3') return `minimax-h3-audio-${slotIndex + 1}`;
   if (api?.provider === 'rh_web') return `rh-web-audio-${slotIndex + 1}`;
@@ -137,16 +142,17 @@ export const videoAudioSpeakingCharacterIds = (project: Project, draft: VideoGen
   return project.characters.filter((character) => (directIds.size ? directIds : ids).has(character.id)).map((character) => character.id);
 };
 
-export const resolveVideoAudioReferences = (project: Project, draft: VideoGenerationDraft, api: AudioApi, speakingCharacterIds?: readonly string[]): VideoAudioReference[] => {
+export const resolveVideoAudioReferences = (project: Project, draft: VideoGenerationDraft, api: AudioApi, speakingCharacterIds?: readonly string[], workflow?: AudioWorkflow): VideoAudioReference[] => {
+  if (draft.backend !== 'comfyui') workflow = undefined;
   if (draft.audioSelectionMode === 'none') return [];
   if (draft.origin === 'custom' && draft.promptMode === 'raw') return structuredClone(draft.audioReferences || []);
   if (draft.reuseTaskId || draft.audioSelectionMode === 'override' || !draft.audioSelectionMode && draft.audioReferences?.length) return structuredClone(draft.audioReferences || []);
-  if (!videoAudioSlotCount(api)) return [];
+  if (!videoAudioSlotCount(api, workflow)) return [];
   const presets = project.voicePresets;
   const references: VideoAudioReference[] = [];
   const add = (assetId: string, target: VideoAudioTarget, retainMode: AudioRetainMode = 'reference', notes?: string) => {
     const slotIndex = references.length;
-    references.push({ bindingId: videoAudioBindingId(api, slotIndex), slotIndex, assetId, target, retainMode, ...(notes ? { notes } : {}) });
+    references.push({ bindingId: videoAudioBindingId(api, slotIndex, workflow), slotIndex, assetId, target, retainMode, ...(notes ? { notes } : {}) });
   };
   for (const id of speakingCharacterIds || videoAudioSpeakingCharacterIds(project, draft)) {
     const preset = videoAudioCharacterPreset(project, id);
@@ -171,22 +177,23 @@ export const videoAudioCharacterPreset = (project: Project, characterId: string)
   return profile?.referenceAssetId ? { assetId: profile.referenceAssetId, retainMode: 'reference', ...(profile.notes ? { notes: profile.notes } : {}) } : undefined;
 };
 
-export const validateVideoAudioReferences = (project: Project, draft: VideoGenerationDraft, api: AudioApi, frozenAudios?: readonly FrozenVideoAudioReference[]): string[] => {
+export const validateVideoAudioReferences = (project: Project, draft: VideoGenerationDraft, api: AudioApi, frozenAudios?: readonly FrozenVideoAudioReference[], workflow?: AudioWorkflow): string[] => {
+  if (draft.backend !== 'comfyui') workflow = undefined;
   const references = draft.audioReferences || [];
   if (!references.length) return [];
   const issues: string[] = [];
-  const capability = videoAudioCapability(api, draft.backend);
+  const capability = videoAudioCapability(api, draft.backend, workflow);
   if (capability.status !== 'supported') return [capability.reason];
   const authored = stripVideoAudioPromptBinding(draft.prompt, draft.audioReferenceBinding);
-  if (isSeedanceAudioDraft(draft, authored) && !seedanceAudioSection(authored)) issues.push('当前 Seedance 稿无法唯一定位“参考素材与职责”章节，请先确认原稿；参考音频用途尚未写入。');
-  const capacity = videoAudioSlotCount(api);
+  if (!workflow?.mapping.easyH3Media?.hasRefMods && isSeedanceAudioDraft(draft, authored) && !seedanceAudioSection(authored)) issues.push('当前 Seedance 稿无法唯一定位“参考素材与职责”章节，请先确认原稿；参考音频用途尚未写入。');
+  const capacity = capability.capacity;
   const occupied = new Set<number>();
   for (const reference of references) {
     const slot = reference.slotIndex;
     if (!Number.isSafeInteger(slot) || slot < 0 || slot >= capacity) { issues.push(`音频槽 ${slot + 1} 超出当前工作流的 ${capacity} 个输入，请调整本段声源。`); continue; }
     if (occupied.has(slot)) issues.push(`音频槽 ${slot + 1} 重复绑定。`);
     occupied.add(slot);
-    if (reference.bindingId !== videoAudioBindingId(api, slot)) issues.push(`音频槽 ${slot + 1} 的工作流节点已变化，请重新选择本段音频映射。`);
+    if (reference.bindingId !== videoAudioBindingId(api, slot, workflow)) issues.push(`音频槽 ${slot + 1} 的工作流节点已变化，请重新选择本段音频映射。`);
     const frozen = frozenAudios?.find((entry) => entry.bindingId === reference.bindingId && entry.assetId === reference.assetId && entry.slotIndex === slot);
     const asset = project.assets.find((entry) => entry.id === reference.assetId);
     if (!frozen && (!asset || !isVideoDirectorAudio(asset) || asset.missing)) issues.push(`音频槽 ${slot + 1} 的文件不可用，请重新选择。`);
@@ -221,17 +228,17 @@ const audioLiteral = (text: string): string => text.replace(/[\r\n\t]+/gu, ' ').
   .replace(/<(\/?(?:Audio|Subject|Picture|Video)\s*\d*)>/gu, '〈$1〉').trim();
 
 /** Image serialization runs first; this renderer changes only the submitted draft. */
-export const prepareVideoAudioDraft = (project: Project, draft: VideoGenerationDraft, api: AudioApi): VideoGenerationDraft => {
+export const prepareVideoAudioDraft = (project: Project, draft: VideoGenerationDraft, api: AudioApi, workflow?: AudioWorkflow): VideoGenerationDraft => {
   if (draft.reuseTaskId) return draft;
   if (draft.origin === 'custom' && draft.promptMode === 'raw') {
-    return { ...draft, audioReferences: resolveVideoAudioReferences(project, draft, api), audioReferenceBinding: undefined };
+    return { ...draft, audioReferences: resolveVideoAudioReferences(project, draft, api, undefined, workflow), audioReferenceBinding: undefined };
   }
-  const references = resolveVideoAudioReferences(project, draft, api);
-  return renderVideoAudioDraft(project, { ...draft, audioReferences: references }, api);
+  const references = resolveVideoAudioReferences(project, draft, api, undefined, workflow);
+  return renderVideoAudioDraft(project, { ...draft, audioReferences: references }, api, workflow);
 };
 
 /** Re-render a frozen selection after image rebinding; never resolve current project presets. */
-export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDraft, _api?: AudioApi): VideoGenerationDraft => {
+export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDraft, _api?: AudioApi, workflow?: AudioWorkflow): VideoGenerationDraft => {
   if (draft.reuseTaskId) return draft;
   if (draft.origin === 'custom' && draft.promptMode === 'raw') return { ...draft, audioReferenceBinding: undefined };
   const references = draft.audioReferences || [];
@@ -241,18 +248,23 @@ export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDr
     ? { ...draft, prompt: basePrompt, audioReferences: [], audioReferenceBinding: undefined,
       ...(draft.source ? { source: { ...draft.source, promptFingerprint: sourceContentHash(basePrompt) } } : {}) }
     : draft.audioReferences?.length || draft.audioSelectionMode === 'none' ? { ...draft, audioReferences: [] } : draft;
+  const media = draft.backend === 'comfyui' ? workflow?.mapping.easyH3Media : undefined;
+  const numbers = media ? comfyEasyH3ReferenceNumbers(media, 'audio', references.map((reference) => reference.slotIndex))
+    : references.map((reference) => reference.slotIndex + 1);
+  if (!numbers) return { ...draft, prompt: basePrompt, audioReferenceBinding: undefined,
+    ...(draft.source ? { source: { ...draft.source, promptFingerprint: sourceContentHash(basePrompt) } } : {}) };
   const english = draft.source?.language === 'en';
   const h3Binding = draft.h3ReferenceBinding;
   const identities = (basePrompt === h3Binding?.renderedPrompt ? h3Binding.executionIdentities : undefined)?.characters
     || h3Binding?.identities.characters || [];
-  const entries = references.map((reference) => {
+  const entries = references.map((reference, index) => {
     const targetCharacterId = reference.target.kind === 'character' ? reference.target.characterId : undefined;
     const identity = targetCharacterId ? identities.find((entry) => entry.characterId === targetCharacterId) : undefined;
     const target = audioLiteral(videoAudioTargetLabel(project, reference.target));
     const speaker = identity?.speakerToken ? ` (${identity.speakerToken.replace(/^[（(]|[）)]$/gu, '')})` : '';
     const mode = reference.retainMode;
     const use = `${audioUse(mode, english)}${reference.notes?.trim() ? ` ${audioLiteral(reference.notes)}` : ''}`;
-    return { reference, target, speaker, use, character: targetCharacterId ? project.characters.find((entry) => entry.id === targetCharacterId) : undefined, identity };
+    return { reference, number: numbers[index], target, speaker, use, character: targetCharacterId ? project.characters.find((entry) => entry.id === targetCharacterId) : undefined, identity };
   });
   const newline = basePrompt.includes('\r\n') ? '\r\n' : '\n';
   const insertions: NonNullable<NonNullable<VideoGenerationDraft['audioReferenceBinding']>['insertions']> = [];
@@ -262,8 +274,8 @@ export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDr
   if (definition && detailed) {
     const subjectEnd = /^summary:/mu.exec(structural.slice(definition.index + definition[0].length));
     const subjects = basePrompt.slice(definition.index + definition[0].length, subjectEnd ? definition.index + definition[0].length + subjectEnd.index : detailed.index);
-    const lines = entries.filter(({ reference }) => !subjects.includes(`<Audio ${reference.slotIndex + 1}>`))
-      .map(({ reference, target, speaker, use }) => `<Audio ${reference.slotIndex + 1}> → ${target}${speaker}; ${reference.retainMode}: ${use}`);
+    const lines = entries.filter(({ number }) => !subjects.includes(`<Audio ${number}>`))
+      .map(({ reference, number, target, speaker, use }) => `<Audio ${number}> → ${target}${speaker}; ${reference.retainMode}: ${use}`);
     if (lines.length) insertions.push({ at: definition.index + definition[0].length, text: `${newline}${lines.join(newline)}${newline}` });
     const descriptionStart = detailed.index + detailed[0].length;
     const end = /^overall_soundscape:/mu.exec(structural.slice(descriptionStart));
@@ -272,13 +284,13 @@ export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDr
     for (const [index, shot] of shots.entries()) {
       const shotBodyStart = descriptionStart + shot.index! + shot[0].length;
       const body = basePrompt.slice(shotBodyStart, index + 1 < shots.length ? descriptionStart + shots[index + 1].index! : descriptionStart + description.length);
-      const applicable = entries.filter(({ reference }) => !body.includes(`<Audio ${reference.slotIndex + 1}>`)).filter(({ reference, character, identity }) => reference.target.kind === 'character'
+      const applicable = entries.filter(({ number }) => !body.includes(`<Audio ${number}>`)).filter(({ reference, character, identity }) => reference.target.kind === 'character'
         ? labelledDialogue(body, [...(character ? [character.name, ...(character.aliases || [])] : []), ...(identity?.speakerToken ? [identity.speakerToken] : [])])
         : reference.target.kind === 'voiceover' ? /(?:旁白|画外旁白|narrator|voiceover)\s*(?:[:：]|(?:says?|说)\s*<d>)/iu.test(body)
           : /<sound>|音效|环境声|风声|水声|声响|\b(?:ambience|ambient|sound|wind|music)\b/iu.test(body));
       const cutHeader = /^\s*At \d{2}:[0-5]\d\.\d{3}\b[,，.:：]?/u.exec(body);
       if (applicable.length) insertions.push({ at: shotBodyStart + (cutHeader?.[0].length || 0),
-        text: ` ${english ? `Shot ${shot[1]} audio use` : `镜头 ${shot[1]} 音频用途`}：${applicable.map(({ reference, target }) => `${target} <Audio ${reference.slotIndex + 1}>`).join(english ? '; ' : '；')}${english ? '. Keep the existing dialogue and sound timing.' : '；沿用本镜原有对白与声音时序。'}` });
+        text: ` ${english ? `Shot ${shot[1]} audio use` : `镜头 ${shot[1]} 音频用途`}：${applicable.map(({ number, target }) => `${target} <Audio ${number}>`).join(english ? '; ' : '；')}${english ? '. Keep the existing dialogue and sound timing.' : '；沿用本镜原有对白与声音时序。'}` });
     }
   } else if (/^integrated_multimodal_description:/mu.test(basePrompt)) {
     // Keep the authored three-field prompt usable with the selected audio.
@@ -286,7 +298,7 @@ export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDr
   } else if (isSeedanceAudioDraft(draft, basePrompt)) {
     const section = seedanceAudioSection(basePrompt);
     if (section) {
-      const lines = entries.map(({ reference, target, use }) => `@Audio ${reference.slotIndex + 1}${english ? ': ' : '：'}${target}; ${reference.retainMode}: ${use}`);
+      const lines = entries.map(({ reference, number, target, use }) => `@Audio ${number}${english ? ': ' : '：'}${target}; ${reference.retainMode}: ${use}`);
       const sectionBody = basePrompt.slice(section.start, section.end);
       const current = cleanSeedanceReferenceClaims(sectionBody, { hasImages: draft.references.length > 0, hasAudio: true, hasVideo: Boolean(draft.videoReferences?.length) });
       // Record the exact replacement so clearing the voice selection restores
@@ -296,7 +308,7 @@ export const renderVideoAudioDraft = (project: Project, draft: VideoGenerationDr
     }
   } else {
     // Unstructured, non-H3 drafts keep the legacy single audio-note convention.
-    const lines = entries.map(({ reference, target, speaker, use }) => `${english ? 'Audio' : '音频'} ${reference.slotIndex + 1} <Audio ${reference.slotIndex + 1}> → ${target}${speaker}; ${reference.retainMode}: ${use}`);
+    const lines = entries.map(({ reference, number, target, speaker, use }) => `${english ? 'Audio' : '音频'} ${number} <Audio ${number}> → ${target}${speaker}; ${reference.retainMode}: ${use}`);
     insertions.push({ at: basePrompt.length, text: `${newline}${newline}${lines.join(' ')}` });
   }
   let renderedPrompt = basePrompt;

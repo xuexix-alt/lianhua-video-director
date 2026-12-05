@@ -54,7 +54,8 @@ export const videoH3MediaModeContract = (
   const boundaryOnly = images.length <= 2 && images.every((image) => image.role === 'first-frame' || image.role === 'last-frame')
     && images.filter((image) => image.role === 'first-frame').length <= 1
     && images.filter((image) => image.role === 'last-frame').length <= 1;
-  const mode: VideoH3MediaMode = !images.length && !audioCount && !videoCount ? 'base'
+  const refModsConnected = context.backend === 'comfyui' && context.workflow?.mapping.easyH3Media?.hasRefMods;
+  const mode: VideoH3MediaMode = refModsConnected ? 'full-reference' : !images.length && !audioCount && !videoCount ? 'base'
     : boundaryOnly && !audioCount && !videoCount ? 'keyframe' : 'full-reference';
   const protocol = readExistingH3PromptProtocol(draft.prompt);
   const authoredMode = !protocol ? 'unreadable' as const : protocol.sections[0] === 'subject_definitions' ? 'full-reference' as const : 'integrated' as const;

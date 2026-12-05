@@ -1,6 +1,7 @@
 import type { Project, ReferenceAsset, VideoTaskApiConfig } from './types';
 import type { ComfyVideoWorkflowPreset, VideoGenerationDraft } from './videoGenerationTypes';
 import type { VideoMotionReference } from './videoMotionTypes';
+import { comfyEasyH3ReferenceNumbers } from './comfyuiVideo';
 import { sourceContentHash } from './sourceContentHash';
 import { isReelBoxVideoApi, reelBoxReferenceMediaCapacity } from './reelBoxVideoApi';
 
@@ -80,7 +81,11 @@ export const renderVideoMotionDraft = (_project: Project, draft: VideoGeneration
     || capability.source === 'request-template' && /\{\{(?:videos|video_references)\}\}/u.test(context.api?.requestTemplate || '')) : [];
   if (!references.length) return { ...draft, prompt: basePrompt, videoReferences: [], videoReferenceBinding: undefined };
   const seedance = draft.source?.promptFormat === 'seedance';
-  const numbers = videoMotionReferenceNumbers(references, context);
+  const media = context.backend === 'comfyui' ? context.workflow?.mapping.easyH3Media : undefined;
+  const numbers = media ? comfyEasyH3ReferenceNumbers(media, 'video', references.map((reference) => reference.slotIndex))
+    : videoMotionReferenceNumbers(references, context);
+  if (!numbers) return { ...draft, prompt: basePrompt, videoReferences: references, videoReferenceBinding: undefined,
+    ...(draft.source ? { source: { ...draft.source, promptFingerprint: sourceContentHash(basePrompt) } } : {}) };
   const lines = references.map((reference, index) => `${seedance ? '@' : '<'}Video ${numbers[index]}${seedance ? '' : '>'} → Motion reference only: use the visible action timing, weight transfer and contact response where applicable to the authored actions. Keep the authored action order and counts; do not copy the clip's people, plot, camera edits or music.${reference.notes?.trim() ? ` Reference use: ${reference.notes.trim()}` : ''}`).join('\n');
   const section = seedance
     ? /^[ \t]*(?:#{1,6}[ \t]+)?(?:参考素材与职责|(?:References?|Reference materials?|Reference assets?) and responsibilities)[ \t]*(?:[:：][ \t]*|(?=\r?$))/imu.exec(basePrompt)

@@ -1,4 +1,4 @@
-import type { ComfyVideoInputBinding, ComfyVideoMapping, ComfyVideoWorkflowPreset, VideoGenerationRuntime, VideoImageReference } from './videoGenerationTypes';
+import type { ComfyEasyH3MediaMapping, ComfyVideoInputBinding, ComfyVideoMapping, ComfyVideoWorkflowPreset, VideoGenerationRuntime, VideoImageReference } from './videoGenerationTypes';
 import type { VideoGenerationTask } from './types';
 import { assertVideoReferenceSlots, videoReferenceSlotIndex } from './videoReferenceSlots';
 import { convertComfyUICanvasWorkflow, isComfyUICanvasWorkflow } from './comfyuiCanvas';
@@ -76,6 +76,105 @@ const preferredVideoOutput = (nodes: ComfyVideoNodeMap): [string, Node] | undefi
   return outputs.find(([id, node]) => id === '328' && /videocombine/iu.test(node.class_type))
     || (audioOutputs.length === 1 ? audioOutputs[0] : undefined)
     || (outputs.length === 1 ? outputs[0] : undefined);
+};
+
+const easyH3LoaderSpecs = {
+  image: { classType: 'LoadImage', input: 'image', capacity: 9 },
+  video: { classType: 'LoadVideo', input: 'file', capacity: 3 },
+  audio: { classType: 'LoadAudio', input: 'audio', capacity: 3 },
+} as const;
+type EasyH3MediaKind = keyof typeof easyH3LoaderSpecs;
+
+export const comfyEasyH3AudioCapacity = (workflow?: Pick<ComfyVideoWorkflowPreset, 'mapping'>): number =>
+  workflow?.mapping.easyH3Media ? easyH3LoaderSpecs.audio.capacity : 0;
+
+const easyH3Port = (kind: EasyH3MediaKind, slot: number): string => kind + '_' + String(slot + 1);
+const easyH3InputNames = (kind: EasyH3MediaKind): string[] =>
+  Array.from({ length: easyH3LoaderSpecs[kind].capacity }, (_, index) => easyH3Port(kind, index));
+
+const easyH3VideoMedia = new Map<string, ComfyEasyH3MediaMapping | undefined>();
+
+/** Effective slots are derived from the executable graph. The saved API JSON
+ * and user-authored bindings remain the source for managing or exporting it. */
+export const withComfyEasyH3Media = (workflow: ComfyVideoWorkflowPreset): ComfyVideoWorkflowPreset => {
+  if (workflow.mapping.easyH3Media) return workflow;
+  const identity = JSON.stringify([workflow.workflowJson, workflow.mapping.outputNodeId,
+    workflow.mapping.images, workflow.mapping.videos]);
+  if (!easyH3VideoMedia.has(identity)) {
+    if (easyH3VideoMedia.size >= 8) easyH3VideoMedia.delete(easyH3VideoMedia.keys().next().value!);
+    let media: ComfyEasyH3MediaMapping | undefined;
+    try {
+      const nodes = parseComfyVideoWorkflow(workflow.workflowJson);
+      const outputId = workflow.mapping.outputNodeId || preferredVideoOutput(nodes)?.[0];
+      const included = outputId ? ancestors(nodes, outputId) : new Set(Object.keys(nodes));
+      const setups = Object.entries(nodes).filter(([id, node]) => included.has(id) && node.class_type === 'FeiHouEasyH3Setup');
+      const setup = setups.length === 1 ? setups[0][1] : undefined;
+      const edge = setup?.inputs.h3_media;
+      const nodeId = connection(edge);
+      const inputs = nodeId && nodes[nodeId]?.class_type === 'FeiHouEasyH3Media' ? nodes[nodeId].inputs : undefined;
+      // The embedded gallery has its own ordering. Keep presets that use it,
+      // or that manually map a different path, on their existing input rules.
+      const hasGallery = setup && Object.entries(setup.inputs).some(([key, value]) =>
+        /^media_\d+$/u.test(key) && typeof value === 'string' && value.trim());
+      if (setup?.inputs.mode === 'reference' && nodeId && inputs && !hasGallery && (edge as unknown[])[1] === 0
+        && (['image', 'video'] as const).every((kind) => {
+          const bindings = (kind === 'image' ? workflow.mapping.images : workflow.mapping.videos) || [];
+          const spec = easyH3LoaderSpecs[kind];
+          return bindings.length <= spec.capacity && bindings.every((binding, slot) => {
+            const linked = connection(inputs[easyH3Port(kind, slot)]);
+            return linked === binding.nodeId && nodes[linked]?.class_type === spec.classType && binding.inputName === spec.input;
+          });
+        })) {
+        const defaultSlots = (kind: EasyH3MediaKind) => easyH3InputNames(kind).flatMap((name, slot) =>
+          connection(inputs[name]) ? [slot] : []);
+        media = { nodeId, hasRefMods: Boolean(connection(setup.inputs.refmods)),
+          defaultSlots: { image: defaultSlots('image'), video: defaultSlots('video'), audio: defaultSlots('audio') } };
+      }
+    } catch { /* Existing invalid or incomplete workflow drafts keep their configured mappings. */ }
+    easyH3VideoMedia.set(identity, media);
+  }
+  const media = easyH3VideoMedia.get(identity);
+  if (!media) return workflow;
+  const effectiveSlots = (kind: 'image' | 'video', bindings: readonly ComfyVideoInputBinding[] = []) =>
+    easyH3InputNames(kind).map((inputName, index) => bindings[index] || { nodeId: media.nodeId, inputName });
+  return { ...workflow, mapping: { ...workflow.mapping, easyH3Media: media,
+    images: effectiveSlots('image', workflow.mapping.images), videos: effectiveSlots('video', workflow.mapping.videos) } };
+};
+
+/** Easy H3 numbers the connected inputs by media type, then offsets them by
+ * the corresponding RefMods. Their files are server-side, so a connected
+ * RefMod loader leaves the final ordinals to the authored prompt. */
+export const comfyEasyH3ReferenceNumbers = (
+  media: ComfyEasyH3MediaMapping,
+  kind: EasyH3MediaKind,
+  selected: readonly number[],
+): number[] | undefined => {
+  if (media.hasRefMods) return undefined;
+  const slots = [...new Set([...media.defaultSlots[kind], ...selected])].sort((a, b) => a - b);
+  return selected.map((slot) => slots.indexOf(slot) + 1);
+};
+
+const bindComfyEasyH3Input = (
+  nodes: ComfyVideoNodeMap, media: ComfyEasyH3MediaMapping, kind: EasyH3MediaKind, slot: number, filename: string,
+): void => {
+  const inputs = nodes[media.nodeId].inputs;
+  const port = easyH3Port(kind, slot);
+  const edge = inputs[port];
+  const loaderId = connection(edge);
+  const spec = easyH3LoaderSpecs[kind];
+  if (loaderId && (edge as unknown[])[1] === 0 && nodes[loaderId]?.class_type === spec.classType) {
+    let uses = 0;
+    for (const node of Object.values(nodes)) eachConnection(node.inputs, (id) => { if (id === loaderId) uses += 1; });
+    if (uses === 1) {
+      nodes[loaderId].inputs[spec.input] = filename;
+      return;
+    }
+  }
+  let nextId = 1;
+  while (Object.prototype.hasOwnProperty.call(nodes, String(nextId))) nextId += 1;
+  const id = String(nextId);
+  nodes[id] = { class_type: spec.classType, inputs: { [spec.input]: filename } };
+  inputs[port] = [id, 0];
 };
 
 // Repeated UI renders use the same graph text. Cache only the inferred input,
@@ -313,6 +412,8 @@ export const bindComfyVideoWorkflow = (
   references?: readonly VideoImageReference[],
   uploadedVideos: string[] = [],
   videoReferences?: readonly import('./videoMotionTypes').VideoMotionReference[],
+  uploadedAudios: string[] = [],
+  audioReferences?: readonly import('./videoAudioTypes').VideoAudioReference[],
 ): ComfyVideoNodeMap => {
   const nodes = structuredClone(parseComfyVideoWorkflow(preset.workflowJson));
   if (!preset.mapping.prompt.length) throw new Error('请绑定视频工作流的提示词输入节点。');
@@ -330,11 +431,21 @@ export const bindComfyVideoWorkflow = (
   preset.mapping.prompt.forEach((binding) => set(binding, prompt));
   // Uploads remain dense for resumable task journals. Only this boundary maps
   // each uploaded value to its stable physical workflow slot.
-  uploadedImages.forEach((name, index) => set(preset.mapping.images[references ? videoReferenceSlotIndex(references[index], index) : index], name));
-  uploadedVideos.forEach((name, index) => {
-    const binding = preset.mapping.videos?.[videoReferences?.[index]?.slotIndex ?? index];
-    if (binding) set(binding, name);
+  const media = preset.mapping.easyH3Media;
+  uploadedImages.forEach((name, index) => {
+    const slot = references ? videoReferenceSlotIndex(references[index], index) : index;
+    const binding = preset.mapping.images[slot];
+    if (media) bindComfyEasyH3Input(nodes, media, 'image', slot, name);
+    else set(binding, name);
   });
+  uploadedVideos.forEach((name, index) => {
+    const slot = videoReferences?.[index]?.slotIndex ?? index;
+    const binding = preset.mapping.videos?.[slot];
+    if (media && binding) bindComfyEasyH3Input(nodes, media, 'video', slot, name);
+    else if (binding) set(binding, name);
+  });
+  if (media) uploadedAudios.forEach((name, index) =>
+    bindComfyEasyH3Input(nodes, media, 'audio', audioReferences?.[index]?.slotIndex ?? index, name));
   const parameterBindings = effectiveComfyVideoParameterBindings(preset);
   Object.entries(parameters).forEach(([name, value]) => {
     if (value === undefined || value === null || value === '') return;

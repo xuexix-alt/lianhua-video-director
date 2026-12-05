@@ -1,5 +1,6 @@
 import type { VideoTaskApiConfig } from './types';
-import type { VideoGenerationDraft } from './videoGenerationTypes';
+import { comfyEasyH3AudioCapacity } from './comfyuiVideo';
+import type { ComfyVideoWorkflowPreset, VideoGenerationDraft } from './videoGenerationTypes';
 import { isReelBoxVideoApi, reelBoxReferenceMediaCapacity } from './reelBoxVideoApi';
 
 type AudioApi = VideoTaskApiConfig | Omit<VideoTaskApiConfig, 'apiKey'> | undefined;
@@ -10,7 +11,10 @@ export interface VideoAudioCapability {
 }
 
 /** Report the implemented transport for this connection, never infer support from a model's name. */
-export const videoAudioCapability = (api: AudioApi, backend: VideoGenerationDraft['backend'] = 'api'): VideoAudioCapability => {
+export const videoAudioCapability = (api: AudioApi, backend: VideoGenerationDraft['backend'] = 'api', workflow?: Pick<ComfyVideoWorkflowPreset, 'mapping'>): VideoAudioCapability => {
+  const comfyCapacity = backend === 'comfyui' ? comfyEasyH3AudioCapacity(workflow) : 0;
+  if (comfyCapacity) return { status: 'supported', capacity: comfyCapacity,
+    reason: '参考音频会接入 Easy H3 Media 的音频槽。' };
   if (backend !== 'api') return { status: 'unsupported', capacity: 0, reason: '当前视频连接尚未实现参考音频传输；可以继续使用文字声线描述。' };
   if (!api) return { status: 'unknown', capacity: 0, reason: '尚未选择视频连接，参考音频能力未确定。' };
   if (isReelBoxVideoApi(api)) {

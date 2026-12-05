@@ -1,5 +1,5 @@
 import { applyOwnedProjectUpdate } from './appEffects';
-import { bindComfyVideoWorkflow, comfyVideoExecutionStartedAt, freezeComfyVideoWorkflow, mapComfyVideoProgress, parseComfyVideoWorkflow, resolveComfyVideoOutputs } from './comfyuiVideo';
+import { bindComfyVideoWorkflow, comfyEasyH3AudioCapacity, comfyVideoExecutionStartedAt, freezeComfyVideoWorkflow, mapComfyVideoProgress, parseComfyVideoWorkflow, resolveComfyVideoOutputs } from './comfyuiVideo';
 import { ComfyMissingTaskTracker, ComfyQueuePresenceCache } from './comfyPolling';
 import { assertNoEmbeddedVideoCredentials, buildVideoApiBody, defaultMiniMaxH3VideoApi, defaultMiniMaxVideoApi, defaultRunningHubVideoApi, isRunningHubUploadedFile, parseVideoApiResult, redactVideoSecrets, runningHubVideoResults, usesStandardVideoApi, videoApiSubmitEndpoint } from './videoGenerationApi';
 import { compileRunningHubVideoApi, resolveConfiguredVideoApi } from './runningHubVideo';
@@ -1402,7 +1402,8 @@ export class VideoGenerationEngine {
     });
   }
 
-  private assertAudioConnection(draft: VideoGenerationDraft, config?: Omit<VideoTaskApiConfig, 'apiKey'>): void {
+  private assertAudioConnection(draft: VideoGenerationDraft, config?: Omit<VideoTaskApiConfig, 'apiKey'>, workflow?: ComfyVideoWorkflowPreset): void {
+    if (draft.backend === 'comfyui' && comfyEasyH3AudioCapacity(workflow)) return;
     if (draft.audioReferences?.length && (draft.backend !== 'api' || (config?.provider !== 'runninghub' && config?.provider !== 'rh_web' && config?.provider !== 'minimax_h3' && !isReelBoxVideoApi(config)))) {
       throw new Error('当前连接不支持参考音频，请选择支持音频输入的 H3 API、RunningHub 工作流或 RH 网页应用。');
     }
@@ -1558,7 +1559,7 @@ export class VideoGenerationEngine {
     // instructions even after characters or presets are edited or removed.
     return { ...bound, draft: bound.draft.prompt === audio.basePrompt
       ? { ...bound.draft, prompt: audio.renderedPrompt, audioReferenceBinding: audio }
-      : renderVideoAudioDraft(project, bound.draft) };
+      : renderVideoAudioDraft(project, bound.draft, undefined, context.workflow) };
   }
 
   /** Resolve and structurally validate one batch row without changing project
@@ -1680,10 +1681,10 @@ export class VideoGenerationEngine {
       previousTailIndex: requestedTail?.selectionMode === 'ai-assisted' ? undefined : requestedTail?.placement.index });
     if (boundValidation.issue) throw new Error(boundValidation.issue);
     Object.assign(validationDraft, boundValidation.draft);
-    if (!reuse) Object.assign(validationDraft, prepareVideoAudioDraft(project, validationDraft, config));
+    if (!reuse) Object.assign(validationDraft, prepareVideoAudioDraft(project, validationDraft, config, workflow));
     if (!reuse) Object.assign(validationDraft, prepareVideoMotionDraft(project, validationDraft, { backend: draft.backend, api: config, workflow }));
-    this.assertAudioConnection(validationDraft, config);
-    const audioIssues = validateVideoAudioReferences(project, validationDraft, config, reuse?.audios);
+    this.assertAudioConnection(validationDraft, config, workflow);
+    const audioIssues = validateVideoAudioReferences(project, validationDraft, config, reuse?.audios, workflow);
     if (audioIssues.length) throw new Error(audioIssues.join(' '));
     const audioAssets = this.audioAssets(project, validationDraft, reuse);
     const videoAssets = this.motionAssets(project, validationDraft, reuse);
@@ -2140,10 +2141,10 @@ export class VideoGenerationEngine {
     const boundDraft = this.prepareReferenceDraft(project, draft, { backend: draft.backend, workflow, api: config });
     if (boundDraft.issue) throw new Error(boundDraft.issue);
     Object.assign(draft, boundDraft.draft);
-    if (!reuse) Object.assign(draft, prepareVideoAudioDraft(project, draft, config));
+    if (!reuse) Object.assign(draft, prepareVideoAudioDraft(project, draft, config, workflow));
     if (!reuse) Object.assign(draft, prepareVideoMotionDraft(project, draft, { backend: draft.backend, api: config, workflow }));
-    this.assertAudioConnection(draft, config);
-    const audioIssues = validateVideoAudioReferences(project, draft, config, reuse?.audios);
+    this.assertAudioConnection(draft, config, workflow);
+    const audioIssues = validateVideoAudioReferences(project, draft, config, reuse?.audios, workflow);
     if (audioIssues.length) throw new Error(audioIssues.join(' '));
     const audioAssets = this.audioAssets(project, draft, reuse);
     const videoAssets = this.motionAssets(project, draft, reuse);
@@ -2266,7 +2267,7 @@ export class VideoGenerationEngine {
       const config = savedConfig ? migrateRunningHubVideoApiImageProtocol(savedConfig) : savedConfig;
       const reelBox = isReelBoxVideoApi(config);
       const standardVideo = Boolean(config && usesStandardVideoApi(config));
-      this.assertAudioConnection(draft, config);
+      this.assertAudioConnection(draft, config, task.videoJob!.snapshot.connection.workflow);
       const snapshotAudios = task.videoJob!.snapshot.audios || [];
       if (canonicalText(snapshotAudios.map(({ bindingId, assetId, slotIndex, target, retainMode, notes }) => ({ bindingId, assetId, slotIndex, target, retainMode, notes })))
         !== canonicalText(draft.audioReferences || [])) throw new Error('任务的参考音频快照与原绑定不一致，已停止提交。');
@@ -2340,7 +2341,7 @@ export class VideoGenerationEngine {
         this.ensureActive(task);
         const receipt = task.videoJob!.preparation!.uploadedAudios?.[index];
         if (receipt && !reelBox) {
-          if (!runningHubAudioFileName(receipt)) throw new Error('参考音频上传回执无效，已停止提交。');
+          if (draft.backend !== 'comfyui' && !runningHubAudioFileName(receipt)) throw new Error('参考音频上传回执无效，已停止提交。');
           audioValues.push(receipt); continue;
         }
         const audios = [...task.videoJob!.snapshot.audios!]; audios[index] = frozen.audio;
@@ -2348,6 +2349,17 @@ export class VideoGenerationEngine {
           message: `已保存音频快照，正在传入音频 ${index + 1}/${audios.length}` } });
         if (config?.provider === 'minimax_h3' || reelBox) {
           audioValues.push(frozen.dataUrl);
+          continue;
+        }
+        if (draft.backend === 'comfyui') {
+          const fileName = frozen.audio.fileName || 'reference.wav';
+          const result = await this.request(task, { url: join(comfy!.baseUrl, '/upload/image'), method: 'POST', headers,
+            multipart: { fields: { overwrite: 'false', type: 'input' }, files: [{ fieldName: 'image', fileName: taskId + '_audio_' + index + '_' + fileName, dataUrl: frozen.dataUrl }] } });
+          if (!record(result) || typeof result.name !== 'string' || !result.name) throw new Error('ComfyUI 音频上传未返回文件名。');
+          const remote = (result.subfolder ? result.subfolder + '/' : '') + result.name;
+          audioValues.push(remote);
+          const uploadedAudios = [...(task.videoJob!.preparation!.uploadedAudios || [])]; uploadedAudios[index] = remote;
+          task = await this.checkpoint({ ...task, videoJob: { ...task.videoJob!, preparation: { ...task.videoJob!.preparation!, uploadedAudios } } });
           continue;
         }
         if (config?.provider === 'rh_web') {
@@ -2404,7 +2416,7 @@ export class VideoGenerationEngine {
           preparation: { ...task.videoJob!.preparation!, uploadedVideos }, message: `已传入参考视频 ${index + 1}/${videos.length}` } });
       }
       const body = draft.backend === 'api' ? buildVideoApiBody(config!, draft, imageValues, audioValues, videoValues) : {
-        prompt: bindComfyVideoWorkflow(workflow!, draft.prompt, imageValues, draft.parameters, draft.references, videoValues, draft.videoReferences), client_id: task.videoJob!.snapshot.clientId,
+        prompt: bindComfyVideoWorkflow(workflow!, draft.prompt, imageValues, draft.parameters, draft.references, videoValues, draft.videoReferences, audioValues, draft.audioReferences), client_id: task.videoJob!.snapshot.clientId,
       };
       if (config?.provider === 'rhtv_web' || config?.provider === 'rh_web') body.client_id = task.videoJob!.snapshot.clientId;
       if (draft.backend === 'api') {

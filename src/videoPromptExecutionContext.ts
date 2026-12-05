@@ -1,5 +1,6 @@
 import type { ReferenceRole, VideoTaskApiConfig } from './types';
 import type { ComfyVideoWorkflowPreset } from './videoGenerationTypes';
+import { comfyEasyH3AudioCapacity } from './comfyuiVideo';
 import { getVideoApiImageCapacity } from './videoImageCapacity';
 import { videoMotionCapability } from './videoMotionReferences';
 
@@ -28,7 +29,8 @@ export interface VideoPromptExecutionContext {
   modelSource: 'configured-model' | 'workflow-label' | 'unknown';
   workflowLabel?: string;
   generationMode: 'text' | 'first' | 'first_last' | 'reference' | 'unknown';
-  generationModeSource: 'selected-mode' | 'unknown';
+  generationModeSource: 'selected-mode' | 'configured-mapping' | 'unknown';
+  refModConnected?: true;
   referenceInputs: {
     images: VideoPromptReferenceInputFact;
     audios: VideoPromptReferenceInputFact;
@@ -72,6 +74,13 @@ export const buildVideoPromptExecutionContext = (input: VideoPromptExecutionCont
       context.workflowLabel = input.workflow.name;
       context.referenceInputs.images = mappedInputs(input.workflow.mapping.images.length,
         input.workflow.mapping.images.map((entry) => entry.role || 'general'));
+      const media = input.workflow.mapping.easyH3Media;
+      if (media) {
+        context.generationMode = 'reference';
+        context.generationModeSource = 'configured-mapping';
+        context.referenceInputs.audios = mappedInputs(comfyEasyH3AudioCapacity(input.workflow));
+        if (media.hasRefMods) context.refModConnected = true;
+      }
     }
     return context;
   }

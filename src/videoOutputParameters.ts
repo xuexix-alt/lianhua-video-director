@@ -3,6 +3,7 @@ import type { ComfyVideoWorkflowPreset, VideoGenerationSource } from './videoGen
 import { isLaoliVideoBuiltinProtocol } from './genericVideoApi';
 import { getVideoApiModelParameterCapabilities } from './videoApiCapabilities';
 import type { VideoApiParameterControl } from './videoApiCapabilityTypes';
+import type { ComfyVideoParameterField } from './comfyVideoParameterFields';
 import { effectiveComfyVideoParameterBindings } from './comfyuiVideo';
 import { isReelBoxVideoApi, reelBoxVideoMode } from './reelBoxVideoApi';
 
@@ -10,6 +11,7 @@ import { isReelBoxVideoApi, reelBoxVideoMode } from './reelBoxVideoApi';
 export type VideoOutputParameterControl = Omit<VideoApiParameterControl, 'source'> & {
   source?: VideoApiParameterControl['source'] | 'builtin';
 };
+export type VideoParameterValueKind = 'boolean' | 'number' | 'string';
 
 type ParameterPresentationApi = Pick<VideoTaskApiConfig, 'runningHubParameterControls' | 'runningHubMappedFields'>
   & Partial<Pick<VideoTaskApiConfig, 'provider' | 'model' | 'baseUrl' | 'endpoint' | 'statusEndpointTemplate' | 'requestTemplate' | 'parameterCapabilities' | 'rhWebFields'>>;
@@ -104,6 +106,7 @@ export const videoParameterInputText = (value: unknown): string =>
 export const videoOutputParameterPresentation = (
   api?: ParameterPresentationApi,
   parameters: Record<string, unknown> = {},
+  comfyFields?: Record<string, ComfyVideoParameterField>,
 ): { controls: Record<string, VideoOutputParameterControl>; defaultValues: Record<string, unknown>; upstreamParameters: boolean } => {
   const controls: Record<string, VideoOutputParameterControl> = { ...api?.runningHubParameterControls };
   const defaultValues: Record<string, unknown> = {};
@@ -161,6 +164,10 @@ export const videoOutputParameterPresentation = (
       }
     }
   }
+  for (const [key, field] of Object.entries(comfyFields || {})) {
+    Object.defineProperty(controls, key, { value: field.control, enumerable: true });
+    Object.defineProperty(defaultValues, key, { value: field.originalValue, enumerable: true });
+  }
   return { controls, defaultValues, upstreamParameters };
 };
 
@@ -193,6 +200,7 @@ export const changeVideoParameterText = (
   text: string,
   key: string,
   input: string,
+  valueKind?: VideoParameterValueKind,
 ): { text: string; value: Record<string, unknown>; issue: string } => {
   const parsed = readVideoParameterText(text);
   if (parsed.issue) return { ...parsed, text };
@@ -201,7 +209,9 @@ export const changeVideoParameterText = (
   }
   const value = { ...parsed.value };
   if (!input.trim()) delete value[key];
-  else if (key === 'resolution' || key === 'aspect_ratio') value[key] = input;
+  else if (valueKind === 'string' || !valueKind && (key === 'resolution' || key === 'aspect_ratio')) value[key] = input;
+  else if (valueKind === 'number' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/iu.test(input.trim())
+    && Number.isFinite(Number(input)) && (!Number.isInteger(Number(input)) || Number.isSafeInteger(Number(input)))) value[key] = Number(input);
   else {
     let next: unknown = input;
     try {

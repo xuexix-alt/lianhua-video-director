@@ -18,6 +18,7 @@ import { renderH3ReferenceExecution, type H3ReferenceExecutionCharacter } from '
 import { h3CompositionAnchorRole, h3PictureCitedInSubject, h3ReferenceProseRanges, h3TraitPictureLines, renderH3SceneReferenceRetention, renderH3SceneReferenceShots } from './h3TraitPictures';
 import { videoMotionReferenceNumbers } from './videoMotionReferences';
 import { resolveRunningHubH3PictureNumbers } from './runningHubH3ReferenceImages';
+import { comfyEasyH3ReferenceNumbers } from './comfyuiVideo';
 import { resolveComfyH3PictureNumbers } from './h3ReferenceImageOrder';
 import { lookupPreviousSegmentVideos } from './videoTailReference';
 export { collectVideoPictureReferenceNumbers } from './videoPictureReferences';
@@ -164,6 +165,8 @@ export const videoH3PictureNumbers = (
     return { warning: '参考图槽号无效，未猜测 H3 图片编号；请核对实际输入槽。' };
   }
   if (context.backend === 'comfyui') {
+    const media = context.workflow?.mapping.easyH3Media;
+    if (media) return { numbers: comfyEasyH3ReferenceNumbers(media, 'image', slots) };
     const numbers = context.workflow && resolveComfyH3PictureNumbers(context.workflow, slots);
     if (numbers) return { numbers };
     // I2V has one image consumer and H3 defines that sole image as Picture 1.
@@ -813,6 +816,10 @@ export const prepareVideoH3ReferenceDraft = (
 ): PreparedVideoH3ReferenceDraft => {
   if (draft.origin === 'custom' && draft.promptMode === 'raw') {
     return { draft, warnings: [], characterStates: [] };
+  }
+  if (!draft.reuseTaskId && context.backend === 'comfyui' && context.workflow?.mapping.easyH3Media?.hasRefMods) {
+    const warnings = ['此工作流连接了 RefMod。同类型的 RefMod 素材排在普通参考前，编号以 Easy H3 的实际参考映射为准。'];
+    return { draft: { ...draft, h3ReferenceWarnings: warnings }, warnings, characterStates: [] };
   }
   const prepared = prepareVideoH3ReferenceDraftInternal(project, draft, context);
   if (!draft.reuseTaskId && draft.source?.promptFormat === 'seedance') {

@@ -21,8 +21,9 @@ import { isRunningHubVideoWorkflowReady } from '../runningHubVideo';
 import { isRunningHubWebAppReady, runningHubWebPageParameters } from '../runningHubWeb';
 import { videoApiSubmitEndpoint } from '../videoGenerationApi';
 import { isRunningHubH3AutoPromptInput } from '../runningHubPromptPictures';
-import { availableVideoParameterKeys, changeVideoParameterText, isVideoOutputParameterKey, readVideoParameterText, videoOutputParameterSummary, videoParameterInputText, videoOutputParameterPresentation } from '../videoOutputParameters';
-import { VideoOutputParameters } from './VideoOutputParameters';
+import { availableVideoParameterKeys, changeVideoParameterText, readVideoParameterText, videoOutputParameterSummary, videoOutputParameterPresentation, type VideoParameterValueKind } from '../videoOutputParameters';
+import { VideoOutputParameters, VideoParameterOverrideFields } from './VideoOutputParameters';
+import { useComfyVideoParameterFields } from './useComfyVideoParameterFields';
 import { VideoApiParameterReader, type VideoApiParameterReaderProps } from './VideoApiParameterReader';
 import { getVideoApiImageCapacity } from '../videoImageCapacity';
 import { useVideoReferenceCompression } from './VideoReferenceCompression';
@@ -1220,8 +1221,8 @@ function VideoBatchPanel({ project: ownerProject, chapterId, savedBatch, onBatch
         const bound = needsImageBinding ? prepareVideoH3ReferenceDraft(project, bindingInput, { ...usageContextForDraft(draft),
           previousTailIndex: automatic?.selectionMode === 'ai-assisted' ? undefined : automatic?.placement.index }).draft : bindingInput;
         draft = automatic ? { ...bound, references: draft.references } : bound;
-        const audioApi = usageContextForDraft(draft).api;
-        draft = draft.reuseTaskId ? renderVideoAudioDraft(project, draft, audioApi) : prepareVideoAudioDraft(project, draft, audioApi);
+        const { api: audioApi, workflow: audioWorkflow } = usageContextForDraft(draft);
+        draft = draft.reuseTaskId ? renderVideoAudioDraft(project, draft, audioApi, audioWorkflow) : prepareVideoAudioDraft(project, draft, audioApi, audioWorkflow);
         const updated = h3ReferenceUpdates[candidate.key];
         const actualModeDraft = automatic ? { ...draft, references: bindingInput.references } : draft;
         const mediaIdentity = videoH3MediaModeContract(actualModeDraft, usageContextForDraft(draft)).inputIdentity;
@@ -1230,7 +1231,7 @@ function VideoBatchPanel({ project: ownerProject, chapterId, savedBatch, onBatch
           draft = { ...draft, prompt: updated.prompt, h3ReferenceBinding: updated.h3ReferenceBinding,
             h3MediaMode: updated.h3MediaMode, h3MediaModeUpdate: updated.h3MediaModeUpdate,
             h3ReferenceWarnings: updated.h3ReferenceWarnings, audioReferenceBinding: updated.audioReferenceBinding };
-          draft = prepareVideoAudioDraft(project, draft, audioApi);
+          draft = prepareVideoAudioDraft(project, draft, audioApi, audioWorkflow);
         }
         draft = draft.reuseTaskId ? renderVideoMotionDraft(project, draft, usageContextForDraft(draft)) : prepareVideoMotionDraft(project, draft, usageContextForDraft(draft));
         const unchangedIdentity = !automatic && !mode && !referenceRoleOverrides[row.segmentId]
@@ -1365,7 +1366,7 @@ function VideoBatchPanel({ project: ownerProject, chapterId, savedBatch, onBatch
     ? `第 ${selectedReferencePreview.segmentIndex || '?'} 段：${selectedReferencePreview.referenceNotice}`
     : '部分已选稿件已变化或不存在，请重新选择。' : pending.map((candidate) => {
     const frozen = candidate.draft.reuseTaskId ? findReusableVideoTask(project, candidate.draft.reuseTaskId)?.videoJob?.snapshot : undefined;
-    const issue = referenceIssue(candidate) || validateVideoAudioReferences(project, candidate.draft, usageContextForDraft(candidate.draft).api, frozen?.audios)[0]; return issue ? `第 ${candidate.segmentIndex} 段：${issue}` : '';
+    const issue = referenceIssue(candidate) || validateVideoAudioReferences(project, candidate.draft, usageContextForDraft(candidate.draft).api, frozen?.audios, usageContextForDraft(candidate.draft).workflow)[0]; return issue ? `第 ${candidate.segmentIndex} 段：${issue}` : '';
   }).find(Boolean) || '');
   const selectLanguage = (row: VideoBatchRow, language: 'zh' | 'en') => {
     const candidate = row[language];
@@ -1644,7 +1645,7 @@ function VideoBatchPanel({ project: ownerProject, chapterId, savedBatch, onBatch
                 <span className="vd-batch-row-brief">
                   <span>{videoPromptFormatLabel(rowPromptFormat)} · {rowLanguage(row) === 'zh' ? '中文' : '英文'}</span>
                   <span>{automatic ? '最终参考图' : '参考图'} {referenceCount} 张{backend === 'comfyui' ? ` / ${workflow?.mapping.images.length || 0} 个槽` : ''}</span>
-                  {candidate && <span>参考音频 {candidate.draft.audioReferences?.length || 0} / {videoAudioSlotCount(usageContextForDraft(candidate.draft).api)}</span>}
+                  {candidate && <span>参考音频 {candidate.draft.audioReferences?.length || 0} / {videoAudioSlotCount(usageContextForDraft(candidate.draft).api, usageContextForDraft(candidate.draft).workflow)}</span>}
                   {automatic && <span className="vd-batch-row-tail-brief">衔接第 {automatic.predecessorSegmentIndex} 段{automatic.selectionMode === 'ai-assisted' ? '选帧' : '末帧'}</span>}
                   {!automatic && characterMode && <span className="vd-batch-row-tail-brief">本地末帧＋参考图</span>}
                 </span>
@@ -1667,7 +1668,7 @@ function VideoBatchPanel({ project: ownerProject, chapterId, savedBatch, onBatch
                 {characterMode && <small className="vd-tail-character-summary">图片1：{characterMode.kind === 'automatic' ? '待本地提取末帧' : '本地真实末帧'}定画面 · 图片2起：默认人物参考，可选场景／其它参考图</small>}
                 {automatic && <small className="vd-auto-tail-badge">自动衔接：第 {automatic.predecessorSegmentIndex} 段 → {automatic.selectionMode === 'ai-assisted' ? 'AI 辅助选帧 → ' : '本地末帧 → '}图片槽 {automatic.placement.index + 1} · {automatic.placement.semantics === 'first-frame' ? '首帧输入' : '普通衔接参考（不保证严格首帧）'}</small>}
                 {outputSummary && <small className="vop-request-summary">{outputSummary}</small>}
-                {candidate && <VideoAudioReferenceEditor project={project} draft={candidate.draft} api={usageContextForDraft(candidate.draft).api} scope={`第 ${row.segmentIndex} 段`} disabled={interactionLocked} frozenAudios={candidate.draft.reuseTaskId ? findReusableVideoTask(project, candidate.draft.reuseTaskId)?.videoJob?.snapshot.audios : undefined} onImportAudio={onImportAudio} onChange={(patch) => { setAudioOverrides((current) => ({ ...current, [row.segmentId]: { mode: patch.audioSelectionMode || 'override', references: structuredClone(patch.audioReferences || []) } })); setConfirmation(undefined); }} />}
+                {candidate && <VideoAudioReferenceEditor project={project} draft={candidate.draft} api={usageContextForDraft(candidate.draft).api} workflow={usageContextForDraft(candidate.draft).workflow} scope={`第 ${row.segmentIndex} 段`} disabled={interactionLocked} frozenAudios={candidate.draft.reuseTaskId ? findReusableVideoTask(project, candidate.draft.reuseTaskId)?.videoJob?.snapshot.audios : undefined} onImportAudio={onImportAudio} onChange={(patch) => { setAudioOverrides((current) => ({ ...current, [row.segmentId]: { mode: patch.audioSelectionMode || 'override', references: structuredClone(patch.audioReferences || []) } })); setConfirmation(undefined); }} />}
                 {candidate && <VideoMotionReferenceEditor project={project} draft={candidate.draft} api={usageContextForDraft(candidate.draft).api} workflow={usageContextForDraft(candidate.draft).workflow} scope={`第 ${row.segmentIndex} 段`} disabled={interactionLocked} frozenVideos={candidate.draft.reuseTaskId ? findReusableVideoTask(project, candidate.draft.reuseTaskId)?.videoJob?.snapshot.videos : undefined} onChange={(patch) => { setVideoOverrides((current) => ({ ...current, [row.segmentId]: structuredClone(patch.videoReferences || []) })); setConfirmation(undefined); }} />}
               </div>}
             </details>
@@ -1859,6 +1860,9 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
     ? freezeComfyVideoWorkflow(reusedConnection.workflow, true)
     : resolveComfyVideoWorkflow(settings.comfyuiVideo, draft.workflowId), [reusedConnection, settings.comfyuiVideo, draft.workflowId]);
   const sourceKind = videoDraftSource(draft);
+  const singleComfy = generationMode === 'single' && sourceKind === 'comfyui';
+  const comfyParameterFields = useComfyVideoParameterFields(singleComfy ? activeWorkflow : undefined,
+    singleComfy && !reusedConnection ? settings.comfyuiVideo : undefined);
   // Read capabilities independently of task overrides so invalid/unmapped values never hide their editing controls.
   const apiState = useMemo(() => videoConfiguredApiState(settings, { ...draft, parameters: {} }, reusedConnection?.api), [settings, draft, reusedConnection]);
   const activeApi = apiState.api;
@@ -1869,10 +1873,10 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
     const withoutVideo = draft.videoReferenceBinding && draft.prompt === draft.videoReferenceBinding.renderedPrompt ? { ...draft, prompt: draft.videoReferenceBinding.basePrompt, videoReferenceBinding: undefined } : draft;
     const clean = withoutVideo.audioReferenceBinding && withoutVideo.prompt === withoutVideo.audioReferenceBinding.renderedPrompt ? { ...withoutVideo, prompt: withoutVideo.audioReferenceBinding.basePrompt, audioReferenceBinding: undefined } : withoutVideo;
     const imageDelivery = prepareVideoH3ReferenceDraft(project, { ...clean, references: videoReferenceUsage(draft.references, referenceUsageContext) }, referenceUsageContext);
-    const audioDraft = draft.reuseTaskId ? renderVideoAudioDraft(project, imageDelivery.draft, activeApi) : prepareVideoAudioDraft(project, imageDelivery.draft, activeApi);
+    const audioDraft = draft.reuseTaskId ? renderVideoAudioDraft(project, imageDelivery.draft, activeApi, activeWorkflow) : prepareVideoAudioDraft(project, imageDelivery.draft, activeApi, activeWorkflow);
     return { ...imageDelivery, draft: draft.reuseTaskId ? renderVideoMotionDraft(project, audioDraft, referenceUsageContext) : prepareVideoMotionDraft(project, audioDraft, referenceUsageContext) };
   }, [project, draft, referenceUsageContext, activeApi, generationMode]);
-  const audioIssue = generationMode === 'single' ? validateVideoAudioReferences(project, delivery.draft, activeApi, reusedSnapshot?.audios)[0] : undefined;
+  const audioIssue = generationMode === 'single' ? validateVideoAudioReferences(project, delivery.draft, activeApi, reusedSnapshot?.audios, activeWorkflow)[0] : undefined;
   const sourceStale = !draft.reuseTaskId && Boolean(
     project.storyboards.find((board) => board.id === draft.source?.storyboardId)?.sourceStale
     || project.sequencePlans.find((plan) => plan.id === draft.source?.sequencePlanId)?.sourceStale,
@@ -2016,8 +2020,8 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
     setPromptFormat(next.source?.promptFormat || defaultVideoPromptFormat(project, next.source?.storyboardId));
     setNotice('内容已带入本次生成草稿；确认并点击“生成视频”后才会提交任务。');
   }, [launchRequest, project, chapterId, draftScope, choices, referencePreviews, settings]);
-  const updateParameter = (key: string, text: string) => {
-    const next = changeVideoParameterText(parameterText, key, text);
+  const updateParameter = (key: string, text: string, kind?: VideoParameterValueKind) => {
+    const next = changeVideoParameterText(parameterText, key, text, kind);
     if (next.issue) { setError(next.issue); return; }
     patchDraft({ parameters: next.value }); setParameterText(next.text); setError('');
   };
@@ -2143,7 +2147,7 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
         })}</ol> : <div className="vd-empty">{activeApi?.provider === 'runninghub' ? '尚未选图。所有映射图片槽将明确清空；云端工作流需支持无图生成，不会沿用旧图。' : '尚未选图。支持纯文本生成的接口可以不选；本地 H3 可选参考图按本次选图发送，首尾帧及其他输入沿用工作流配置。'}</div>}
         <VideoReferenceVacancies selection={draft} usageContext={referenceUsageContext} />
         <p className="field-hint">在“从图片资产库选择”的“槽位用途”栏中按本段设置用途；不修改原分镜或素材分类。用途不匹配只提示，不阻止生成。</p>
-        <VideoAudioReferenceEditor project={project} draft={draft} api={activeApi} scope="本段" disabled={submitting || batchSubmitting} frozenAudios={reusedSnapshot?.audios} onChange={patchDraft} onImportAudio={importAudio} />
+        <VideoAudioReferenceEditor project={project} draft={draft} api={activeApi} workflow={activeWorkflow} scope="本段" disabled={submitting || batchSubmitting} frozenAudios={reusedSnapshot?.audios} onChange={patchDraft} onImportAudio={importAudio} />
         <VideoMotionReferenceEditor project={project} draft={draft} api={activeApi} workflow={activeWorkflow} scope="本段" disabled={submitting || batchSubmitting} frozenVideos={reusedSnapshot?.videos} onChange={patchDraft} />
       </section>
     </div><div className="vd-stack">
@@ -2153,8 +2157,21 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
         <RunningHubAutoPromptNotice api={activeApi} />
         <H3ActionNotice prompts={[draft.prompt]} />
         {sourceKind === 'api' && (!activeApi?.provider || activeApi.provider === 'generic') && <VideoApiParameterReader settings={settings} profileId={draft.apiProfileId} frozen={Boolean(reusedConnection?.api)} onChange={onVideoApiParametersChange} />}
-        <VideoOutputParameters scope="single" source={sourceKind} parameterText={parameterText} availableKeys={parameterKeys} {...videoOutputParameterPresentation(presentationApi, parsedParameters.value)} pageParameters={sourceKind === 'runninghub-web' ? runningHubWebPageParameters(activeApi?.rhWebFields, activeApi?.rhWebInstance, settings.runningHubWeb?.apps.find((item) => item.id === draft.runningHubWebAppId)?.estimate) : []} requiresMapping={sourceKind !== 'api' || activeApi?.provider === 'runninghub'} disabled={submitting || batchSubmitting} onChange={updateParameter} onOpenSettings={onOpenSettings} />
-        <details className="vd-details"><summary>可选参数覆盖（不填保持原值）</summary><div className="vd-stack"><p className="field-hint">高级参数：默认不覆盖种子、采样、尺寸和音频连接。只填写你要改变的值；留空恢复工作流 / 接口默认值。</p><div className="vd-parameter-grid">{parameterKeys.filter((key) => !isVideoOutputParameterKey(key)).map((key) => <label className="field" key={key}><span>{{ seed: '种子', steps: '采样步数', cfg: 'CFG', fps: '帧率', idea: '短想法', megapixels: '百万像素' }[key] || key}</span><input value={videoParameterInputText(parsedParameters.value[key])} disabled={Boolean(parsedParameters.issue)} placeholder="保留原值" onChange={(event) => updateParameter(key, event.target.value)} /></label>)}</div><label className="field"><span>额外参数 JSON（仅显式覆盖字段）</span><textarea aria-label="本次额外参数 JSON" className="vd-code" rows={5} value={parameterText} onChange={(event) => setParameterText(event.target.value)} onBlur={() => { const parsed = readVideoParameterText(parameterText); if (!parsed.issue) patchDraft({ parameters: parsed.value }); }} /></label><button type="button" className="btn small" onClick={() => { patchDraft({ parameters: {} }); setParameterText('{}'); }}>清除本次参数覆盖</button></div></details>
+        <VideoOutputParameters scope="single" source={sourceKind} parameterText={parameterText} availableKeys={parameterKeys} {...videoOutputParameterPresentation(presentationApi, parsedParameters.value, comfyParameterFields)} pageParameters={sourceKind === 'runninghub-web' ? runningHubWebPageParameters(activeApi?.rhWebFields, activeApi?.rhWebInstance, settings.runningHubWeb?.apps.find((item) => item.id === draft.runningHubWebAppId)?.estimate) : []} requiresMapping={sourceKind !== 'api' || activeApi?.provider === 'runninghub'} disabled={submitting || batchSubmitting} onChange={updateParameter} onOpenSettings={onOpenSettings} />
+        <details className="vd-details">
+          <summary>可选参数覆盖（不填保持原值）</summary>
+          <div className="vd-stack">
+            <p className="field-hint">只改本次需要覆盖的参数。留空或选择“保留原值”会沿用工作流或接口设置。</p>
+            <VideoParameterOverrideFields keys={parameterKeys} parameters={parsedParameters.value} comfyFields={comfyParameterFields}
+              disabled={submitting || batchSubmitting || Boolean(parsedParameters.issue)} onChange={updateParameter} />
+            <label className="field"><span>额外参数 JSON（仅显式覆盖字段）</span>
+              <textarea aria-label="本次额外参数 JSON" className="vd-code" rows={5} value={parameterText}
+                onChange={(event) => setParameterText(event.target.value)}
+                onBlur={() => { const parsed = readVideoParameterText(parameterText); if (!parsed.issue) patchDraft({ parameters: parsed.value }); }} />
+            </label>
+            <button type="button" className="btn small" onClick={() => { patchDraft({ parameters: {} }); setParameterText('{}'); }}>清除本次参数覆盖</button>
+          </div>
+        </details>
         <details className="vd-tracking-note"><summary>任务追踪说明</summary><p>不设置等待超时。界面只显示后端提供的真实进度和已耗时，切换页面仍继续追踪。</p></details>
         <button className="btn primary vd-generate-button" type="button" disabled={submitting || batchSubmitting || identityRepairing || singleTail.busy || tailFrameTools?.busy || sourceStale || Boolean(draftReferencePreview) || !draft.prompt.trim() || Boolean(slotMismatch || audioIssue || delivery.issue)} onClick={() => { void generate(); }}>{submitting ? '正在建立任务…' : '生成视频'}</button><p className="field-hint">点击才会提交生成，API 可能产生费用；不会自动重复提交结果不明的任务。</p>
         {audioIssue && <p className="vd-error" role="alert">{audioIssue}</p>}

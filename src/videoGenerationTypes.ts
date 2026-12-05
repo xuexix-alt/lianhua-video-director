@@ -175,7 +175,14 @@ export interface CustomVideoDraft {
   parameterDrafts: Array<[string, string]>;
 }
 export interface ComfyVideoInputBinding { nodeId: string; inputName: string }
+export interface ComfyEasyH3MediaMapping {
+  nodeId: string;
+  hasRefMods: boolean;
+  defaultSlots: Record<'image' | 'video' | 'audio', number[]>;
+}
+
 export interface ComfyVideoMapping {
+  easyH3Media?: ComfyEasyH3MediaMapping;
   prompt: ComfyVideoInputBinding[];
   images: Array<ComfyVideoInputBinding & { role?: ReferenceRole }>;
   /** New task snapshots record selection semantics; old snapshots retain their
