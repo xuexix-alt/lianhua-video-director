@@ -43,3 +43,11 @@
   .director-execution-details > summary { padding-inline:10px; }
   .director-execution-text pre { max-height:220px; }
 }
+
+.director-execution-phases { display:flex; gap:5px 10px; flex-wrap:wrap; padding:8px 14px 0; }
+.director-execution-phases > span { display:inline-flex; gap:4px; align-items:center; color:var(--muted); font-size:.82em; }
+.director-execution-phases i { width:6px; height:6px; flex:none; border-radius:50%; background:var(--green); }
+.director-execution-phases [data-state="running"] i { background:var(--violet); }
+.director-execution-phases [data-state="error"] i { background:var(--danger); }
+.director-execution-phases small { font:inherit; color:var(--muted); }
+@media(max-width:600px) { .director-execution-phases { padding-inline:10px; } }

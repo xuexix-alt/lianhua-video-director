@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DirectorExecutionTrace } from '../superDirector/executionTrace';
+import { TECHNIQUES } from '../superDirector/knowledge';
 import './DirectorExecutionPanel.css';
 
 const labels = { running: '进行中', complete: '已完成', partial: '部分完成', error: '未完成', interrupted: '已中止' } as const;
@@ -15,11 +16,13 @@ function TextPreview({ title, content }: { title: string; content: string }) {
 }
 export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrace }) {
   const latest = trace.events[trace.events.length - 1];
+  const phases = ['knowledge', 'plan', 'review', 'convert', 'translate', 'delivery'] as const;
+  const phaseEvents = phases.map(phase => ({ phase, last: [...trace.events].reverse().find(event => event.phase === phase) }));
   return <section className="director-execution-panel" aria-label="超级导演执行过程" data-status={trace.status}>
     <div className="director-execution-header">
       <div className="director-execution-title">
         <span className="director-execution-mark" aria-hidden="true">✦</span>
-        <div><strong>超级导演 · 执行过程</strong><small>真实阶段记录 · 本次会话</small></div>
+        <div><strong>超级导演 · 执行过程</strong><small>最近一次超级导演 · 本次会话</small></div>
       </div>
       <span className="director-execution-status" role="status">{labels[trace.status]}</span>
     </div>
@@ -27,19 +30,22 @@ export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrac
       <span>{phaseLabels[latest.phase]}</span><strong>{latest.title}</strong>
       <small>{trace.events.length} 条记录</small>
     </div>
-    <details className="director-execution-details" open={undefined}>
+    <div className="director-execution-phases" aria-label="已记录的工作阶段">
+      {phaseEvents.filter(({ last }) => last).map(({phase, last}) => <span key={phase} data-state={last!.state}><i aria-hidden="true" />{phaseLabels[phase]}<small>{last!.state === 'running' ? ' · 进行中' : last!.state === 'error' ? ' · 未完成' : ' · 有结果'}</small></span>)}
+    </div>
+    <details className="director-execution-details">
       <summary>查看专业规则、阶段成果及原稿对照</summary>
       <div className="director-execution-body">
-        <TextPreview title="原始剧情（保留原文）" content={trace.source} />
+        <TextPreview title="本次规划输入（原样记录）" content={trace.source} />
         {trace.requirement && <TextPreview title="原始导演要求" content={trace.requirement} />}
         {!!trace.techniqueIds.length && <div className="director-execution-skills" aria-label="本次匹配的专业技法">
-          {trace.techniqueIds.map(id => <span key={id}>{id}</span>)}
+          {trace.techniqueIds.map(id => <span key={id} title={id}>{TECHNIQUES.find(technique => technique.id === id)?.rule.split('：')[0] || id}</span>)}
         </div>}
         <ol className="director-execution-timeline">
           {trace.events.map((event, index) => <li key={index + '-' + event.at} data-state={event.state}>
             <span className="director-execution-dot" aria-hidden="true" />
             <div className="director-execution-event">
-              <div className="director-execution-event-head"><strong>{event.title}</strong><small>+{((event.at - trace.startedAt) / 1000).toFixed(1)}s</small></div>
+              <div className="director-execution-event-head"><strong>{event.title}</strong><small>+{(Math.max(0, event.at - trace.startedAt) / 1000).toFixed(1)}s</small></div>
               {event.detail && <p>{event.detail}</p>}
               {event.content && <TextPreview title="展开阶段内容" content={event.content} />}
             </div>

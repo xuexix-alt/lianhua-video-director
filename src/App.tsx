@@ -174,7 +174,7 @@ import { normalizeDirectorLookDraft, type DirectorLookDraft } from "./directorLo
 import { readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from "./superDirector/overlaySettings";
 import { DirectorLookReferenceButton } from "./components/DirectorLookReferenceButton";
 import { DirectorExecutionPanel } from "./components/DirectorExecutionPanel";
-import { appendDirectorExecutionTrace, currentDirectorExecutionTrace, startDirectorExecutionTrace, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTraceStatus } from "./superDirector/executionTrace";
+import { appendDirectorExecutionTrace, currentDirectorExecutionTrace, startDirectorExecutionTrace, summarizeDirectorTraceShots, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTraceStatus } from "./superDirector/executionTrace";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
 import { AssetVideoThumbnail } from "./components/AssetVideoThumbnail";
@@ -7648,8 +7648,10 @@ export default function App() {
     storyboardBuildLeaseRef.current = { owner: busyOwner, projectId: requestProjectId, epoch: requestEpoch };
     const directorTraceId = `${requestEpoch}:${busyOwner}`;
     let directorTraceStarted = false;
-    const recordDirectorTrace = (event: DirectorTraceEvent, status: DirectorTraceStatus = 'running') => {
-      if (!directorTraceStarted || !isGenerationRequestCurrent()) return;
+    const recordDirectorTrace = (event: DirectorTraceEvent, status: DirectorTraceStatus = 'running', committed = false) => {
+      // A verified commit may itself change the current source fingerprint.
+      // The run ID still prevents a late event from touching a newer run.
+      if (!directorTraceStarted || (!committed && !isGenerationRequestCurrent())) return;
       const now = Date.now();
       setDirectorExecutionTrace(current => appendDirectorExecutionTrace(current, directorTraceId, event, now, status));
     };
@@ -8008,7 +8010,7 @@ export default function App() {
         runtimeFailureStage = "storyboard-materialize";
         recordDirectorTrace({ phase: "plan", state: "done", title: `分镜已通过校验 · ${modelPlan.shots.length} 镜`,
           detail: [modelPlan.reason, modelPlan.aiReview?.summary, ...(modelPlan.aiReview?.issues || [])].filter(Boolean).join("；"),
-          content: modelPlan.shots.map((shot, index) => `第 ${index + 1} 镜 ${shot.startSec}–${shot.endSec}s\n${shot.camera || ""}`).join("\n\n") });
+          content: summarizeDirectorTraceShots(modelPlan.shots) });
         const modelReviewLabel = modelPlan.aiReview
           ? `AI 全文自检${modelPlan.aiReview.status === "revised" ? "已修正" : modelPlan.aiReview.status === "needs_review" ? "有待确认项" : "已完成"}：${[
               modelPlan.aiReview.summary,
@@ -8443,7 +8445,7 @@ export default function App() {
             chineseCheckpoint = structuredClone(saved);
             if (activeChapter(stateRef.current.project)?.id === requestChapterId) setActiveStoryboardId(qualified.id);
             await saveStateAsync(stateRef.current);
-            recordDirectorTrace({ phase: "delivery", state: "done", title: "中文稿已保存", content: ["普通中文原稿", saved.finalPrompt, "H3 中文", saved.officialPromptZh].filter(Boolean).join("\n\n") });
+            recordDirectorTrace({ phase: "delivery", state: "done", title: "中文稿已保存", content: ["普通中文原稿", saved.finalPrompt, "H3 中文", saved.officialPromptZh].filter(Boolean).join("\n\n") }, "running", true);
             if (isGenerationRequestCurrent()) notify("中文提示词已保存，正在生成英文；英文失败可单独重试。");
           },
           board: convertedCandidate,
@@ -8498,7 +8500,7 @@ export default function App() {
       if (!isGenerationRequestCurrent()) return undefined;
       // A qualified Chinese artifact is useful independently of translation.
       if (fullTimeline && override?.deferCommit) {
-        recordDirectorTrace({ phase: 'delivery', state: 'done', title: '全片草稿已生成，等待宿主提交', content: complete.finalPrompt }, 'complete');
+        recordDirectorTrace({ phase: 'delivery', state: 'done', title: '全片草稿已生成，等待宿主提交', content: complete.finalPrompt }, 'partial');
         return complete;
       }
       if (!commitQualifiedBoard(complete, true)) {
@@ -8521,7 +8523,7 @@ export default function App() {
       recordDirectorTrace({ phase: 'delivery', state: targetEnglishError ? 'error' : 'done',
         title: targetEnglishError ? '中文已交付，英文待重试' : '最终稿已交付',
         content: ['普通中文原稿', complete.finalPrompt, 'H3 中文', complete.officialPromptZh, 'H3 英文', complete.officialPromptEn].filter(Boolean).join('\n\n') },
-        targetEnglishError ? 'partial' : 'complete');
+        targetEnglishError ? 'partial' : 'complete', true);
       if (targetEnglishError) {
         reportRuntimeError(requestPromptFormat === 'seedance' ? 'seedance-english-prompt' : 'storyboard-translate', runtimeFailureDetail || targetEnglishError);
         notify(`中文已完成并保存；英文待重试：${targetEnglishError}。可点击“仅重试英文”继续。`, "error");

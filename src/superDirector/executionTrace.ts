@@ -31,7 +31,7 @@ export function startDirectorExecutionTrace(input: {
   return { id, projectId, chapterId, source: update.source, requirement: update.requirement,
     techniqueIds: [...update.techniqueIds], status: 'running', startedAt: now,
     events: [{ phase: 'knowledge', state: 'done', title: '专业规则已匹配',
-      detail: '以下规则已进入本次分镜规划；匹配不等于模型采纳，也不是独立工具调用。',
+      detail: '以下规则已选中，供本次分镜规划请求使用；匹配不等于模型采纳，也不是独立工具调用。',
       content: [update.rules, update.cameraDraft].filter(Boolean).join('\n\n'), at: now }] };
 }
 export function appendDirectorExecutionTrace(
@@ -47,4 +47,24 @@ export function currentDirectorExecutionTrace(
   current: DirectorExecutionTrace | undefined, projectId: string, chapterId: string,
 ): DirectorExecutionTrace | undefined {
   return current?.projectId === projectId && current.chapterId === chapterId ? current : undefined;
+}
+
+/** Read only authored camera fields from an already decoded model artifact.
+ * Never parse free-form reasoning, infer alignment, or mutate the actual plan. */
+export function summarizeDirectorTraceShots(value: unknown): string | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined;
+  const max = 24;
+  const lines: string[] = [];
+  for (const [index, shot] of value.slice(0, max).entries()) {
+    if (!shot || typeof shot !== 'object') continue;
+    const item = shot as Record<string, unknown>;
+    if (typeof item.camera !== 'string' || !item.camera.trim()) continue;
+    const time = typeof item.startSec === 'number' && Number.isFinite(item.startSec)
+      && typeof item.endSec === 'number' && Number.isFinite(item.endSec)
+      ? ` ${item.startSec}–${item.endSec}s` : '';
+    lines.push(`第 ${index + 1} 镜${time}\n${item.camera}`);
+  }
+  if (!lines.length) return undefined;
+  if (value.length > max) lines.push(`…仅展示前 ${max} 镜，共 ${value.length} 镜`);
+  return lines.join('\n\n');
 }

@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { startDirectorExecutionTrace, appendDirectorExecutionTrace, currentDirectorExecutionTrace } from '../src/superDirector/executionTrace';
+import { startDirectorExecutionTrace, appendDirectorExecutionTrace, currentDirectorExecutionTrace, summarizeDirectorTraceShots } from '../src/superDirector/executionTrace';
 const run = startDirectorExecutionTrace({ id: '1', projectId: 'p', chapterId: 'c', now: 1000,
   update: { kind: 'start', source: '原始剧情', requirement: '固定中景', techniqueIds: ['motion-geometry'], rules: '实际规划规则' } });
 assert.equal(run.events.length, 1);
@@ -18,4 +18,11 @@ assert.equal(next.events[0].phase, 'knowledge');
 next = appendDirectorExecutionTrace(next, '1', {phase:'delivery', state:'done', title:'已交付'}, 5000, 'complete')!;
 assert.equal(next.status, 'complete');
 assert.equal(appendDirectorExecutionTrace(next, '1', event, 6000), next);
+assert.equal(summarizeDirectorTraceShots(null), undefined);
+assert.equal(summarizeDirectorTraceShots([{camera: 42}]), undefined);
+const source = [{startSec:0,endSec:5,camera:'固定中景',internalReasoning:'not displayed'}, {startSec:5,endSec:10,camera:'特写慢推'}];
+const snapshot = JSON.stringify(source);
+assert.equal(summarizeDirectorTraceShots(source), '第 1 镜 0–5s\n固定中景\n\n第 2 镜 5–10s\n特写慢推');
+assert.equal(JSON.stringify(source), snapshot);
+assert.match(summarizeDirectorTraceShots(Array(25).fill(source[0]))!, /仅展示前 24 镜，共 25 镜/);
 console.log('director execution trace: passed');

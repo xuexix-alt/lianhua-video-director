@@ -55,7 +55,7 @@ import {
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
 import { buildHostCameraPlanningContext, buildHostDirectorPlanningRules, DIRECTOR_CAMERA_DRAFT_RULE, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
 import { applyDirectorCameraFraming } from '../superDirector/cameraFraming';
-import type { DirectorPlanningTraceUpdate } from '../superDirector/executionTrace';
+import { summarizeDirectorTraceShots, type DirectorPlanningTraceUpdate } from '../superDirector/executionTrace';
 import { projectReviewContinuity } from '../superDirector/continuity';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
@@ -4227,6 +4227,14 @@ export const requestShotRecommendation = async (
     : '';
   const hasStoryboardNsfwSignal = hasNsfwDetailSignal(initialParams.story, currentSegmentNsfwEvidence);
   const nsfwVideoActionRule = hasStoryboardNsfwSignal ? MOSE_JIANGHU_NSFW_VIDEO_ACTION_RULE : '';
+  // Projection is diagnostic only, never a new validation gate or model call.
+  const traceCameraPreview = (raw: string): string | undefined => {
+    if (!superDirectorRules || !options.onDirectorTrace) return undefined;
+    try {
+      const parsed = parseModelJsonObject(raw, '导演过程预览', ['shots'], candidate => Array.isArray(candidate.shots));
+      return summarizeDirectorTraceShots(parsed.shots);
+    } catch { return undefined; }
+  };
   directorTrace({ phase: 'plan', state: 'running', title: '正在请求模型设计分镜' });
   let candidateResult = await requestTextModel(
     config,
@@ -4322,7 +4330,7 @@ export const requestShotRecommendation = async (
     },
   );
   assertCurrent();
-  directorTrace({ phase: 'plan', state: 'done', title: '分镜候选已返回', detail: '候选尚未通过最终结构校验。' });
+  directorTrace({ phase: 'plan', state: 'done', title: '分镜候选已返回', detail: '候选尚未通过最终结构校验；以下为初稿摄影字段（如可读取）。', content: traceCameraPreview(candidateResult) });
   const originalStoryboardResponse = candidateResult;
   // Once the first AI response contains a valid revised estimate, all
   // subsequent review/repair context must use that effective full-film
@@ -4416,7 +4424,7 @@ export const requestShotRecommendation = async (
       throw new Error(`AI 分镜自检与修复请求失败：${reviewError instanceof Error ? reviewError.message : String(reviewError)}；已停止继续请求，未覆盖已有结果。`);
     }
     assertCurrent();
-    directorTrace({ phase: 'review', state: 'done', title: '分镜审阅结果已返回', detail: '随后进行本地结构校验。' });
+    directorTrace({ phase: 'review', state: 'done', title: '分镜审阅结果已返回', detail: '以下为审阅后的摄影字段（如可读取），随后进行本地结构校验。', content: traceCameraPreview(candidateResult) });
     activeParams = effectiveStoryboardPlanningParams(candidateResult, activeParams);
   }
   const maxRepairAttempts = options.reviewWithAi ? MAX_AI_REVIEW_STRUCTURE_REPAIR_ATTEMPTS : MAX_STORYBOARD_REPAIR_ATTEMPTS;
