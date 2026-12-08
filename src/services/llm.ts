@@ -53,7 +53,7 @@ import {
   type VideoCreativeDirectionInput,
 } from '../videoCreativeDirection';
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
-import { buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
+import { buildHostCameraKnowledgeRules, buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
 import { VIDEO_ACTION_CHOREOGRAPHY_RULE, VIDEO_ACTION_CHOREOGRAPHY_PRESERVATION_RULE, VIDEO_ACTION_EVENT_REVIEW_RULE } from '../videoActionChoreographyRules';
@@ -4113,6 +4113,7 @@ export const requestShotRecommendation = async (
   params: VideoCreativeDirectionInput & {
     /** Explicit delivery format; absent or Seedance never enables H3 directing. */
     targetPromptFormat?: 'h3' | 'seedance';
+    superDirectorEnabled?: boolean;
     /** Actual selected connection facts, never extra planning authority. */
     executionContext?: VideoPromptExecutionContext;
     sceneStaging?: readonly SceneStaging[];
@@ -4187,7 +4188,14 @@ export const requestShotRecommendation = async (
     directorStyleId: buildVideoCreativeDirection(params).directorStyle?.id,
     requiredShotCount: params.requiredShotCount,
     hasReferences: params.referenceContext ? true : undefined,
+    superDirectorEnabled: params.superDirectorEnabled,
   });
+  const superDirectorCameraKnowledge = superDirectorRules ? await buildHostCameraKnowledgeRules({
+    cameraTerms: params.cameraTerms,
+    extraRequirement: params.extraRequirement ?? params.pacing?.extraRequirement,
+    generationMode: params.executionContext?.generationMode,
+  }) : '';
+  assertCurrent();
   const internalHardBoundariesSec = storyboardPlanningBoundaries(initialParams, options.reviewWithAi);
   if (
     !options.reviewWithAi
@@ -4221,6 +4229,7 @@ export const requestShotRecommendation = async (
       STORY_PACING_RULE,
       VIDEO_CREATIVE_DIRECTION_DATA_RULE,
       ...(superDirectorRules ? [superDirectorRules] : []),
+      ...(superDirectorCameraKnowledge ? [superDirectorCameraKnowledge] : []),
       ...(initialParams.referenceContext ? [STORY_REFERENCE_CONTEXT_RULE] : []),
       VIDEO_ACTING_CAMERA_RULES,
       VIDEO_SCENE_CONTEXT_RULE,

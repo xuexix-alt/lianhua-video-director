@@ -15,12 +15,16 @@ export interface HostDirectorPlanningInput {
   directorStyleId?: string;
   requiredShotCount?: number;
   hasReferences?: boolean;
+  /** Explicit independent opt-in; existing presets remain compatible. */
+  superDirectorEnabled?: boolean;
 }
 
 export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput): string {
-  if (input.targetPromptFormat !== 'h3' || !input.directorStyleId
-    || !Object.prototype.hasOwnProperty.call(TASKS, input.directorStyleId)) return '';
-  const selected = TASKS[input.directorStyleId as keyof typeof TASKS];
+  if (input.targetPromptFormat !== 'h3') return '';
+  const selected = input.directorStyleId && Object.prototype.hasOwnProperty.call(TASKS, input.directorStyleId)
+    ? TASKS[input.directorStyleId as keyof typeof TASKS]
+    : input.superDirectorEnabled === true ? 'storyboard' : undefined;
+  if (!selected) return '';
   const singleTake = input.requiredShotCount === 1;
   const task = selected === 'storyboard' && singleTake ? 'longtake' : selected;
   const context = buildDirectorContext({ enabled: true, depth: 'director', optionalCharacterBudget: 1600 }, {
@@ -38,3 +42,16 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput)
 }
 
 export const SUPER_DIRECTOR_REVIEW_RULE = '超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影，不因偏好或技法列表重做导演，不新增镜头、事件、台词或自动请求。';
+
+/** Only the opted-in H3 planning path loads the registry. No extra model request. */
+export async function buildHostCameraKnowledgeRules(input: {
+  cameraTerms?: readonly string[]; extraRequirement?: string;
+  generationMode?: 'text' | 'first' | 'first_last' | 'reference' | 'unknown';
+}): Promise<string> {
+  const { explicitCameraDsl, routeCameraKnowledge, routeCameraPreferences } = await import('./cameraDsl');
+  const mode = { text:'T2VA', first:'I2VA', first_last:'FL2VA', reference:'REF2VA', unknown:undefined }[input.generationMode ?? 'unknown'];
+  const source = explicitCameraDsl(input.cameraTerms, input.extraRequirement);
+  const explicit = routeCameraKnowledge(source,mode);
+  const preference = routeCameraPreferences(input.cameraTerms ?? [],explicit.ids);
+  return [explicit.ruleText,preference].filter(Boolean).join('\n');
+}

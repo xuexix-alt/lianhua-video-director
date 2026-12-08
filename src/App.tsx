@@ -2347,6 +2347,8 @@ export default function App() {
   const [directorStyleId, setDirectorStyleId] = useState(
     initialDirectorLook.directorStyleId,
   );
+  // Session-only independent opt-in for fresh single-board H3 planning.
+  const [superDirectorOverlay, setSuperDirectorOverlay] = useState(false);
   const [directorCategory, setDirectorCategory] = useState(
     initialDirectorLook.directorCategory,
   );
@@ -3718,7 +3720,8 @@ export default function App() {
     activeStyle,
     activeRuleSet,
     activeConverter,
-  ]), [generationPromptFormat, editorProject, storyInput, storyName, directorSourceScenes, directorScene,
+    ...(generationPromptFormat === 'h3' && productionMode !== 'sequence' && superDirectorOverlay ? ['super-director-overlay-v1'] : []),
+  ]), [generationPromptFormat, productionMode, superDirectorOverlay, editorProject, storyInput, storyName, directorSourceScenes, directorScene,
     directorWorkflow, durationPreset, customDuration, shotMode, shotCount, pace, aspectRatio,
     resolution, audioMode, styleId, ruleSetId, converterId, directorStyleId, directorCategory,
     directorStyleName, directorStyleSummary, cameraTerms, lightingTerms, visualStyle, extraRequirement,
@@ -7863,6 +7866,7 @@ export default function App() {
           requestTextApi,
           {
             targetPromptFormat: requestPromptFormat,
+            ...(requestPromptFormat === 'h3' && !fullTimeline && !segmentForGeneration && productionMode !== 'sequence' && superDirectorOverlay ? { superDirectorEnabled: true } : {}),
             executionContext: videoPromptExecutionForStoryboard(state.project, state.settings, undefined,
               { chapterId: requestChapterId, sequencePlanId: sourcePlanForGeneration?.id }),
             durationSec: duration,
@@ -10363,6 +10367,8 @@ export default function App() {
     setConverterId,
     directorStyleId,
     setDirectorStyleId,
+    superDirectorOverlay,
+    setSuperDirectorOverlay,
     directorCategory,
     setDirectorCategory,
     directorStyleName,
@@ -11685,6 +11691,8 @@ interface AppContext {
   setConverterId: React.Dispatch<React.SetStateAction<string>>;
   directorStyleId: string;
   setDirectorStyleId: React.Dispatch<React.SetStateAction<string>>;
+  superDirectorOverlay: boolean;
+  setSuperDirectorOverlay: React.Dispatch<React.SetStateAction<boolean>>;
   directorCategory: string;
   setDirectorCategory: React.Dispatch<React.SetStateAction<string>>;
   directorStyleName: string;
@@ -15448,6 +15456,10 @@ function DirectorView(ctx: AppContext) {
                       {directorLookAutofillBusy ? "AI 分析中…" : "AI 分析填写"}
                     </Button>
                   </div>
+                  <label className="small-text" title="仅本次会话的新单段 H3 分镜；保留所选导演风格，不改变已有总稿。">
+                    <input type="checkbox" checked={ctx.superDirectorOverlay && productionMode !== 'sequence' && generationPromptFormat === 'h3'} disabled={busy || productionMode === 'sequence' || generationPromptFormat !== 'h3'} onChange={(event) => ctx.setSuperDirectorOverlay(event.target.checked)} />
+                    叠加 H3 超级导演（单段新分镜）
+                  </label>
                   <div className="grid grid-3 compact-director-fields director-style-pane">
                     <Field label="导演分类" hint={knownDirectorCategory === "全部" ? "可自写" : "可选可改"}>
                       <div className="director-choice-combo">
@@ -15555,6 +15567,7 @@ function DirectorView(ctx: AppContext) {
         <label>时长<select value={durationPreset} onChange={(event) => setDurationPreset(event.target.value as DurationPreset)}><option value="5s">5秒</option><option value="10s">10秒</option><option value="15s">15秒</option><option value="custom">自定义</option></select></label>
         <label>镜数<button type="button" onClick={() => setShotMode(shotMode === "auto" ? "exact" : "auto")}>{shotMode === "auto" ? "AI 决定镜数" : `精确 ${shotCount} 镜`}</button></label>
         <label>额外要求<textarea value={extraRequirement} onChange={(event) => setExtraRequirement(event.target.value)} /></label>
+        <label><input type="checkbox" checked={ctx.superDirectorOverlay && productionMode !== 'sequence' && generationPromptFormat === 'h3'} disabled={busy || productionMode === 'sequence' || generationPromptFormat !== 'h3'} onChange={(event) => ctx.setSuperDirectorOverlay(event.target.checked)} />叠加 H3 超级导演（单段新分镜）</label>
         {productionMode === "sequence" && sequenceSettingsOpen && <button type="button" onClick={confirmDirectorSettings}>确认全片导演参数，进入①全片规划</button>}
         {productionMode === "sequence" && activeSequenceHasRealResult && <button type="button" disabled={busy || sequenceBatchRunning || sequenceSettingsOpen || !activeSequencePlanReadyForGeneration || activeSequenceSegment?.locked} onClick={() => void ctx.regenerateCurrentSequenceSegmentPrompt()}>重新生成本段{generationPromptFormatLabel}提示词</button>}
         {productionMode === "sequence" && activeSequencePlan && (sequenceBatchRunning

@@ -141,7 +141,8 @@ export function routeCameraKnowledge(source:string,mode?:string):CameraKnowledge
   const parsed=parseCameraDsl(source);
   const ids=[...new Set(parsed.shots.flatMap(s=>s.phases.flatMap(p=>p.commands.map(c=>c.id))))].slice(0,12);
   const rules=ids.map(id=>'/'+id+': '+specs.get(id)!.definition);
-  const related=mode?parsed.shots.flatMap(s=>s.phases).flatMap(p=>{
+  // A partial timed phase is not the same measured shot; never reuse its row.
+  const related=mode&&parsed.complete?parsed.shots.filter(s=>s.phases.length===1).flatMap(s=>s.phases).flatMap(p=>{
     const dsl=p.commands.map(c=>c.canonical).join(' ');
     return registry.related.filter(row=>row.mode===mode&&row.dsl===dsl);
   }):[];
@@ -150,4 +151,23 @@ export function routeCameraKnowledge(source:string,mode?:string):CameraKnowledge
   if(observed.length)rules.push('相同模式及明确 DSL 的第三方相关实验曾出现未完整通过（'+observed.slice(0,4).map(x=>x.id+' '+x.passCount+'，'+x.profile).join('；')+'）。素材、实际工作流与提示词不匹配，不能视为当前镜头的成功率；只提示核对构图落幅、空间方向及运动机制。');
   if(parsed.diagnostics.length)rules.push('显式摄影指令存在需复核的组合或参数：'+[...new Set(parsed.diagnostics.map(d=>d.code))].join('、')+'。原始指令保留在用户资料中；不要凭规则自动删改用户指令，按宿主现有合同协调可见摄影表达。');
   return {ids,relatedCount:dedup.length,ruleText:rules.length?['【显式摄影语义与相关证据：内部参考】',...rules].join('\n'):'',diagnostics:parsed.diagnostics};
+}
+
+/** Exact mappings from the host camera menu. Multiple options are preferences,
+ * not simultaneous commands or a guarantee the model executes them. */
+const menuCommands: Readonly<Record<string, readonly string[]>> = {
+  '缓慢推镜':['DOLLYIN'], '拉远揭示':['DOLLYOUT'], '摇镜头':['PAN','TILT'],
+  '升降镜头':['PEDESTAL','CRANE'], '360度环绕':['ORBIT'], '手持呼吸感':['HANDHELD'],
+  '希区柯克变焦':['DOLLYZOOM'], 'FPV穿越机':['FPV'], 'POV主观视角':['POV'],
+  '斯坦尼康跟随':['STEADICAM','FOLLOW'], '快速甩镜':['WHIPPAN'], '极速急推':['DOLLYIN'],
+  '跟踪镜头':['TRACK'], '移焦':['RACKFOCUS'], '航拍':['AERIAL','DRONEVIEW'],
+  '微距特写':['MACRO','ECU'], '低角度仰拍':['LOWANGLE'], '高角度俯拍':['HIGHANGLE'], '荷兰角':['DUTCH'],
+};
+export function routeCameraPreferences(terms:readonly string[],already:readonly string[]=[]):string {
+  const ids=[...new Set(terms.flatMap(term=>Object.prototype.hasOwnProperty.call(menuCommands,term)?menuCommands[term]:[]))]
+    .filter(id=>!already.includes(id)).slice(0,8);
+  if(!ids.length)return '';
+  return ['【已选摄影偏好的语义参考】',
+    ...ids.map(id=>'/'+id+': '+specs.get(id)!.definition),
+    '多选项仅为用户偏好；结合叙事选择适用项，不将所有偏好叠加成同时运镜，不补造未指定方向、幅度、速度或模型可靠率。'].join('\n');
 }
