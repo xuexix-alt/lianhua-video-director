@@ -1,0 +1,4081 @@
+{
+  "source": {
+    "commit": "7cbc087dabe0d4a8ec7a4ecf5b24d786783806d3",
+    "registry": "48d722bd79b74a89eecdfe126e60e5dad479e430",
+    "aliases": "f6a6b580f68e13e447455af311fd6b58c58bdd8b",
+    "conflicts": "cb07886258e76b239dc019294772ada958db481e"
+  },
+  "commands": [
+    {
+      "id": "EWS",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "EWS"
+      },
+      "specializes": "",
+      "definition": "The subject is very small (about an eighth of the frame height or less) inside a vast environment; the place dominates."
+    },
+    {
+      "id": "WS",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "WS"
+      },
+      "specializes": "",
+      "definition": "The whole body is visible and the surroundings take a large share of the frame. A shot SIZE, never a lens."
+    },
+    {
+      "id": "FS",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "FS"
+      },
+      "specializes": "",
+      "definition": "The subject fills the frame height from head to toe, with little room above and below."
+    },
+    {
+      "id": "MFS",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "MFS"
+      },
+      "specializes": "",
+      "definition": "Framed from the knees up."
+    },
+    {
+      "id": "COWBOY",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "COWBOY"
+      },
+      "specializes": "",
+      "definition": "Framed from mid-thigh up."
+    },
+    {
+      "id": "MS",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "MS"
+      },
+      "specializes": "",
+      "definition": "Framed from the waist up."
+    },
+    {
+      "id": "MCU",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "MCU"
+      },
+      "specializes": "",
+      "definition": "Framed from the chest up."
+    },
+    {
+      "id": "CU",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "CU"
+      },
+      "specializes": "",
+      "definition": "Head and shoulders; the face carries the frame."
+    },
+    {
+      "id": "ECU",
+      "kind": "state",
+      "category": "SHOT_SIZE",
+      "slots": [],
+      "writes": {
+        "shot.size": "ECU"
+      },
+      "specializes": "",
+      "definition": "A single detail fills the frame: an eye, a mouth, a hand, an object part."
+    },
+    {
+      "id": "SINGLE",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [
+        "subject"
+      ],
+      "writes": {
+        "shot.subject_count": "1"
+      },
+      "specializes": "",
+      "definition": "Only one person is in frame."
+    },
+    {
+      "id": "TWOSHOT",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [
+        "subject",
+        "subject"
+      ],
+      "writes": {
+        "shot.subject_count": "2"
+      },
+      "specializes": "",
+      "definition": "Two subjects share the frame."
+    },
+    {
+      "id": "THREESHOT",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [],
+      "writes": {
+        "shot.subject_count": "3"
+      },
+      "specializes": "",
+      "definition": "Three subjects share the frame."
+    },
+    {
+      "id": "GROUPSHOT",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [],
+      "writes": {
+        "shot.subject_count": "GROUP"
+      },
+      "specializes": "",
+      "definition": "Four or more subjects share the frame."
+    },
+    {
+      "id": "OTS",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [
+        "relation"
+      ],
+      "writes": {
+        "shot.viewpoint": "OTS"
+      },
+      "specializes": "",
+      "definition": "The camera stands behind A's shoulder looking at B; part of A (shoulder/back of head) is in the near foreground. /OTS:A>B."
+    },
+    {
+      "id": "DIRTYOTS",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [
+        "relation"
+      ],
+      "writes": {
+        "shot.viewpoint": "OTS",
+        "shot.ots_variant": "DIRTY"
+      },
+      "specializes": "OTS",
+      "definition": "Over-the-shoulder with the foreground person's shoulder and head clearly in frame."
+    },
+    {
+      "id": "CLEANOTS",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [
+        "relation"
+      ],
+      "writes": {
+        "shot.viewpoint": "OTS",
+        "shot.ots_variant": "CLEAN"
+      },
+      "specializes": "OTS",
+      "definition": "The camera sits at the over-the-shoulder position, but the foreground person is kept out of frame (a clean single from that side)."
+    },
+    {
+      "id": "POV",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [
+        "subject"
+      ],
+      "writes": {
+        "shot.viewpoint": "POV"
+      },
+      "specializes": "",
+      "definition": "The camera IS A's eyes; A is not visible (except hands/body parts only if the user writes them). /POV:A."
+    },
+    {
+      "id": "FRONTAL",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [],
+      "writes": {
+        "subject.orientation": "FRONTAL"
+      },
+      "specializes": "",
+      "definition": "The subject faces the camera square-on."
+    },
+    {
+      "id": "THREEQUARTER",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [],
+      "writes": {
+        "subject.orientation": "THREEQUARTER"
+      },
+      "specializes": "",
+      "definition": "The subject is turned about 45 degrees from the camera."
+    },
+    {
+      "id": "PROFILE",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [],
+      "writes": {
+        "subject.orientation": "PROFILE"
+      },
+      "specializes": "",
+      "definition": "The subject is seen from the side (about 90 degrees)."
+    },
+    {
+      "id": "REAR",
+      "kind": "state",
+      "category": "SUBJECT_FRAMING",
+      "slots": [],
+      "writes": {
+        "subject.orientation": "REAR"
+      },
+      "specializes": "",
+      "definition": "The subject's back is to the camera."
+    },
+    {
+      "id": "EYELEVEL",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [],
+      "writes": {
+        "camera.pitch": "LEVEL",
+        "camera.height": "EYE"
+      },
+      "specializes": "",
+      "definition": "The camera sits at the subject's eye height with a level lens axis: the neutral angle. Sets both height (EYE) and pitch (LEVEL)."
+    },
+    {
+      "id": "LOWANGLE",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [
+        "angle_intensity"
+      ],
+      "writes": {
+        "camera.pitch": "LOW"
+      },
+      "specializes": "",
+      "definition": "The camera looks UP at the subject (lens axis tilted upward). An angle, independent of camera height."
+    },
+    {
+      "id": "HIGHANGLE",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [
+        "angle_intensity"
+      ],
+      "writes": {
+        "camera.pitch": "HIGH"
+      },
+      "specializes": "",
+      "definition": "The camera looks DOWN at the subject at an oblique angle. Not straight down (that is TOPDOWN)."
+    },
+    {
+      "id": "TOPDOWN",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [],
+      "writes": {
+        "camera.pitch": "VERTICAL_DOWN"
+      },
+      "specializes": "",
+      "definition": "The lens axis points straight down (about 90 degrees). Height is not implied: a table flat-lay is top-down."
+    },
+    {
+      "id": "BIRDSEYE",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [],
+      "writes": {
+        "camera.pitch": "VERTICAL_DOWN",
+        "camera.height": "AERIAL"
+      },
+      "specializes": "TOPDOWN",
+      "definition": "Looking straight down from very high above, so the ground reads like a map and people look small. Top-down angle PLUS great height."
+    },
+    {
+      "id": "WORMSEYE",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [],
+      "writes": {
+        "camera.pitch": "VERTICAL_UP"
+      },
+      "specializes": "",
+      "definition": "Looking (nearly) straight up at the subject; usually from the ground."
+    },
+    {
+      "id": "DUTCH",
+      "kind": "state",
+      "category": "CAMERA_ANGLE",
+      "slots": [
+        "dir_lr",
+        "degrees"
+      ],
+      "writes": {
+        "camera.roll_offset": "DUTCH"
+      },
+      "specializes": "",
+      "definition": "The camera is rolled so the horizon is tilted (a static cant). /DUTCH:L|R names which way the frame leans; degrees optional."
+    },
+    {
+      "id": "GROUNDLEVEL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "GROUND"
+      },
+      "specializes": "",
+      "definition": "The camera rests on or just above the ground (0-0.3 m). A HEIGHT: the lens can still look level."
+    },
+    {
+      "id": "ANKLELEVEL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "ANKLE"
+      },
+      "specializes": "",
+      "definition": "The camera sits at about the subject's ankle height (about 10-20 cm)."
+    },
+    {
+      "id": "KNEELEVEL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "KNEE"
+      },
+      "specializes": "",
+      "definition": "The camera sits at about knee height (about 0.5 m)."
+    },
+    {
+      "id": "HIPLEVEL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "HIP"
+      },
+      "specializes": "",
+      "definition": "The camera sits at hip/waist height (about 0.9-1.0 m)."
+    },
+    {
+      "id": "CHESTLEVEL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "CHEST"
+      },
+      "specializes": "",
+      "definition": "The camera sits at chest height (about 1.2-1.4 m)."
+    },
+    {
+      "id": "SHOULDERLEVEL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "SHOULDER"
+      },
+      "specializes": "",
+      "definition": "The camera sits at shoulder height of a standing adult (about 1.4-1.5 m), just below eye height."
+    },
+    {
+      "id": "ELEVATED",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "ELEVATED"
+      },
+      "specializes": "",
+      "definition": "The camera is above eye height (about 1.8-3 m, e.g. on a step or small crane) but not airborne. A HEIGHT; the axis can stay level."
+    },
+    {
+      "id": "AERIAL",
+      "kind": "state",
+      "category": "CAMERA_HEIGHT",
+      "slots": [],
+      "writes": {
+        "camera.height": "AERIAL"
+      },
+      "specializes": "",
+      "definition": "The camera is airborne, well above the scene (drone or aircraft altitude)."
+    },
+    {
+      "id": "PAN",
+      "kind": "movement",
+      "category": "CAMERA_ROTATION",
+      "slots": [
+        "dir_lr",
+        "degrees",
+        "speed"
+      ],
+      "writes": {
+        "rot.yaw": "$dir"
+      },
+      "specializes": "",
+      "definition": "The camera stays in place and rotates horizontally (yaw). No travel, so no parallax between near and far objects."
+    },
+    {
+      "id": "TILT",
+      "kind": "movement",
+      "category": "CAMERA_ROTATION",
+      "slots": [
+        "dir_ud",
+        "degrees",
+        "speed"
+      ],
+      "writes": {
+        "rot.pitch": "$dir"
+      },
+      "specializes": "",
+      "definition": "The camera stays in place and rotates vertically (pitch). The body does not rise or sink."
+    },
+    {
+      "id": "ROLL",
+      "kind": "movement",
+      "category": "CAMERA_ROTATION",
+      "slots": [
+        "dir_rot",
+        "degrees",
+        "speed"
+      ],
+      "writes": {
+        "rot.roll": "$dir"
+      },
+      "specializes": "",
+      "definition": "The camera rotates around its lens axis during the shot (a moving roll). A static cant is DUTCH."
+    },
+    {
+      "id": "WHIPPAN",
+      "kind": "movement",
+      "category": "CAMERA_ROTATION",
+      "slots": [
+        "dir_lr",
+        "label"
+      ],
+      "writes": {
+        "rot.yaw": "$dir"
+      },
+      "specializes": "PAN",
+      "definition": "A very fast pan that smears the image between a starting view and a destination. /WHIPPAN:R:DOOR names where it lands."
+    },
+    {
+      "id": "DOLLYIN",
+      "kind": "movement",
+      "category": "CAMERA_TRANSLATION",
+      "slots": [
+        "size_range",
+        "percent",
+        "distance",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "move.z": "IN"
+      },
+      "specializes": "",
+      "definition": "The camera body physically travels forward along the lens axis toward the subject. Near objects grow faster than far ones (parallax). The focal length does not change."
+    },
+    {
+      "id": "DOLLYOUT",
+      "kind": "movement",
+      "category": "CAMERA_TRANSLATION",
+      "slots": [
+        "size_range",
+        "percent",
+        "distance",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "move.z": "OUT"
+      },
+      "specializes": "",
+      "definition": "The camera body physically travels backward along the lens axis, away from the subject; more of the set comes into view at the edges. Focal length stays fixed."
+    },
+    {
+      "id": "TRUCK",
+      "kind": "movement",
+      "category": "CAMERA_TRANSLATION",
+      "slots": [
+        "dir_lr",
+        "percent",
+        "distance",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "move.x": "$dir"
+      },
+      "specializes": "",
+      "definition": "The camera body slides sideways (left or right), parallel to the scene. Near objects pass faster than far ones."
+    },
+    {
+      "id": "PEDESTAL",
+      "kind": "movement",
+      "category": "CAMERA_TRANSLATION",
+      "slots": [
+        "dir_ud",
+        "distance",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "move.y": "$dir"
+      },
+      "specializes": "",
+      "definition": "The camera body rises or lowers straight up or down, keeping its angle."
+    },
+    {
+      "id": "TRACK",
+      "kind": "movement",
+      "category": "CAMERA_TRACKING",
+      "slots": [
+        "subject",
+        "screen",
+        "speed"
+      ],
+      "writes": {
+        "track.mode": "TRACK"
+      },
+      "specializes": "",
+      "definition": "The camera moves with a moving subject, keeping it framed. Generic: the side (behind, front, beside) is not specified."
+    },
+    {
+      "id": "FOLLOW",
+      "kind": "movement",
+      "category": "CAMERA_TRACKING",
+      "slots": [
+        "subject",
+        "speed"
+      ],
+      "writes": {
+        "track.mode": "FOLLOW"
+      },
+      "specializes": "TRACK",
+      "definition": "The camera follows BEHIND the moving subject."
+    },
+    {
+      "id": "LEAD",
+      "kind": "movement",
+      "category": "CAMERA_TRACKING",
+      "slots": [
+        "subject",
+        "speed"
+      ],
+      "writes": {
+        "track.mode": "LEAD"
+      },
+      "specializes": "TRACK",
+      "definition": "The camera moves backward in FRONT of the subject as the subject advances toward it."
+    },
+    {
+      "id": "TRACKSIDE",
+      "kind": "movement",
+      "category": "CAMERA_TRACKING",
+      "slots": [
+        "dir_lr",
+        "subject",
+        "speed"
+      ],
+      "writes": {
+        "track.mode": "SIDE",
+        "move.x": "$dir"
+      },
+      "specializes": "TRACK",
+      "definition": "The camera travels parallel beside the moving subject. /TRACKSIDE:R = the camera travels toward camera-right with a subject moving that way (screen L2R)."
+    },
+    {
+      "id": "ORBIT",
+      "kind": "movement",
+      "category": "CAMERA_TRACKING",
+      "slots": [
+        "dir_orbit",
+        "degrees",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "orbit.dir": "$dir"
+      },
+      "specializes": "",
+      "definition": "The camera travels on a circular path around the subject, keeping it framed. The subject does NOT turn; the background sweeps behind it. /ORBIT:R:90 = 90 degrees toward camera-right (counterclockwise from above)."
+    },
+    {
+      "id": "CRANE",
+      "kind": "movement",
+      "category": "COMPLEX_MOVEMENT",
+      "slots": [
+        "dir_ud",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "move.y": "$dir"
+      },
+      "specializes": "",
+      "definition": "A large vertical move on an arm (crane, jib, boom), usually reframing on the way (tilting to keep the subject). Larger and more arcing than a pedestal."
+    },
+    {
+      "id": "FLYTHROUGH",
+      "kind": "movement",
+      "category": "COMPLEX_MOVEMENT",
+      "slots": [
+        "label",
+        "speed"
+      ],
+      "writes": {
+        "move.z": "IN"
+      },
+      "specializes": "",
+      "definition": "The camera moves forward through an opening (window, doorway, gap) into a new space. /FLYTHROUGH:WINDOW names the opening."
+    },
+    {
+      "id": "DOLLYZOOM",
+      "kind": "movement",
+      "category": "COMPLEX_MOVEMENT",
+      "slots": [
+        "dir_io",
+        "speed"
+      ],
+      "writes": {},
+      "specializes": "",
+      "definition": "Dolly and zoom in opposite directions at matching rates so the subject keeps its size while the background changes scale. IN = camera moves forward while zooming out (background recedes); OUT = camera moves back while zooming in (background looms)."
+    },
+    {
+      "id": "DRONEVIEW",
+      "kind": "state",
+      "category": "AERIAL",
+      "slots": [],
+      "writes": {
+        "camera.height": "AERIAL"
+      },
+      "specializes": "",
+      "definition": "An aerial viewpoint from drone altitude looking down at an oblique angle (not straight down). A POSITION, not a movement."
+    },
+    {
+      "id": "FLYOVER",
+      "kind": "movement",
+      "category": "AERIAL",
+      "slots": [
+        "speed"
+      ],
+      "writes": {
+        "move.z": "IN",
+        "camera.height": "AERIAL"
+      },
+      "specializes": "",
+      "definition": "The airborne camera travels forward over the landscape or subject."
+    },
+    {
+      "id": "DRONEREVEAL",
+      "kind": "movement",
+      "category": "AERIAL",
+      "slots": [
+        "dir_reveal",
+        "speed"
+      ],
+      "writes": {
+        "camera.height": "AERIAL"
+      },
+      "specializes": "",
+      "definition": "An aerial move (rising and/or pulling back) that reveals a large environment around a small subject. /DRONEREVEAL:UP or :BACK."
+    },
+    {
+      "id": "STATIC",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.stability": "LOCKED",
+        "motion.none": "TRUE"
+      },
+      "specializes": "",
+      "definition": "The camera does not move at all: no travel, no rotation, no zoom. (A focus change with a locked frame is CONTEXT_DEPENDENT, see conflict_matrix.)"
+    },
+    {
+      "id": "TRIPOD",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "TRIPOD",
+        "rig.stability": "LOCKED"
+      },
+      "specializes": "",
+      "definition": "The camera is on a tripod at a fixed position: no travel. It may pan/tilt on the head if a rotation command is given; otherwise it is locked."
+    },
+    {
+      "id": "HANDHELD",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [
+        "intensity"
+      ],
+      "writes": {
+        "rig.type": "HANDHELD",
+        "rig.stability": "HANDHELD"
+      },
+      "specializes": "",
+      "definition": "The camera is hand-held: continuous small organic shake and drift. /HANDHELD:SUBTLE or :STRONG."
+    },
+    {
+      "id": "SHOULDER",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "SHOULDER",
+        "rig.stability": "HANDHELD"
+      },
+      "specializes": "HANDHELD",
+      "definition": "Shoulder-mounted camera: a heavier, steadier handheld with a slight rolling sway."
+    },
+    {
+      "id": "STEADICAM",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "STEADICAM",
+        "rig.stability": "STABILIZED"
+      },
+      "specializes": "",
+      "definition": "Body-worn stabilizer: smooth, floating movement that can walk with the actors."
+    },
+    {
+      "id": "GIMBAL",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "GIMBAL",
+        "rig.stability": "STABILIZED"
+      },
+      "specializes": "",
+      "definition": "Electronic stabilizer: very smooth, level movement."
+    },
+    {
+      "id": "SLIDER",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "SLIDER",
+        "rig.stability": "STABILIZED"
+      },
+      "specializes": "",
+      "definition": "Short rail: small, smooth, straight-line moves (usually sideways or forward), strong foreground parallax."
+    },
+    {
+      "id": "DRONE",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "DRONE",
+        "rig.stability": "AERIAL"
+      },
+      "specializes": "",
+      "definition": "The camera is carried by a drone: smooth airborne platform."
+    },
+    {
+      "id": "FPV",
+      "kind": "rig",
+      "category": "CAMERA_RIG",
+      "slots": [],
+      "writes": {
+        "rig.type": "FPV",
+        "rig.stability": "AERIAL"
+      },
+      "specializes": "DRONE",
+      "definition": "An FPV (first-person-view) racing drone: fast, agile, can dive, weave and roll. A rig, not a character's point of view."
+    },
+    {
+      "id": "LENS",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [
+        "mm"
+      ],
+      "writes": {
+        "lens.focal_mm": "$mm"
+      },
+      "specializes": "",
+      "definition": "A specific focal length in mm (35mm full-frame equivalent). /LENS:35, /LENS50. Sets the lens class it falls in."
+    },
+    {
+      "id": "ULTRAWIDE",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.focal_class": "ULTRAWIDE"
+      },
+      "specializes": "",
+      "definition": "Ultra-wide lens (about 18mm or wider): strongly expanded depth, stretched edges."
+    },
+    {
+      "id": "WIDEANGLE",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.focal_class": "WIDE"
+      },
+      "specializes": "",
+      "definition": "Wide-angle LENS (about 20-28mm): expanded depth, more of the space in view at a given distance. A lens, never a shot size."
+    },
+    {
+      "id": "NORMAL",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.focal_class": "NORMAL"
+      },
+      "specializes": "",
+      "definition": "Normal lens (about 40-55mm): perspective close to human vision."
+    },
+    {
+      "id": "PORTRAITLENS",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.focal_class": "PORTRAIT"
+      },
+      "specializes": "",
+      "definition": "Short telephoto portrait lens (about 85-105mm): flattering face, softly compressed background."
+    },
+    {
+      "id": "TELEPHOTO",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.focal_class": "TELE"
+      },
+      "specializes": "",
+      "definition": "Long lens (about 135mm and longer): strongly compressed depth; background planes stack close behind the subject."
+    },
+    {
+      "id": "MACRO",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.type_macro": "TRUE"
+      },
+      "specializes": "",
+      "definition": "Macro lens: focuses extremely close for large magnification of small details. A lens; the macro 'shot size' is /ECU /MACRO."
+    },
+    {
+      "id": "FISHEYE",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.focal_class": "ULTRAWIDE",
+        "lens.type_fisheye": "TRUE"
+      },
+      "specializes": "ULTRAWIDE",
+      "definition": "Fisheye lens: extreme wide field with strong barrel distortion (curved straight lines)."
+    },
+    {
+      "id": "ANAMORPHIC",
+      "kind": "lens",
+      "category": "LENS",
+      "slots": [],
+      "writes": {
+        "lens.type_anamorphic": "TRUE"
+      },
+      "specializes": "",
+      "definition": "Anamorphic lens character: oval out-of-focus highlights and horizontal lens flares. Does not mean black bars (aspect ratio is out of scope)."
+    },
+    {
+      "id": "ZOOMIN",
+      "kind": "movement",
+      "category": "ZOOM",
+      "slots": [
+        "size_range",
+        "percent",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "zoom.dir": "IN"
+      },
+      "specializes": "",
+      "definition": "The focal length increases while the camera body stays put: everything magnifies equally, no parallax."
+    },
+    {
+      "id": "ZOOMOUT",
+      "kind": "movement",
+      "category": "ZOOM",
+      "slots": [
+        "size_range",
+        "percent",
+        "magnitude",
+        "speed"
+      ],
+      "writes": {
+        "zoom.dir": "OUT"
+      },
+      "specializes": "",
+      "definition": "The focal length decreases while the camera body stays put: the view widens with no parallax."
+    },
+    {
+      "id": "CRASHZOOM",
+      "kind": "movement",
+      "category": "ZOOM",
+      "slots": [
+        "dir_io"
+      ],
+      "writes": {},
+      "specializes": "",
+      "definition": "A sudden, very fast zoom (default IN) that snaps between framings with flat magnification."
+    },
+    {
+      "id": "SHALLOW",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [],
+      "writes": {
+        "focus.dof": "SHALLOW"
+      },
+      "specializes": "",
+      "definition": "A thin plane of focus: the subject is sharp, the foreground and background fall soft."
+    },
+    {
+      "id": "DEEPFOCUS",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [],
+      "writes": {
+        "focus.dof": "DEEP"
+      },
+      "specializes": "",
+      "definition": "Everything from foreground to background is sharp."
+    },
+    {
+      "id": "RACKFOCUS",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [
+        "relation",
+        "speed"
+      ],
+      "writes": {
+        "focus.pull": "RACK"
+      },
+      "specializes": "",
+      "definition": "The plane of focus shifts from one subject/plane to another during the shot; framing is unchanged. /RACKFOCUS:A>B or :FG>BG."
+    },
+    {
+      "id": "FGFOCUS",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [
+        "subject"
+      ],
+      "writes": {
+        "focus.target": "FG"
+      },
+      "specializes": "",
+      "definition": "The plane of focus sits on the foreground."
+    },
+    {
+      "id": "MGFOCUS",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [
+        "subject"
+      ],
+      "writes": {
+        "focus.target": "MG"
+      },
+      "specializes": "",
+      "definition": "The plane of focus sits on the midground."
+    },
+    {
+      "id": "BGFOCUS",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [
+        "subject"
+      ],
+      "writes": {
+        "focus.target": "BG"
+      },
+      "specializes": "",
+      "definition": "The plane of focus sits on the background; nearer planes are soft."
+    },
+    {
+      "id": "SPLITDIOPTER",
+      "kind": "focus",
+      "category": "FOCUS",
+      "slots": [],
+      "writes": {
+        "focus.special": "SPLIT"
+      },
+      "specializes": "",
+      "definition": "A split-field lens keeps two distances in focus together, one close to the camera and one far away, divided by a soft blurred line."
+    },
+    {
+      "id": "CENTER",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [],
+      "writes": {
+        "comp.placement": "CENTER"
+      },
+      "specializes": "",
+      "definition": "The subject sits at the center of the frame."
+    },
+    {
+      "id": "THIRDS",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [
+        "dir_lr"
+      ],
+      "writes": {
+        "comp.placement": "THIRD_$dir"
+      },
+      "specializes": "",
+      "definition": "The subject sits on a third line. /THIRDS:L or :R names which third."
+    },
+    {
+      "id": "SYMMETRY",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [],
+      "writes": {
+        "comp.symmetry": "TRUE"
+      },
+      "specializes": "",
+      "definition": "The frame is balanced as a mirror image around the vertical center line."
+    },
+    {
+      "id": "NEGSPACE",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [
+        "side"
+      ],
+      "writes": {
+        "comp.negspace": "TRUE"
+      },
+      "specializes": "",
+      "definition": "A large empty area in the frame around the subject. /NEGSPACE:L|R|UP|DOWN names where."
+    },
+    {
+      "id": "HEADROOM",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [
+        "level"
+      ],
+      "writes": {
+        "comp.headroom": "$level"
+      },
+      "specializes": "",
+      "definition": "How much space sits above the head. /HEADROOM:TIGHT|NORMAL|LOOSE."
+    },
+    {
+      "id": "LOOKROOM",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [
+        "dir_lr"
+      ],
+      "writes": {
+        "comp.lookroom": "$dir"
+      },
+      "specializes": "",
+      "definition": "Open space on the side the subject faces. /LOOKROOM:L|R = the empty side of the frame."
+    },
+    {
+      "id": "LEADLINES",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [],
+      "writes": {
+        "comp.leadlines": "TRUE"
+      },
+      "specializes": "",
+      "definition": "Lines in the scene (roads, rails, edges) lead the eye to the subject."
+    },
+    {
+      "id": "FRAMEINFRAME",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [],
+      "writes": {
+        "comp.frameinframe": "TRUE"
+      },
+      "specializes": "",
+      "definition": "An opening in the scene (door, window, arch) frames the subject inside the frame."
+    },
+    {
+      "id": "FGLAYER",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [
+        "label"
+      ],
+      "writes": {
+        "comp.fglayer": "TRUE"
+      },
+      "specializes": "",
+      "definition": "Something sits between the camera and the subject in the near foreground (partially obstructing or framing)."
+    },
+    {
+      "id": "DEEPSTAGING",
+      "kind": "composition",
+      "category": "COMPOSITION",
+      "slots": [],
+      "writes": {
+        "comp.deepstaging": "TRUE"
+      },
+      "specializes": "",
+      "definition": "Subjects are placed at different depths (foreground, midground, background) instead of side by side."
+    },
+    {
+      "id": "AXIS",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "axis"
+      ],
+      "writes": {
+        "cont.axis": "$axis"
+      },
+      "specializes": "",
+      "definition": "The 180-degree line between two subjects. /AXIS:A-B = A stays screen-left, B screen-right for every shot on this side of the line."
+    },
+    {
+      "id": "CROSSAXIS",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "method"
+      ],
+      "writes": {
+        "cont.cross": "$method"
+      },
+      "specializes": "",
+      "definition": "A declared, intentional crossing of the 180-degree line, with how it is made legible. /CROSSAXIS:MOVE|NEUTRAL|CUTAWAY|REESTABLISH|BLOCKING."
+    },
+    {
+      "id": "EYELINE",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "relation"
+      ],
+      "writes": {
+        "cont.eyeline": "$relation"
+      },
+      "specializes": "",
+      "definition": "Where a subject looks. /EYELINE:A>B, A>CAM (into the lens), A>OFFL / A>OFFR (off-screen left/right), A>OFFUP / A>OFFDOWN."
+    },
+    {
+      "id": "SCREEN",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "screen"
+      ],
+      "writes": {
+        "cont.screen": "$screen"
+      },
+      "specializes": "",
+      "definition": "Direction of travel on screen. /SCREEN:L2R, R2L, TOWARD (the camera), AWAY."
+    },
+    {
+      "id": "SRS",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "relation"
+      ],
+      "writes": {
+        "cont.srs": "$relation"
+      },
+      "specializes": "",
+      "definition": "This shot is the reverse of the previous one in a dialogue pair: same lens and distance, mirrored position on the same side of the axis. /SRS:A>B = now looking at B from A's side."
+    },
+    {
+      "id": "MATCHACTION",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "label"
+      ],
+      "writes": {
+        "cont.matchaction": "TRUE"
+      },
+      "specializes": "",
+      "definition": "Cut on action: this shot starts on the same movement the previous shot ended on."
+    },
+    {
+      "id": "MATCHCUT",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "kind"
+      ],
+      "writes": {
+        "cont.matchcut": "$kind"
+      },
+      "specializes": "",
+      "definition": "A cut linked by matching shape, motion or composition. /MATCHCUT:SHAPE|MOTION|COMPOSITION."
+    },
+    {
+      "id": "REACTION",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "subject"
+      ],
+      "writes": {
+        "cont.function": "REACTION"
+      },
+      "specializes": "",
+      "definition": "Shot function: shows a character's reaction to an action or line. Pair with any size. /REACTION:A."
+    },
+    {
+      "id": "INSERT",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "label"
+      ],
+      "writes": {
+        "cont.function": "INSERT"
+      },
+      "specializes": "",
+      "definition": "Shot function: a detail of an object or action that carries story. Pair with a tight size. /INSERT:LETTER."
+    },
+    {
+      "id": "CUTAWAY",
+      "kind": "continuity",
+      "category": "CONTINUITY",
+      "slots": [
+        "label"
+      ],
+      "writes": {
+        "cont.function": "CUTAWAY"
+      },
+      "specializes": "",
+      "definition": "Shot function: a shot away from the main action (another place or thing) used to bridge an edit. /CUTAWAY:CLOCK."
+    },
+    {
+      "id": "CINEMATIC",
+      "kind": "style",
+      "category": "STYLE",
+      "slots": [],
+      "writes": {
+        "style.cinematic": "TRUE"
+      },
+      "specializes": "",
+      "definition": "A style word only. It sets no camera parameter (no lens, no aspect ratio, no movement, no depth of field)."
+    }
+  ],
+  "aliases": {
+    "OVERHEAD": {
+      "id": "TOPDOWN",
+      "args": [],
+      "ambiguous": false
+    },
+    "WORMSVIEW": {
+      "id": "WORMSEYE",
+      "args": [],
+      "ambiguous": false
+    },
+    "CLOSEUP": {
+      "id": "CU",
+      "args": [],
+      "ambiguous": false
+    },
+    "MEDIUMSHOT": {
+      "id": "MS",
+      "args": [],
+      "ambiguous": false
+    },
+    "FULLBODY": {
+      "id": "FS",
+      "args": [],
+      "ambiguous": false
+    },
+    "TRACKING": {
+      "id": "TRACK",
+      "args": [],
+      "ambiguous": false
+    },
+    "PUSHIN": {
+      "id": "DOLLYIN",
+      "args": [],
+      "ambiguous": false
+    },
+    "PULLOUT": {
+      "id": "DOLLYOUT",
+      "args": [],
+      "ambiguous": false
+    },
+    "DUTCHTILT": {
+      "id": "DUTCH",
+      "args": [],
+      "ambiguous": false
+    },
+    "PORTRAIT": {
+      "id": "PORTRAITLENS",
+      "args": [],
+      "ambiguous": true
+    },
+    "ELS": {
+      "id": "EWS",
+      "args": [],
+      "ambiguous": false
+    },
+    "EXTREMEWIDE": {
+      "id": "EWS",
+      "args": [],
+      "ambiguous": false
+    },
+    "EXTREMELONGSHOT": {
+      "id": "EWS",
+      "args": [],
+      "ambiguous": false
+    },
+    "XWS": {
+      "id": "EWS",
+      "args": [],
+      "ambiguous": false
+    },
+    "WIDESHOT": {
+      "id": "WS",
+      "args": [],
+      "ambiguous": false
+    },
+    "WIDE": {
+      "id": "WS",
+      "args": [],
+      "ambiguous": true
+    },
+    "LS": {
+      "id": "WS",
+      "args": [],
+      "ambiguous": true
+    },
+    "LONGSHOT": {
+      "id": "WS",
+      "args": [],
+      "ambiguous": true
+    },
+    "FULLSHOT": {
+      "id": "FS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MEDIUMFULL": {
+      "id": "MFS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MWS": {
+      "id": "MFS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MEDIUMWIDE": {
+      "id": "MFS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MLS": {
+      "id": "MFS",
+      "args": [],
+      "ambiguous": true
+    },
+    "COWBOYSHOT": {
+      "id": "COWBOY",
+      "args": [],
+      "ambiguous": false
+    },
+    "AMERICANSHOT": {
+      "id": "COWBOY",
+      "args": [],
+      "ambiguous": false
+    },
+    "MEDIUM": {
+      "id": "MS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MID": {
+      "id": "MS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MEDIUMCLOSEUP": {
+      "id": "MCU",
+      "args": [],
+      "ambiguous": false
+    },
+    "CLOSE": {
+      "id": "CU",
+      "args": [],
+      "ambiguous": false
+    },
+    "EXTREMECLOSEUP": {
+      "id": "ECU",
+      "args": [],
+      "ambiguous": false
+    },
+    "XCU": {
+      "id": "ECU",
+      "args": [],
+      "ambiguous": false
+    },
+    "BCU": {
+      "id": "ECU",
+      "args": [],
+      "ambiguous": false
+    },
+    "SINGLESHOT": {
+      "id": "SINGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "CLEANSINGLE": {
+      "id": "SINGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "2SHOT": {
+      "id": "TWOSHOT",
+      "args": [],
+      "ambiguous": false
+    },
+    "3SHOT": {
+      "id": "THREESHOT",
+      "args": [],
+      "ambiguous": false
+    },
+    "GROUP": {
+      "id": "GROUPSHOT",
+      "args": [],
+      "ambiguous": false
+    },
+    "ENSEMBLE": {
+      "id": "GROUPSHOT",
+      "args": [],
+      "ambiguous": false
+    },
+    "OVERTHESHOULDER": {
+      "id": "OTS",
+      "args": [],
+      "ambiguous": false
+    },
+    "OVERSHOULDER": {
+      "id": "OTS",
+      "args": [],
+      "ambiguous": false
+    },
+    "DIRTYSINGLE": {
+      "id": "DIRTYOTS",
+      "args": [],
+      "ambiguous": false
+    },
+    "FIRSTPERSON": {
+      "id": "POV",
+      "args": [],
+      "ambiguous": false
+    },
+    "SUBJECTIVE": {
+      "id": "POV",
+      "args": [],
+      "ambiguous": false
+    },
+    "FRONT": {
+      "id": "FRONTAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "FACING": {
+      "id": "FRONTAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "3Q": {
+      "id": "THREEQUARTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "THREEQUARTERS": {
+      "id": "THREEQUARTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "SIDEPROFILE": {
+      "id": "PROFILE",
+      "args": [],
+      "ambiguous": false
+    },
+    "SIDE": {
+      "id": "PROFILE",
+      "args": [],
+      "ambiguous": false
+    },
+    "BACKVIEW": {
+      "id": "REAR",
+      "args": [],
+      "ambiguous": false
+    },
+    "FROMBEHIND": {
+      "id": "REAR",
+      "args": [],
+      "ambiguous": false
+    },
+    "EYE": {
+      "id": "EYELEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "LEVEL": {
+      "id": "EYELEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "NEUTRALANGLE": {
+      "id": "EYELEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "LOW": {
+      "id": "LOWANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "HEROANGLE": {
+      "id": "LOWANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "UPSHOT": {
+      "id": "LOWANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "HIGH": {
+      "id": "HIGHANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "DOWNSHOT": {
+      "id": "HIGHANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "TOPSHOT": {
+      "id": "TOPDOWN",
+      "args": [],
+      "ambiguous": false
+    },
+    "FLATLAY": {
+      "id": "TOPDOWN",
+      "args": [],
+      "ambiguous": false
+    },
+    "GODSEYE": {
+      "id": "TOPDOWN",
+      "args": [],
+      "ambiguous": false
+    },
+    "BIRDSEYEVIEW": {
+      "id": "BIRDSEYE",
+      "args": [],
+      "ambiguous": false
+    },
+    "BIRDS": {
+      "id": "BIRDSEYE",
+      "args": [],
+      "ambiguous": false
+    },
+    "WORMSEYEVIEW": {
+      "id": "WORMSEYE",
+      "args": [],
+      "ambiguous": false
+    },
+    "WORMS": {
+      "id": "WORMSEYE",
+      "args": [],
+      "ambiguous": false
+    },
+    "DUTCHANGLE": {
+      "id": "DUTCH",
+      "args": [],
+      "ambiguous": false
+    },
+    "CANTED": {
+      "id": "DUTCH",
+      "args": [],
+      "ambiguous": false
+    },
+    "CANTEDANGLE": {
+      "id": "DUTCH",
+      "args": [],
+      "ambiguous": false
+    },
+    "OBLIQUE": {
+      "id": "DUTCH",
+      "args": [
+        "L",
+        "8"
+      ],
+      "ambiguous": false
+    },
+    "GROUND": {
+      "id": "GROUNDLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "FLOORLEVEL": {
+      "id": "GROUNDLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "FLOOR": {
+      "id": "GROUNDLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "ANKLE": {
+      "id": "ANKLELEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "KNEE": {
+      "id": "KNEELEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "HIP": {
+      "id": "HIPLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "WAISTLEVEL": {
+      "id": "HIPLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "WAIST": {
+      "id": "HIPLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "CHEST": {
+      "id": "CHESTLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "SHOULDERHEIGHT": {
+      "id": "SHOULDERLEVEL",
+      "args": [],
+      "ambiguous": false
+    },
+    "ABOVEEYE": {
+      "id": "ELEVATED",
+      "args": [],
+      "ambiguous": false
+    },
+    "RAISED": {
+      "id": "ELEVATED",
+      "args": [],
+      "ambiguous": false
+    },
+    "AERIALVIEW": {
+      "id": "AERIAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "PANLEFT": {
+      "id": "PAN",
+      "args": [
+        "L"
+      ],
+      "ambiguous": false
+    },
+    "PANRIGHT": {
+      "id": "PAN",
+      "args": [
+        "R"
+      ],
+      "ambiguous": false
+    },
+    "PANL": {
+      "id": "PAN",
+      "args": [
+        "L"
+      ],
+      "ambiguous": false
+    },
+    "PANR": {
+      "id": "PAN",
+      "args": [
+        "R"
+      ],
+      "ambiguous": false
+    },
+    "TILTUP": {
+      "id": "TILT",
+      "args": [
+        "UP"
+      ],
+      "ambiguous": false
+    },
+    "TILTDOWN": {
+      "id": "TILT",
+      "args": [
+        "DOWN"
+      ],
+      "ambiguous": false
+    },
+    "BARRELROLL": {
+      "id": "ROLL",
+      "args": [
+        "CW",
+        "360"
+      ],
+      "ambiguous": false
+    },
+    "ROLLCW": {
+      "id": "ROLL",
+      "args": [
+        "CW"
+      ],
+      "ambiguous": false
+    },
+    "ROLLCCW": {
+      "id": "ROLL",
+      "args": [
+        "CCW"
+      ],
+      "ambiguous": false
+    },
+    "WHIP": {
+      "id": "WHIPPAN",
+      "args": [],
+      "ambiguous": false
+    },
+    "SWISHPAN": {
+      "id": "WHIPPAN",
+      "args": [],
+      "ambiguous": false
+    },
+    "SWISH": {
+      "id": "WHIPPAN",
+      "args": [],
+      "ambiguous": false
+    },
+    "PUSH": {
+      "id": "DOLLYIN",
+      "args": [],
+      "ambiguous": false
+    },
+    "DOLLYFORWARD": {
+      "id": "DOLLYIN",
+      "args": [],
+      "ambiguous": false
+    },
+    "SUPERDOLLY": {
+      "id": "DOLLYIN",
+      "args": [
+        "LARGE",
+        "FAST"
+      ],
+      "ambiguous": false
+    },
+    "PULLBACK": {
+      "id": "DOLLYOUT",
+      "args": [],
+      "ambiguous": false
+    },
+    "PULL": {
+      "id": "DOLLYOUT",
+      "args": [],
+      "ambiguous": false
+    },
+    "DOLLYBACK": {
+      "id": "DOLLYOUT",
+      "args": [],
+      "ambiguous": false
+    },
+    "TRUCKLEFT": {
+      "id": "TRUCK",
+      "args": [
+        "L"
+      ],
+      "ambiguous": false
+    },
+    "TRUCKRIGHT": {
+      "id": "TRUCK",
+      "args": [
+        "R"
+      ],
+      "ambiguous": false
+    },
+    "CRAB": {
+      "id": "TRUCK",
+      "args": [],
+      "ambiguous": false
+    },
+    "SLIDE": {
+      "id": "TRUCK",
+      "args": [],
+      "ambiguous": false
+    },
+    "LATERAL": {
+      "id": "TRUCK",
+      "args": [],
+      "ambiguous": false
+    },
+    "PEDESTALUP": {
+      "id": "PEDESTAL",
+      "args": [
+        "UP"
+      ],
+      "ambiguous": false
+    },
+    "PEDESTALDOWN": {
+      "id": "PEDESTAL",
+      "args": [
+        "DOWN"
+      ],
+      "ambiguous": false
+    },
+    "PEDUP": {
+      "id": "PEDESTAL",
+      "args": [
+        "UP"
+      ],
+      "ambiguous": false
+    },
+    "PEDDOWN": {
+      "id": "PEDESTAL",
+      "args": [
+        "DOWN"
+      ],
+      "ambiguous": false
+    },
+    "TRACKINGSHOT": {
+      "id": "TRACK",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOLLOWSHOT": {
+      "id": "TRACK",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOLLOWING": {
+      "id": "FOLLOW",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOLLOWBEHIND": {
+      "id": "FOLLOW",
+      "args": [],
+      "ambiguous": false
+    },
+    "LEADING": {
+      "id": "LEAD",
+      "args": [],
+      "ambiguous": false
+    },
+    "LEADINGSHOT": {
+      "id": "LEAD",
+      "args": [],
+      "ambiguous": false
+    },
+    "BACKTRACK": {
+      "id": "LEAD",
+      "args": [],
+      "ambiguous": false
+    },
+    "SIDETRACK": {
+      "id": "TRACKSIDE",
+      "args": [],
+      "ambiguous": false
+    },
+    "SIDETRACKING": {
+      "id": "TRACKSIDE",
+      "args": [],
+      "ambiguous": false
+    },
+    "PARALLEL": {
+      "id": "TRACKSIDE",
+      "args": [],
+      "ambiguous": false
+    },
+    "ARC": {
+      "id": "ORBIT",
+      "args": [
+        "PARTIAL"
+      ],
+      "ambiguous": false
+    },
+    "ARCSHOT": {
+      "id": "ORBIT",
+      "args": [
+        "PARTIAL"
+      ],
+      "ambiguous": false
+    },
+    "CIRCLE": {
+      "id": "ORBIT",
+      "args": [],
+      "ambiguous": false
+    },
+    "ORBIT360": {
+      "id": "ORBIT",
+      "args": [
+        "FULL"
+      ],
+      "ambiguous": false
+    },
+    "JIB": {
+      "id": "CRANE",
+      "args": [],
+      "ambiguous": false
+    },
+    "BOOM": {
+      "id": "CRANE",
+      "args": [],
+      "ambiguous": false
+    },
+    "CRANEUP": {
+      "id": "CRANE",
+      "args": [
+        "UP"
+      ],
+      "ambiguous": false
+    },
+    "CRANEDOWN": {
+      "id": "CRANE",
+      "args": [
+        "DOWN"
+      ],
+      "ambiguous": false
+    },
+    "JIBUP": {
+      "id": "CRANE",
+      "args": [
+        "UP"
+      ],
+      "ambiguous": false
+    },
+    "JIBDOWN": {
+      "id": "CRANE",
+      "args": [
+        "DOWN"
+      ],
+      "ambiguous": false
+    },
+    "BOOMUP": {
+      "id": "CRANE",
+      "args": [
+        "UP"
+      ],
+      "ambiguous": false
+    },
+    "BOOMDOWN": {
+      "id": "CRANE",
+      "args": [
+        "DOWN"
+      ],
+      "ambiguous": false
+    },
+    "FLYTHRU": {
+      "id": "FLYTHROUGH",
+      "args": [],
+      "ambiguous": false
+    },
+    "PASSTHROUGH": {
+      "id": "FLYTHROUGH",
+      "args": [],
+      "ambiguous": false
+    },
+    "THROUGH": {
+      "id": "FLYTHROUGH",
+      "args": [],
+      "ambiguous": false
+    },
+    "VERTIGO": {
+      "id": "DOLLYZOOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "ZOLLY": {
+      "id": "DOLLYZOOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "CONTRAZOOM": {
+      "id": "DOLLYZOOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "DRONESHOT": {
+      "id": "DRONEVIEW",
+      "args": [],
+      "ambiguous": true
+    },
+    "OVERFLIGHT": {
+      "id": "FLYOVER",
+      "args": [],
+      "ambiguous": false
+    },
+    "AERIALREVEAL": {
+      "id": "DRONEREVEAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "AERIALPULLBACK": {
+      "id": "DRONEREVEAL",
+      "args": [
+        "BACK"
+      ],
+      "ambiguous": false
+    },
+    "LOCKED": {
+      "id": "STATIC",
+      "args": [],
+      "ambiguous": false
+    },
+    "LOCKEDOFF": {
+      "id": "STATIC",
+      "args": [],
+      "ambiguous": false
+    },
+    "STILL": {
+      "id": "STATIC",
+      "args": [],
+      "ambiguous": false
+    },
+    "FIXED": {
+      "id": "STATIC",
+      "args": [],
+      "ambiguous": false
+    },
+    "STICKS": {
+      "id": "TRIPOD",
+      "args": [],
+      "ambiguous": false
+    },
+    "SHAKYCAM": {
+      "id": "HANDHELD",
+      "args": [
+        "STRONG"
+      ],
+      "ambiguous": false
+    },
+    "SHAKY": {
+      "id": "HANDHELD",
+      "args": [
+        "STRONG"
+      ],
+      "ambiguous": false
+    },
+    "SHOULDERMOUNT": {
+      "id": "SHOULDER",
+      "args": [],
+      "ambiguous": false
+    },
+    "SHOULDERRIG": {
+      "id": "SHOULDER",
+      "args": [],
+      "ambiguous": false
+    },
+    "STEADI": {
+      "id": "STEADICAM",
+      "args": [],
+      "ambiguous": false
+    },
+    "FLOATING": {
+      "id": "STEADICAM",
+      "args": [],
+      "ambiguous": false
+    },
+    "STABILIZER": {
+      "id": "GIMBAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "STABILISED": {
+      "id": "GIMBAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "STABILIZED": {
+      "id": "GIMBAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "RAIL": {
+      "id": "SLIDER",
+      "args": [],
+      "ambiguous": false
+    },
+    "UAV": {
+      "id": "DRONE",
+      "args": [],
+      "ambiguous": false
+    },
+    "FPVDRONE": {
+      "id": "FPV",
+      "args": [],
+      "ambiguous": false
+    },
+    "RACINGDRONE": {
+      "id": "FPV",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOCAL": {
+      "id": "LENS",
+      "args": [],
+      "ambiguous": false
+    },
+    "MM": {
+      "id": "LENS",
+      "args": [],
+      "ambiguous": false
+    },
+    "ULTRAWIDELENS": {
+      "id": "ULTRAWIDE",
+      "args": [],
+      "ambiguous": false
+    },
+    "UWA": {
+      "id": "ULTRAWIDE",
+      "args": [],
+      "ambiguous": false
+    },
+    "WIDELENS": {
+      "id": "WIDEANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "WIDEANGLELENS": {
+      "id": "WIDEANGLE",
+      "args": [],
+      "ambiguous": false
+    },
+    "NORMALLENS": {
+      "id": "NORMAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "STANDARDLENS": {
+      "id": "NORMAL",
+      "args": [],
+      "ambiguous": false
+    },
+    "TELE": {
+      "id": "TELEPHOTO",
+      "args": [],
+      "ambiguous": false
+    },
+    "LONGLENS": {
+      "id": "TELEPHOTO",
+      "args": [],
+      "ambiguous": false
+    },
+    "MACROLENS": {
+      "id": "MACRO",
+      "args": [],
+      "ambiguous": false
+    },
+    "FISHEYELENS": {
+      "id": "FISHEYE",
+      "args": [],
+      "ambiguous": false
+    },
+    "ANAMORPHICLENS": {
+      "id": "ANAMORPHIC",
+      "args": [],
+      "ambiguous": false
+    },
+    "LENSZOOMIN": {
+      "id": "ZOOMIN",
+      "args": [],
+      "ambiguous": false
+    },
+    "ZOOMINLENS": {
+      "id": "ZOOMIN",
+      "args": [],
+      "ambiguous": false
+    },
+    "LENSZOOMOUT": {
+      "id": "ZOOMOUT",
+      "args": [],
+      "ambiguous": false
+    },
+    "ZOOMOUTLENS": {
+      "id": "ZOOMOUT",
+      "args": [],
+      "ambiguous": false
+    },
+    "SNAPZOOM": {
+      "id": "CRASHZOOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "CRASH": {
+      "id": "CRASHZOOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "SHALLOWDOF": {
+      "id": "SHALLOW",
+      "args": [],
+      "ambiguous": false
+    },
+    "SHALLOWFOCUS": {
+      "id": "SHALLOW",
+      "args": [],
+      "ambiguous": false
+    },
+    "BOKEH": {
+      "id": "SHALLOW",
+      "args": [],
+      "ambiguous": false
+    },
+    "DEEP": {
+      "id": "DEEPFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "DEEPDOF": {
+      "id": "DEEPFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "ALLSHARP": {
+      "id": "DEEPFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "PULLFOCUS": {
+      "id": "RACKFOCUS",
+      "args": [
+        "SLOW"
+      ],
+      "ambiguous": false
+    },
+    "FOCUSPULL": {
+      "id": "RACKFOCUS",
+      "args": [
+        "SLOW"
+      ],
+      "ambiguous": false
+    },
+    "RACK": {
+      "id": "RACKFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOCUSFG": {
+      "id": "FGFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOREFOCUS": {
+      "id": "FGFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOCUSMG": {
+      "id": "MGFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOCUSBG": {
+      "id": "BGFOCUS",
+      "args": [],
+      "ambiguous": false
+    },
+    "DIOPTER": {
+      "id": "SPLITDIOPTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "SPLITFOCUS": {
+      "id": "SPLITDIOPTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "CENTERED": {
+      "id": "CENTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "CENTRED": {
+      "id": "CENTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "CENTRE": {
+      "id": "CENTER",
+      "args": [],
+      "ambiguous": false
+    },
+    "RULEOFTHIRDS": {
+      "id": "THIRDS",
+      "args": [],
+      "ambiguous": false
+    },
+    "THIRD": {
+      "id": "THIRDS",
+      "args": [],
+      "ambiguous": false
+    },
+    "SYMMETRIC": {
+      "id": "SYMMETRY",
+      "args": [],
+      "ambiguous": false
+    },
+    "SYMMETRICAL": {
+      "id": "SYMMETRY",
+      "args": [],
+      "ambiguous": false
+    },
+    "NEGATIVESPACE": {
+      "id": "NEGSPACE",
+      "args": [],
+      "ambiguous": false
+    },
+    "EMPTYSPACE": {
+      "id": "NEGSPACE",
+      "args": [],
+      "ambiguous": false
+    },
+    "HEADSPACE": {
+      "id": "HEADROOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "LEADROOM": {
+      "id": "LOOKROOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "NOSEROOM": {
+      "id": "LOOKROOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "LOOKSPACE": {
+      "id": "LOOKROOM",
+      "args": [],
+      "ambiguous": false
+    },
+    "LEADINGLINES": {
+      "id": "LEADLINES",
+      "args": [],
+      "ambiguous": false
+    },
+    "FRAMEWITHINFRAME": {
+      "id": "FRAMEINFRAME",
+      "args": [],
+      "ambiguous": false
+    },
+    "FRAMED": {
+      "id": "FRAMEINFRAME",
+      "args": [],
+      "ambiguous": false
+    },
+    "FOREGROUND": {
+      "id": "FGLAYER",
+      "args": [],
+      "ambiguous": false
+    },
+    "FGOBSTRUCTION": {
+      "id": "FGLAYER",
+      "args": [],
+      "ambiguous": false
+    },
+    "REPOUSSOIR": {
+      "id": "FGLAYER",
+      "args": [],
+      "ambiguous": false
+    },
+    "DEPTHSTAGING": {
+      "id": "DEEPSTAGING",
+      "args": [],
+      "ambiguous": false
+    },
+    "LAYERS": {
+      "id": "DEEPSTAGING",
+      "args": [],
+      "ambiguous": false
+    },
+    "AXIS180": {
+      "id": "AXIS",
+      "args": [],
+      "ambiguous": false
+    },
+    "LINE": {
+      "id": "AXIS",
+      "args": [],
+      "ambiguous": false
+    },
+    "180RULE": {
+      "id": "AXIS",
+      "args": [],
+      "ambiguous": false
+    },
+    "CROSSLINE": {
+      "id": "CROSSAXIS",
+      "args": [],
+      "ambiguous": false
+    },
+    "CROSS": {
+      "id": "CROSSAXIS",
+      "args": [],
+      "ambiguous": false
+    },
+    "LOOK": {
+      "id": "EYELINE",
+      "args": [],
+      "ambiguous": false
+    },
+    "GAZE": {
+      "id": "EYELINE",
+      "args": [],
+      "ambiguous": false
+    },
+    "LOOKCAM": {
+      "id": "EYELINE",
+      "args": [],
+      "ambiguous": false
+    },
+    "LOOKATCAMERA": {
+      "id": "EYELINE",
+      "args": [],
+      "ambiguous": false
+    },
+    "SCREENDIRECTION": {
+      "id": "SCREEN",
+      "args": [],
+      "ambiguous": false
+    },
+    "DIRECTION": {
+      "id": "SCREEN",
+      "args": [],
+      "ambiguous": false
+    },
+    "REVERSE": {
+      "id": "SRS",
+      "args": [],
+      "ambiguous": false
+    },
+    "SHOTREVERSESHOT": {
+      "id": "SRS",
+      "args": [],
+      "ambiguous": false
+    },
+    "REVERSESHOT": {
+      "id": "SRS",
+      "args": [],
+      "ambiguous": false
+    },
+    "CUTONACTION": {
+      "id": "MATCHACTION",
+      "args": [],
+      "ambiguous": false
+    },
+    "MATCHONACTION": {
+      "id": "MATCHACTION",
+      "args": [],
+      "ambiguous": false
+    },
+    "GRAPHICMATCH": {
+      "id": "MATCHCUT",
+      "args": [
+        "SHAPE"
+      ],
+      "ambiguous": false
+    },
+    "REACT": {
+      "id": "REACTION",
+      "args": [],
+      "ambiguous": false
+    },
+    "REACTIONSHOT": {
+      "id": "REACTION",
+      "args": [],
+      "ambiguous": false
+    },
+    "DETAIL": {
+      "id": "INSERT",
+      "args": [],
+      "ambiguous": false
+    },
+    "INSERTSHOT": {
+      "id": "INSERT",
+      "args": [],
+      "ambiguous": false
+    },
+    "CUTAWAYSHOT": {
+      "id": "CUTAWAY",
+      "args": [],
+      "ambiguous": false
+    },
+    "BRIDGE": {
+      "id": "CUTAWAY",
+      "args": [],
+      "ambiguous": false
+    },
+    "FILMIC": {
+      "id": "CINEMATIC",
+      "args": [],
+      "ambiguous": false
+    },
+    "MOVIELOOK": {
+      "id": "CINEMATIC",
+      "args": [],
+      "ambiguous": false
+    }
+  },
+  "pairs": [
+    {
+      "id": "P01-DOLLYZOOM-IN",
+      "commands": [
+        "DOLLYIN",
+        "ZOOMOUT"
+      ],
+      "type": "SPECIAL_TECHNIQUE"
+    },
+    {
+      "id": "P02-DOLLYZOOM-OUT",
+      "commands": [
+        "DOLLYOUT",
+        "ZOOMIN"
+      ],
+      "type": "SPECIAL_TECHNIQUE"
+    },
+    {
+      "id": "P10-DOLLYIN-ZOOMIN",
+      "commands": [
+        "DOLLYIN",
+        "ZOOMIN"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P11-DOLLYOUT-ZOOMOUT",
+      "commands": [
+        "DOLLYOUT",
+        "ZOOMOUT"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P12-STATIC-RACK",
+      "commands": [
+        "STATIC",
+        "RACKFOCUS"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P13-DUTCH-ROLL",
+      "commands": [
+        "DUTCH",
+        "ROLL"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P14-GROUND-HIGHANGLE",
+      "commands": [
+        "GROUNDLEVEL",
+        "HIGHANGLE"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P15-AERIAL-LOWANGLE",
+      "commands": [
+        "AERIAL",
+        "LOWANGLE"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P16-DRONEVIEW-LOWANGLE",
+      "commands": [
+        "DRONEVIEW",
+        "LOWANGLE"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P18-ULTRAWIDE-SHALLOW",
+      "commands": [
+        "ULTRAWIDE",
+        "SHALLOW"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P19-TELE-DEEP",
+      "commands": [
+        "TELEPHOTO",
+        "DEEPFOCUS"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P20-SLIDER-ORBIT",
+      "commands": [
+        "SLIDER",
+        "ORBIT"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P21-DEEPSTAGING-SHALLOW",
+      "commands": [
+        "DEEPSTAGING",
+        "SHALLOW"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P22-OTS-ECU",
+      "commands": [
+        "OTS",
+        "ECU"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P23-EWS-OTS",
+      "commands": [
+        "EWS",
+        "OTS"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P24-CU-TWOSHOT",
+      "commands": [
+        "CU",
+        "TWOSHOT"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P25-FGFOCUS-RACK",
+      "commands": [
+        "FGFOCUS",
+        "RACKFOCUS"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P26-MGFOCUS-RACK",
+      "commands": [
+        "MGFOCUS",
+        "RACKFOCUS"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P27-BGFOCUS-RACK",
+      "commands": [
+        "BGFOCUS",
+        "RACKFOCUS"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P28-SYMMETRY-DUTCH",
+      "commands": [
+        "SYMMETRY",
+        "DUTCH"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P29-MACRO-FISHEYE",
+      "commands": [
+        "MACRO",
+        "FISHEYE"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P41-STEADICAM-GIMBAL",
+      "commands": [
+        "STEADICAM",
+        "GIMBAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P42-GIMBAL-SLIDER",
+      "commands": [
+        "GIMBAL",
+        "SLIDER"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P44-FPV-GIMBAL",
+      "commands": [
+        "FPV",
+        "GIMBAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P45-BIRDSEYE-HIGHANGLE",
+      "commands": [
+        "BIRDSEYE",
+        "HIGHANGLE"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P46-WORMSEYE-LOWANGLE",
+      "commands": [
+        "WORMSEYE",
+        "LOWANGLE"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P47-SYMMETRY-THIRDS",
+      "commands": [
+        "SYMMETRY",
+        "THIRDS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P49-SPLIT-DEEP",
+      "commands": [
+        "SPLITDIOPTER",
+        "DEEPFOCUS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P50-SPLIT-RACK",
+      "commands": [
+        "SPLITDIOPTER",
+        "RACKFOCUS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P52-REACTION-EWS",
+      "commands": [
+        "REACTION",
+        "EWS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P53-REACTION-INSERT",
+      "commands": [
+        "REACTION",
+        "INSERT"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P56-ORBIT-TRUCK",
+      "commands": [
+        "ORBIT",
+        "TRUCK"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P57-ORBIT-PAN",
+      "commands": [
+        "ORBIT",
+        "PAN"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P58-CRANE-PEDESTAL",
+      "commands": [
+        "CRANE",
+        "PEDESTAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P59-CRANE-HANDHELD",
+      "commands": [
+        "CRANE",
+        "HANDHELD"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P60-FISHEYE-WIDE",
+      "commands": [
+        "FISHEYE",
+        "WIDEANGLE"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P61-TRACKSIDE-FRONTAL",
+      "commands": [
+        "TRACKSIDE",
+        "FRONTAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P71-FOLLOW-FRONTAL",
+      "commands": [
+        "FOLLOW",
+        "FRONTAL"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P72-LEAD-REAR",
+      "commands": [
+        "LEAD",
+        "REAR"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P73-CLEANOTS-TWOSHOT",
+      "commands": [
+        "CLEANOTS",
+        "TWOSHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P75-CRASH-DOLLYZOOM",
+      "commands": [
+        "CRASHZOOM",
+        "DOLLYZOOM"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P76-CRANE-SLIDER",
+      "commands": [
+        "CRANE",
+        "SLIDER"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P90-STATIC-DRONE",
+      "commands": [
+        "STATIC",
+        "DRONE"
+      ],
+      "type": "VALID_COMBINATION"
+    },
+    {
+      "id": "P91-DRONE-GIMBAL",
+      "commands": [
+        "DRONE",
+        "GIMBAL"
+      ],
+      "type": "VALID_COMBINATION"
+    },
+    {
+      "id": "P92-INSERT-CUTAWAY",
+      "commands": [
+        "INSERT",
+        "CUTAWAY"
+      ],
+      "type": "VALID_COMBINATION"
+    }
+  ],
+  "exclusive": [
+    "shot.size",
+    "shot.subject_count",
+    "shot.viewpoint",
+    "shot.ots_variant",
+    "subject.orientation",
+    "camera.pitch",
+    "camera.height",
+    "camera.roll_offset",
+    "rig.type",
+    "rig.stability",
+    "lens.focal_class",
+    "focus.dof",
+    "focus.target",
+    "comp.placement",
+    "comp.headroom",
+    "cont.function",
+    "track.mode"
+  ],
+  "related": [
+    {
+      "mode": "REF2VA",
+      "dsl": "/MFS /TRACKSIDE:R",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_01_TRACKSIDE_R",
+      "passCount": "2/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 278
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MFS /FOLLOW",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_02_FOLLOW",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 298
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MFS /LEAD",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_03_LEAD",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 318
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /PAN:R",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_04_PAN_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 338
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /DOLLYIN",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_05_DOLLYIN",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 360
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /EYELEVEL /DOLLYIN:MS>MCU",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_06_DOLLYIN_MS_MCU",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 380
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MCU /EYELEVEL /DOLLYOUT:MCU>MS",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_07_DOLLYOUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 400
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /TRUCK:R",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_08_TRUCK_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 420
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /TRUCK:L",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_09_TRUCK_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 440
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /TILT:UP",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_10_TILT_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 462
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /TILT:DOWN",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_11_TILT_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 482
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /PEDESTAL:UP",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_12_PED_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 502
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_13_PED_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 522
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /ZOOMIN:MS>MCU",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_14_ZOOM_IN",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 542
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MCU /ZOOMOUT:MCU>MS",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_15_ZOOM_OUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 562
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/MS /ORBIT:R:45",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "MM_16_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 582
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/STATIC",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC01_STATIC",
+      "passCount": "1/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 613
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/PAN:R",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC02_PAN_R",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 634
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/PAN:L",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC03_PAN_L",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 654
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/TILT:UP",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC04_TILT_UP",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 678
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/TILT:DOWN",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC05_TILT_DOWN",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 699
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/TRUCK:R",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC06_TRUCK_R",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 720
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/TRUCK:L",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC07_TRUCK_L",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 741
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/PEDESTAL:UP",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC08_PED_UP",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 761
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC09_PED_DOWN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 781
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/DOLLYIN",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC10_DOLLYIN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 801
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/DOLLYOUT",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC11_DOLLYOUT",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 821
+    },
+    {
+      "mode": "REF2VA",
+      "dsl": "/ORBIT:R:45",
+      "profile": "LOCAL_H3_REF2VA_PDD8_Q_416",
+      "id": "FC12_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 841
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/STATIC",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC01_STATIC",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2109
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/PAN:R",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC02_PAN_R",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2130
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/PAN:L",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC03_PAN_L",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2151
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/TILT:UP",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC04_TILT_UP",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2172
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/TILT:DOWN",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC05_TILT_DOWN",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2193
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/TRUCK:R",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC06_TRUCK_R",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2214
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/TRUCK:L",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC07_TRUCK_L",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2235
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/PEDESTAL:UP",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC08_PED_UP",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2256
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC09_PED_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2277
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/DOLLYIN",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC10_DOLLYIN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2298
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/DOLLYOUT",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC11_DOLLYOUT",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2318
+    },
+    {
+      "mode": "I2VA",
+      "dsl": "/ORBIT:R:45",
+      "profile": "LOCAL_H3_I2VA_PDD8_Q_416",
+      "id": "FC12_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2338
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MFS /TRACKSIDE:R",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_01_TRACKSIDE_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2372
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MFS /FOLLOW",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_02_FOLLOW",
+      "passCount": "0/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2392
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MFS /LEAD",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_03_LEAD",
+      "passCount": "0/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2412
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /PAN:R",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_04_PAN_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2432
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /DOLLYIN",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_05_DOLLYIN",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2453
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /EYELEVEL /DOLLYIN:MS>MCU",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_06_DOLLYIN_MS_MCU",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2474
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MCU /EYELEVEL /DOLLYOUT:MCU>MS",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_07_DOLLYOUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2494
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /TRUCK:R",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_08_TRUCK_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2514
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /TRUCK:L",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_09_TRUCK_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2534
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /TILT:UP",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_10_TILT_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2555
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /TILT:DOWN",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_11_TILT_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2576
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /PEDESTAL:UP",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_12_PED_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2596
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_13_PED_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2617
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /ZOOMIN:MS>MCU",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_14_ZOOM_IN",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2637
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MCU /ZOOMOUT:MCU>MS",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_15_ZOOM_OUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2657
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/MS /ORBIT:R:45",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "MM_16_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2677
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/STATIC",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC01_STATIC",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2707
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/PAN:R",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC02_PAN_R",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2727
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/PAN:L",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC03_PAN_L",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 2748
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/TILT:UP",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC04_TILT_UP",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2769
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/TILT:DOWN",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC05_TILT_DOWN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2790
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/TRUCK:R",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC06_TRUCK_R",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2811
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/TRUCK:L",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC07_TRUCK_L",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2831
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/PEDESTAL:UP",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC08_PED_UP",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2851
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC09_PED_DOWN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2871
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/DOLLYIN",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC10_DOLLYIN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2891
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/DOLLYOUT",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC11_DOLLYOUT",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2911
+    },
+    {
+      "mode": "T2VA",
+      "dsl": "/ORBIT:R:45",
+      "profile": "LOCAL_H3_T2VA_PDD8_Q_416",
+      "id": "FC12_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 2931
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MFS /TRACKSIDE:R",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_01_TRACKSIDE_R",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 2966
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MFS /FOLLOW",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_02_FOLLOW",
+      "passCount": "0/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 2985
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MFS /LEAD",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_03_LEAD",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3007
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /PAN:R",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_04_PAN_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3026
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /DOLLYIN",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_05_DOLLYIN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3048
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /EYELEVEL /DOLLYIN:MS>MCU",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_06_DOLLYIN_MS_MCU",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3067
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MCU /EYELEVEL /DOLLYOUT:MCU>MS",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_07_DOLLYOUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3086
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /TRUCK:R",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_08_TRUCK_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3106
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /TRUCK:L",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_09_TRUCK_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3128
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /TILT:UP",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_10_TILT_UP",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3150
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /TILT:DOWN",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_11_TILT_DOWN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3169
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /PEDESTAL:UP",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_12_PED_UP",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3188
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_13_PED_DOWN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3207
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /ZOOMIN:MS>MCU",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_14_ZOOM_IN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3226
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MCU /ZOOMOUT:MCU>MS",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_15_ZOOM_OUT",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3245
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/MS /ORBIT:R:45",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "MM_16_ORBIT_R45",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3264
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/STATIC",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC01_STATIC",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3294
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/PAN:R",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC02_PAN_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3314
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/PAN:L",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC03_PAN_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3336
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/TILT:UP",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC04_TILT_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3358
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/TILT:DOWN",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC05_TILT_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3380
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/TRUCK:R",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC06_TRUCK_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3402
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/TRUCK:L",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC07_TRUCK_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3424
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/PEDESTAL:UP",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC08_PED_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3446
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC09_PED_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3468
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/DOLLYIN",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC10_DOLLYIN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3490
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/DOLLYOUT",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC11_DOLLYOUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3512
+    },
+    {
+      "mode": "FL2VA",
+      "dsl": "/ORBIT:R:45",
+      "profile": "LOCAL_H3_FL2VA_PDD8_Q_416",
+      "id": "FC12_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3534
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MFS /TRACKSIDE:R",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_01_TRACKSIDE_R",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3564
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MFS /FOLLOW",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_02_FOLLOW",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3583
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MFS /LEAD",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_03_LEAD",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3603
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /PAN:R",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_04_PAN_R",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3623
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /DOLLYIN",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_05_DOLLYIN",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3643
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /EYELEVEL /DOLLYIN:MS>MCU",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_06_DOLLYIN_MS_MCU",
+      "passCount": "0/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3663
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MCU /EYELEVEL /DOLLYOUT:MCU>MS",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_07_DOLLYOUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3683
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /TRUCK:R",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_08_TRUCK_R",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 3704
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /TRUCK:L",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_09_TRUCK_L",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 3724
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /TILT:UP",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_10_TILT_UP",
+      "passCount": "2/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3746
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /TILT:DOWN",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_11_TILT_DOWN",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3766
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /PEDESTAL:UP",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_12_PED_UP",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3785
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_13_PED_DOWN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3804
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /ZOOMIN:MS>MCU",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_14_ZOOM_IN",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3824
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MCU /ZOOMOUT:MCU>MS",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_15_ZOOM_OUT",
+      "passCount": "2/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3844
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/MS /ORBIT:R:45",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "MM_16_ORBIT_R45",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 3863
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/STATIC",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC01_STATIC",
+      "passCount": "3/3",
+      "mechanismPassCount": "3/3",
+      "sourceLine": 3893
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/PAN:R",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC02_PAN_R",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 3913
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/PAN:L",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC03_PAN_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 3934
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/TILT:UP",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC04_TILT_UP",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 3955
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/TILT:DOWN",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC05_TILT_DOWN",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 3979
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/TRUCK:R",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC06_TRUCK_R",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 4003
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/TRUCK:L",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC07_TRUCK_L",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 4024
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/PEDESTAL:UP",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC08_PED_UP",
+      "passCount": "1/3",
+      "mechanismPassCount": "1/3",
+      "sourceLine": 4045
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/PEDESTAL:DOWN",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC09_PED_DOWN",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 4069
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/DOLLYIN",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC10_DOLLYIN",
+      "passCount": "2/3",
+      "mechanismPassCount": "2/3",
+      "sourceLine": 4090
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/DOLLYOUT",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC11_DOLLYOUT",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 4111
+    },
+    {
+      "mode": "L2VA",
+      "dsl": "/ORBIT:R:45",
+      "profile": "LOCAL_H3_L2VA_PDD8_Q_416",
+      "id": "FC12_ORBIT_R45",
+      "passCount": "0/3",
+      "mechanismPassCount": "0/3",
+      "sourceLine": 4132
+    }
+  ]
+}
