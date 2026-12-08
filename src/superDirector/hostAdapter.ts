@@ -2,6 +2,7 @@ import { buildDirectorContext } from './engine';
 import { cameraPlanningRules } from './cameraPlanning';
 import { DIRECTOR_CONTINUITY_PLANNING_RULE, DIRECTOR_CONTINUITY_REVIEW_RULE } from './continuity';
 import type { DirectorTask } from './types';
+import type { CameraTimelineEnglishDraft } from './cameraTimelineEnglish';
 
 /** Existing director preset IDs are explicit opt-in. No inference from story text or preset name. */
 const TASKS = {
@@ -44,15 +45,30 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput)
 
 export const SUPER_DIRECTOR_REVIEW_RULE = ['超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影以及明确的机位、方向、幅度和速度，不因技法列表或诊断类别擅自更改已采用的摄影意图；不得借审核新增镜头、事件、台词或自动请求。', DIRECTOR_CONTINUITY_REVIEW_RULE].join('\n');
 
-/** Only the opted-in H3 planning path loads the registry. No extra model request. */
-export async function buildHostCameraKnowledgeRules(input: {
-  cameraTerms?: readonly string[]; extraRequirement?: string;
+export interface HostCameraPlanningInput {
+  cameraTerms?: readonly string[];
+  extraRequirement?: string;
   generationMode?: 'text' | 'first' | 'first_last' | 'reference' | 'unknown';
-}): Promise<string> {
-  const { explicitCameraDsl, routeCameraKnowledge, routeCameraPreferences } = await import('./cameraDsl');
+}
+export interface HostCameraPlanningContext {
+  rules: string;
+  englishDraft?: CameraTimelineEnglishDraft;
+}
+export const DIRECTOR_CAMERA_DRAFT_RULE = 'directorCameraEnglishDraft是从本次用户明确的完整摄影指令推导的辅助摄影动作句，时间数字保持原坐标，需结合本次时间合同理解；它不是已确认镜头或H3交付协议。以原始摄影要求、剧情、镜数和时间为准，保留已确定的物理运动、方向、幅度、速度、景别和相对顺序，用自然语言写入现有camera字段；未确认目标和参数保持未指定。审阅只在原有权限内核对保真，不以草稿覆盖有效镜头。不要将草稿字段、内部指令、实验编号或诊断复制到交付正文。';
+
+/** Only the opted-in H3 planning path loads the registry. No extra model request. */
+export async function buildHostCameraPlanningContext(input: HostCameraPlanningInput): Promise<HostCameraPlanningContext> {
+  const { explicitCameraDsl, routeCameraKnowledge, routeCameraPreferences, parseCameraDsl } = await import('./cameraDsl');
   const mode = { text:'T2VA', first:'I2VA', first_last:'FL2VA', reference:'REF2VA', unknown:undefined }[input.generationMode ?? 'unknown'];
   const source = explicitCameraDsl(input.cameraTerms, input.extraRequirement);
   const explicit = routeCameraKnowledge(source,mode);
   const preference = routeCameraPreferences(input.cameraTerms ?? [],explicit.ids);
-  return [explicit.ruleText,preference].filter(Boolean).join('\n');
+  const rules = [explicit.ruleText,preference].filter(Boolean).join('\n');
+  const parsed = source ? parseCameraDsl(source) : undefined;
+  const englishDraft = parsed?.complete ? (await import('./cameraTimelineEnglish')).compileCameraTimelineEnglish(parsed) : undefined;
+  return { rules, ...(englishDraft ? { englishDraft } : {}) };
+}
+
+export async function buildHostCameraKnowledgeRules(input: HostCameraPlanningInput): Promise<string> {
+  return (await buildHostCameraPlanningContext(input)).rules;
 }

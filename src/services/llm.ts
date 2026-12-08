@@ -53,7 +53,7 @@ import {
   type VideoCreativeDirectionInput,
 } from '../videoCreativeDirection';
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
-import { buildHostCameraKnowledgeRules, buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
+import { buildHostCameraPlanningContext, buildHostDirectorPlanningRules, DIRECTOR_CAMERA_DRAFT_RULE, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
 import { projectReviewContinuity } from '../superDirector/continuity';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
@@ -4191,11 +4191,11 @@ export const requestShotRecommendation = async (
     hasReferences: params.referenceContext ? true : undefined,
     superDirectorEnabled: params.superDirectorEnabled,
   });
-  const superDirectorCameraKnowledge = superDirectorRules ? await buildHostCameraKnowledgeRules({
+  const superDirectorCameraContext = superDirectorRules ? await buildHostCameraPlanningContext({
     cameraTerms: params.cameraTerms,
     extraRequirement: params.extraRequirement ?? params.pacing?.extraRequirement,
     generationMode: params.executionContext?.generationMode,
-  }) : '';
+  }) : undefined;
   assertCurrent();
   const internalHardBoundariesSec = storyboardPlanningBoundaries(initialParams, options.reviewWithAi);
   if (
@@ -4230,7 +4230,8 @@ export const requestShotRecommendation = async (
       STORY_PACING_RULE,
       VIDEO_CREATIVE_DIRECTION_DATA_RULE,
       ...(superDirectorRules ? [superDirectorRules] : []),
-      ...(superDirectorCameraKnowledge ? [superDirectorCameraKnowledge] : []),
+      ...(superDirectorCameraContext?.rules ? [superDirectorCameraContext.rules] : []),
+      ...(superDirectorCameraContext?.englishDraft ? [DIRECTOR_CAMERA_DRAFT_RULE] : []),
       ...(initialParams.referenceContext ? [STORY_REFERENCE_CONTEXT_RULE] : []),
       VIDEO_ACTING_CAMERA_RULES,
       VIDEO_SCENE_CONTEXT_RULE,
@@ -4289,6 +4290,7 @@ export const requestShotRecommendation = async (
         currentCharacterVoiceFacts: params.currentCharacterVoiceFacts,
         voiceFactScope: 'source-grounded-new-draft',
         planningCreativeDirection: buildVideoCreativeDirection(params),
+        ...(superDirectorCameraContext?.englishDraft ? { directorCameraEnglishDraft: superDirectorCameraContext.englishDraft } : {}),
         ...(initialParams.referenceContext ? { referenceContext: storyReferencePromptContext(initialParams.referenceContext) } : {}),
         ...(initialParams.sequenceSegmentContext ? { sequenceSegmentContext: initialParams.sequenceSegmentContext } : {}),
         ...(initialParams.sceneContext ? { sceneContext: initialParams.sceneContext } : {}),
@@ -4331,6 +4333,7 @@ export const requestShotRecommendation = async (
           DIALOGUE_VOICE_IDENTITY_RULE,
           VIDEO_CREATIVE_DIRECTION_DATA_RULE,
           ...(superDirectorRules ? [SUPER_DIRECTOR_REVIEW_RULE] : []),
+          ...(superDirectorCameraContext?.englishDraft ? [DIRECTOR_CAMERA_DRAFT_RULE] : []),
           ...(activeParams.referenceContext ? [STORY_REFERENCE_CONTEXT_RULE] : []),
           VIDEO_ACTING_CAMERA_RULES,
           VIDEO_SCENE_CONTEXT_RULE,
@@ -4365,6 +4368,7 @@ export const requestShotRecommendation = async (
           sourceStory: activeParams.story,
           originalStoryboardResponse,
           ...(superDirectorRules ? { directorContinuityEvidence: projectReviewContinuity(originalStoryboardResponse) } : {}),
+          ...(superDirectorCameraContext?.englishDraft ? { directorCameraEnglishDraft: superDirectorCameraContext.englishDraft } : {}),
           durationSec: activeParams.durationSec,
           shotTimeCoordinateContract: storyboardShotTimeContract(activeParams),
           workflow: params.workflow,

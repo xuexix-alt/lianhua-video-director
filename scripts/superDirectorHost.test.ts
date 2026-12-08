@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../src/superDirector/hostAdapter';
+import { buildHostDirectorPlanningRules, DIRECTOR_CAMERA_DRAFT_RULE, SUPER_DIRECTOR_REVIEW_RULE } from '../src/superDirector/hostAdapter';
 import { requestShotRecommendation } from '../src/services/llm';
 import type { TextApiConfig } from '../src/types';
 import { directorStylePresets, filterDirectorStylePresets, resolveDirectorStylePreset } from '../src/directorStyles';
@@ -47,11 +47,11 @@ Object.defineProperty(globalThis, 'window', { configurable: true, value: { lianh
   },
 } } });
 try {
-  async function capture(targetPromptFormat?: 'h3' | 'seedance', superDirectorEnabled?: boolean) {
+  async function capture(targetPromptFormat?: 'h3' | 'seedance', superDirectorEnabled?: boolean, extraRequirement = '摄影指令：/TOPDOWN /GROUNDLEVEL') {
     requests = [];
     const result = await requestShotRecommendation(config, {
       durationSec: 5, requiredShotCount: 1, workflow: 'drama', pace: 'standard', story,
-      extraRequirement: '摄影指令：/TOPDOWN /GROUNDLEVEL', targetPromptFormat, superDirectorEnabled,
+      extraRequirement, targetPromptFormat, superDirectorEnabled,
     }, { reviewWithAi: true });
     assert.equal(requests.length, 2);
     assert.equal(result.shots[0].dialogue, shot.dialogue);
@@ -67,6 +67,21 @@ try {
     assert.equal(system.includes('P70-TOPDOWN-GROUND'), index === 0);
     assert.equal(system.includes(SUPER_DIRECTOR_REVIEW_RULE), index === 1);
     assert.deepEqual(messages.find(m => m.role === 'user'), baseline[index].find(m => m.role === 'user'));
+  }
+  const explicit = '摄影指令：/MS /STATIC';
+  const explicitOff = await capture('h3', false, explicit);
+  assert.deepEqual(await capture('seedance', true, explicit), explicitOff);
+  const explicitOn = await capture('h3', true, explicit);
+  for (const [index, messages] of explicitOn.entries()) {
+    const system = messages.find(m => m.role === 'system')!.content;
+    const user = messages.find(m => m.role === 'user')!.content;
+    const baselineUser = explicitOff[index].find(m => m.role === 'user')!.content;
+    assert.ok(system.includes(DIRECTOR_CAMERA_DRAFT_RULE));
+    assert.ok(user.includes('directorCameraEnglishDraft'));
+    assert.ok(user.includes('The camera holds a static shot.'));
+    assert.ok(user.includes('The framing is a medium shot.'));
+    assert.ok(!baselineUser.includes('directorCameraEnglishDraft'));
+    assert.ok(!system.includes('The camera holds a static shot.'));
   }
 } finally {
   if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);

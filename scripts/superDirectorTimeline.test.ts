@@ -1,0 +1,20 @@
+import { compileCameraTimelineEnglish, type CameraTimelineInput } from '../src/superDirector/cameraTimelineEnglish';
+const c=(id:string,args:Record<string,string>={})=>({id,args});
+const p=(commands:ReturnType<typeof c>[],start?:number,end?:number)=>({commands,start,end});
+const input=(...phases:ReturnType<typeof p>[]):CameraTimelineInput=>({complete:true,diagnostics:[],shots:[{label:'S1',continuous:true,phases}]});
+let checks=0;
+function eq(a:unknown,b:unknown,label:string){checks++;if(!Object.is(a,b))throw Error(label+': '+JSON.stringify(a)+' != '+JSON.stringify(b));}
+const timed=input(p([]),p([c('STATIC')],0,2),p([c('TILT',{dir_ud:'DOWN',speed:'SLOW',magnitude:'SMALL'})],2,4),p([c('RACKFOCUS',{relation:'FG>BG'})],4,5));
+const before=JSON.stringify(timed),draft=compileCameraTimelineEnglish(timed)!;
+eq(draft.source,'explicit-camera-dsl','source');eq(draft.shots[0].continuous,true,'continuous');eq(draft.shots[0].phases.length,3,'phase count');eq(draft.shots[0].phases[1].startSec,2,'start');eq(draft.shots[0].phases[1].endSec,4,'end');eq(draft.shots[0].phases[1].text,'The camera tilts down with small amplitude at slow speed.','tilt');eq(draft.shots[0].phases[2].text,'The framing remains fixed as focus shifts from the foreground to the background.','focus');eq(JSON.stringify(timed),before,'read only');
+const sequence=compileCameraTimelineEnglish(input(p([c('PAN',{dir_lr:'L'})]),p([c('PAN',{dir_lr:'R'})])))!;
+eq(sequence.shots[0].phases.length,2,'then');eq(sequence.shots[0].phases[0].startSec,undefined,'no invented times');
+const frame=compileCameraTimelineEnglish(input(p([c('MS')]),p([c('DOLLYIN',{speed:'SLOW'})],0,2)))!;
+eq(frame.shots[0].shotFraming,'The framing is a medium shot.','whole shot framing');eq(frame.shots[0].phases[0].text,'The camera pushes in at slow speed.','motion');
+eq(compileCameraTimelineEnglish(input(p([c('MS'),c('STATIC')])) )?.shots[0].phases[0].text,'The framing is a medium shot. The camera holds a static shot.','same phase framing');
+eq(compileCameraTimelineEnglish(input(p([c('FOLLOW',{subject:'A'})])),{A:'the woman'})?.shots[0].phases[0].text,'The camera tracks behind the woman.','bound identity');
+const bad=[input(p([c('FOLLOW',{subject:'A'})])),input(p([c('STATIC'),c('PAN',{dir_lr:'L'})])),input(p([c('DOLLYIN'),c('ZOOMOUT')])),input(p([c('MS'),c('DOLLYIN',{size_range:'MS>CU'})])),input(p([c('PAN')])),input(p([c('DOLLYIN')]),p([c('STATIC')],0,2)),input(p([c('STATIC')],0,3),p([c('STATIC')],2,4)),input(p([c('STATIC')],0,2),p([c('STATIC')])),input(p([c('STATIC')],0,0)),input(p([])),{...timed,complete:false},{...timed,diagnostics:[{level:'warning' as const}]}];
+for(const [i,x] of bad.entries())eq(compileCameraTimelineEnglish(x),undefined,'unresolved '+i);
+const multi:CameraTimelineInput={...timed,shots:[...timed.shots,{label:'S2',continuous:false,phases:[p([c('PEDESTAL',{dir_ud:'DOWN'})])]}]};
+const m=compileCameraTimelineEnglish(multi)!;eq(m.shots.length,2,'explicit shots');eq(m.shots[1].phases[0].text,'The camera pedestals down.','pedestal');eq(m.shots[1].phases[0].startSec,undefined,'no inferred cut time');
+console.log('V0.4 timeline focused checks passed: '+checks);
