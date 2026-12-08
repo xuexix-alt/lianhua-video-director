@@ -54,6 +54,7 @@ import {
 } from '../videoCreativeDirection';
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
 import { buildHostCameraKnowledgeRules, buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
+import { projectReviewContinuity } from '../superDirector/continuity';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
 import { VIDEO_ACTION_CHOREOGRAPHY_RULE, VIDEO_ACTION_CHOREOGRAPHY_PRESERVATION_RULE, VIDEO_ACTION_EVENT_REVIEW_RULE } from '../videoActionChoreographyRules';
@@ -4363,6 +4364,7 @@ export const requestShotRecommendation = async (
         `<storyboard_ai_review_data>\n${serializeUntrustedPromptData(storyboardPromptData({
           sourceStory: activeParams.story,
           originalStoryboardResponse,
+          ...(superDirectorRules ? { directorContinuityEvidence: projectReviewContinuity(originalStoryboardResponse) } : {}),
           durationSec: activeParams.durationSec,
           shotTimeCoordinateContract: storyboardShotTimeContract(activeParams),
           workflow: params.workflow,

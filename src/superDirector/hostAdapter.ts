@@ -1,5 +1,6 @@
 import { buildDirectorContext } from './engine';
 import { cameraPlanningRules } from './cameraPlanning';
+import { DIRECTOR_CONTINUITY_PLANNING_RULE, DIRECTOR_CONTINUITY_REVIEW_RULE } from './continuity';
 import type { DirectorTask } from './types';
 
 /** Existing director preset IDs are explicit opt-in. No inference from story text or preset name. */
@@ -37,11 +38,11 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput)
       : task === 'mv'
         ? '音乐影像：优先沿已知音乐时间轴和情绪递进设计，音乐资料缺失时不猜节拍或编造歌词。'
         : '智能分镜：比较至少两种可能的观察安排，选择叙事信息与画面表现兼顾且足够简单的方案；只交付采用稿，不输出备选过程。';
-  return ['【超级导演：仅供本次新分镜规划】', taskRule, context.ruleText, cameraPlanningRules(task),
+  return ['【超级导演：仅供本次新分镜规划】', taskRule, context.ruleText, cameraPlanningRules(task), DIRECTOR_CONTINUITY_PLANNING_RULE,
     '技法是条件性参考，不是镜头清单；不改变已确定的剧情、镜数、时长、身份、对白、资产或输出字段。'].join('\n');
 }
 
-export const SUPER_DIRECTOR_REVIEW_RULE = '超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影以及明确的机位、方向、幅度和速度，不因技法列表或诊断类别擅自更改已采用的摄影意图；不得借审核新增镜头、事件、台词或自动请求。';
+export const SUPER_DIRECTOR_REVIEW_RULE = ['超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影以及明确的机位、方向、幅度和速度，不因技法列表或诊断类别擅自更改已采用的摄影意图；不得借审核新增镜头、事件、台词或自动请求。', DIRECTOR_CONTINUITY_REVIEW_RULE].join('\n');
 
 /** Only the opted-in H3 planning path loads the registry. No extra model request. */
 export async function buildHostCameraKnowledgeRules(input: {
