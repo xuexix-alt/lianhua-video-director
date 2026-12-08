@@ -1,4 +1,5 @@
 import { buildDirectorContext } from './engine';
+import { cameraPlanningRules } from './cameraEvidence';
 import type { DirectorTask } from './types';
 
 /** Existing director preset IDs are explicit opt-in. No inference from story text or preset name. */
@@ -32,7 +33,7 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput)
       : task === 'mv'
         ? '音乐影像：优先沿已知音乐时间轴和情绪递进设计，音乐资料缺失时不猜节拍或编造歌词。'
         : '智能分镜：比较至少两种可能的观察安排，选择叙事信息与画面表现兼顾且足够简单的方案；只交付采用稿，不输出备选过程。';
-  return ['【超级导演：仅供本次新分镜规划】', taskRule, context.ruleText,
+  return ['【超级导演：仅供本次新分镜规划】', taskRule, context.ruleText, cameraPlanningRules(task),
     '技法是条件性参考，不是镜头清单；不改变已确定的剧情、镜数、时长、身份、对白、资产或输出字段。'].join('\n');
 }
 
