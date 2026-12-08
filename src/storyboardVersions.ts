@@ -41,6 +41,8 @@ export interface StoryboardRevisionSource {
   storyboardId?: string;
   finalPrompt?: string;
   englishPrompt?: string;
+  ordinaryEnglishPrompt?: string;
+  ordinaryEnglishPromptSource?: string;
   officialPromptZh?: string;
   officialPromptEn?: string;
   officialPromptSource?: string;
@@ -77,6 +79,8 @@ export interface StoryboardRevision {
   reason?: string;
   finalPrompt: string;
   englishPrompt?: string;
+  ordinaryEnglishPrompt?: string;
+  ordinaryEnglishPromptSource?: string;
   officialPromptZh?: string;
   officialPromptEn?: string;
   officialPromptSource?: string;
@@ -218,6 +222,8 @@ export function createStoryboardRevision(
     ...(options.reason ? { reason: options.reason } : {}),
     finalPrompt: textOf(source.finalPrompt),
     ...(source.englishPrompt !== undefined ? { englishPrompt: textOf(source.englishPrompt) } : {}),
+    ...(source.ordinaryEnglishPromptSource === source.finalPrompt && source.ordinaryEnglishPrompt
+      ? { ordinaryEnglishPrompt: source.ordinaryEnglishPrompt, ordinaryEnglishPromptSource: source.ordinaryEnglishPromptSource } : {}),
     ...(source.officialPromptZh !== undefined ? { officialPromptZh: textOf(source.officialPromptZh) } : {}),
     ...(source.officialPromptEn !== undefined ? { officialPromptEn: textOf(source.officialPromptEn) } : {}),
     ...(source.officialPromptSource !== undefined ? { officialPromptSource: textOf(source.officialPromptSource) } : {}),
@@ -269,6 +275,8 @@ export function restoreStoryboardRevisionSnapshot<
     finalPrompt: revision.finalPrompt,
     englishPrompt: revision.englishPrompt,
     englishPromptSource: revision.englishPrompt ? revision.finalPrompt : '',
+    ordinaryEnglishPrompt: revision.ordinaryEnglishPrompt,
+    ordinaryEnglishPromptSource: revision.ordinaryEnglishPromptSource,
     officialPromptZh: revision.officialPromptZh,
     officialPromptEn: revision.officialPromptEn,
     officialPromptSource: revision.officialPromptSource,

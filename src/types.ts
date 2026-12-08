@@ -361,6 +361,8 @@ export interface StoryboardRevision {
   reason?: string;
   finalPrompt: string;
   englishPrompt?: string;
+  ordinaryEnglishPrompt?: string;
+  ordinaryEnglishPromptSource?: string;
   officialPromptZh?: string;
   officialPromptEn?: string;
   officialPromptSource?: string;
@@ -691,6 +693,8 @@ export interface VideoShot {
   sourceExcerpt?: string;
   /** A new AI-authored shot must not be rejected or rewritten by legacy prose heuristics. */
   authoredBy?: 'text-api';
+  /** Explicit fixed framing accepted from the director's scoped camera DSL. */
+  directorFraming?: import('./superDirector/cameraFraming').DirectorFraming;
   /** Optional model-authored canonical fields. Missing legacy values are not inferred locally. */
   space?: string;
   performance?: string;
@@ -706,6 +710,7 @@ export interface VideoShot {
 
 /** A complete shot decision authored by the text model in automatic mode. */
 export interface AiStoryboardShotPlan {
+  directorFraming?: import('./superDirector/cameraFraming').DirectorFraming;
   sceneStaging?: import('./sceneStaging').SceneStaging[];
   startSec: number;
   endSec: number;
@@ -1051,6 +1056,9 @@ export interface Storyboard {
   promptPlan?: PromptPlanSnapshot;
   englishPrompt?: string;
   englishPromptSource?: string;
+  /** Independent translation of finalPrompt. Legacy englishPrompt may contain H3 English. */
+  ordinaryEnglishPrompt?: string;
+  ordinaryEnglishPromptSource?: string;
   /** Official target-format Chinese delivery prompt derived from finalPrompt. */
   officialPromptZh?: string;
   /** English translation derived from officialPromptZh. */

@@ -1,4 +1,5 @@
 import { compileCameraEnglish, type ExplicitCameraMotion } from './cameraEnglish';
+import { DIRECTOR_FRAMING, isDirectorFraming, type DirectorFraming } from './cameraFraming';
 
 /** A request-local draft derived only from an explicit, completely parsed DSL.
  * The original instruction remains authoritative; no H3 fields or cut times are invented. */
@@ -11,23 +12,22 @@ export interface CameraTimelineInput {
 }
 export interface CameraTimelineEnglishDraft {
   source: 'explicit-camera-dsl';
-  shots: Array<{ label: string; continuous: boolean; shotFraming?: string; phases: Array<{
+  shots: Array<{ label: string; continuous: boolean; shotFraming?: string; framingCode?: DirectorFraming; phases: Array<{
     startSec?: number; endSec?: number; text: string;
   }> }>;
 }
-const frames = new Map([
-  ['EWS','extreme wide shot'], ['WS','wide shot'], ['FS','full shot'],
-  ['MFS','medium full shot'], ['COWBOY','mid-thigh shot'], ['MS','medium shot'],
-  ['MCU','medium close-up'], ['CU','close-up'], ['ECU','extreme close-up'],
-]);
+function framingCode(commands: readonly ExplicitCameraMotion[]): DirectorFraming | undefined {
+  const sizes = commands.filter(command => isDirectorFraming(command.id));
+  return sizes.length === 1 && !Object.keys(sizes[0].args).length && isDirectorFraming(sizes[0].id) ? sizes[0].id : undefined;
+}
+
 function framing(commands: readonly ExplicitCameraMotion[]): string | undefined {
-  if (commands.length !== 1 || Object.keys(commands[0].args).length) return;
-  const frame = frames.get(commands[0].id);
-  return frame ? 'The framing is a '+frame+'.' : undefined;
+  const code = framingCode(commands);
+  return code ? 'The framing is a ' + DIRECTOR_FRAMING[code].en + '.' : undefined;
 }
 function phaseEnglish(commands: readonly ExplicitCameraMotion[], names: Readonly<Record<string,string>>): string | undefined {
-  const sizes = commands.filter(c => frames.has(c.id));
-  const motions = commands.filter(c => !frames.has(c.id));
+  const sizes = commands.filter(c => isDirectorFraming(c.id));
+  const motions = commands.filter(c => !isDirectorFraming(c.id));
   const frame = framing(sizes);
   // Do not flatten simultaneous complex motion into an invented sequence.
   if (sizes.length && !frame || motions.length > 1) return;
@@ -48,11 +48,15 @@ export function compileCameraTimelineEnglish(input: CameraTimelineInput, names: 
     const timed = shot.phases.some(p => p.start !== undefined || p.end !== undefined);
     let phases = [...shot.phases];
     let shotFraming: string | undefined;
+    let fixedFraming = timed || phases.length !== 1 || phases[0].commands.some(command => command.args.size_range)
+      ? undefined : framingCode(phases[0].commands);
     if (timed && phases[0].start === undefined && phases[0].end === undefined) {
       const leading = phases.shift()!;
       if (leading.commands.length) {
         shotFraming = framing(leading.commands);
-        if (!shotFraming) return;
+        if (!shotFraming || leading.commands.length !== 1) return;
+        fixedFraming = framingCode(leading.commands);
+        if (phases.some(phase => phase.commands.some(command => isDirectorFraming(command.id) || command.args.size_range))) fixedFraming = undefined;
       }
     }
     if (!phases.length) return;
@@ -67,7 +71,7 @@ export function compileCameraTimelineEnglish(input: CameraTimelineInput, names: 
       if (!text) return;
       compiled.push({ ...(timed ? { startSec:phase.start, endSec:phase.end } : {}), text });
     }
-    result.shots.push({ label:shot.label, continuous:shot.continuous, ...(shotFraming ? { shotFraming } : {}), phases:compiled });
+    result.shots.push({ label:shot.label, continuous:shot.continuous, ...(shotFraming ? { shotFraming } : {}), ...(fixedFraming ? { framingCode: fixedFraming } : {}), phases:compiled });
   }
   // Omit only the optional derived data when large; never truncate original intent.
   return JSON.stringify(result).length <= 8000 ? result : undefined;

@@ -20,10 +20,11 @@ import { hasNsfwDetailSignal } from './promptConstraints';
 import { buildPromptTranslationDocument, renderPromptTranslationDocument, type PromptTranslationSourceCharacter, type PromptTranslationSourceDialogue, type PromptTranslationSourceEvent } from './promptTranslationDocument';
 import { serializeAuthoredH3Prompt } from './h3DeliverySections';
 import { normalizeH3DialogueLanguageTags } from './h3PerformancePlan';
+import { DIRECTOR_FRAMING_RULE, type directorFramingByShot } from './superDirector/cameraFraming';
 
 export interface TranslateVideoPromptToEnglishOptions {
   /** Target-specific format scope; historical callers retain the H3/ordinary contract. */
-  promptFormat?: 'seedance' | 'h3';
+  promptFormat?: 'seedance' | 'h3' | 'ordinary';
   /** Explicit source ownership; legacy H3 need not already contain titles. */
   h3AudioMode?: string;
   /** Keep AI-authored content; optional metadata must not veto the translation. */
@@ -37,6 +38,7 @@ export interface TranslateVideoPromptToEnglishOptions {
   sourceEvents?: readonly PromptTranslationSourceEvent[];
   onIdentityBindings?: (bindings: H3IdentityBindings | undefined) => void;
   sourcePrompt: string;
+  directorFramingByShot?: ReturnType<typeof directorFramingByShot>;
   request: (systemPrompt: string, userPrompt: string, transport?: { includesStagingContext?: true; serializationRepair?: true; sourceDocumentTranslation?: true }) => Promise<string>;
   clean: (value: string) => string;
   /** Stop a stale project/reference request before another API call or save. */
@@ -256,6 +258,7 @@ export const translateVideoPromptToEnglish = async ({
   sourceEvents,
   onIdentityBindings,
   acceptAiAuthoredContent = false,
+  directorFramingByShot,
   onDeliveryWarnings,
 }: TranslateVideoPromptToEnglishOptions): Promise<string> => {
   identityBindings = identityBindings ? structuredClone(identityBindings) : undefined;
@@ -271,8 +274,8 @@ export const translateVideoPromptToEnglish = async ({
     throw new Error('没有可翻译的视频提示词，请先生成中文提示词。');
   }
 
-  const sourceIsH3 = promptFormat === 'h3' || Boolean(readH3PromptProtocol(sourcePrompt))
-    || (acceptAiAuthoredContent && /^(?:subject_definitions|integrated_multimodal_description):/mu.test(sourcePrompt));
+  const sourceIsH3 = promptFormat !== 'ordinary' && (promptFormat === 'h3' || Boolean(readH3PromptProtocol(sourcePrompt))
+    || (acceptAiAuthoredContent && /^(?:subject_definitions|integrated_multimodal_description):/mu.test(sourcePrompt)));
   if (sourceIsH3 && promptFormat !== 'seedance') sourcePrompt = serializeAuthoredH3Prompt(sourcePrompt,
     { language: 'zh', audioMode: h3AudioMode });
   const sourceHasNsfwVideoAction = hasNsfwDetailSignal(sourcePrompt, stagingContext ? JSON.stringify(stagingContext) : '');
@@ -321,6 +324,8 @@ export const translateVideoPromptToEnglish = async ({
       }
       scopedSystem = withVideoActionChoreographyScope(scopedSystem, 'translation', promptFormat === 'seedance' ? 'seedance' : undefined);
       if (promptFormat !== 'seedance') scopedSystem = endWithBehindBodyTranslation(scopedSystem);
+      if (promptFormat === 'ordinary') scopedSystem += '\n\n仅翻译普通六字段分镜稿。每镜保留原时间头【起时-止时】，按原顺序使用 Subject, Space, Lighting, Camera, Dialogue, Sound，保留原语对白和摄影景别。返回普通时间轴正文。';
+      if (directorFramingByShot?.length) scopedSystem += '\n\n' + DIRECTOR_FRAMING_RULE;
       const response = await request(scopedSystem, user,
         (includesStagingContext && stagingContext) || serializationRepair || sourceDocumentTranslation ? {
           ...(includesStagingContext && stagingContext ? { includesStagingContext: true as const } : {}),
@@ -341,6 +346,7 @@ export const translateVideoPromptToEnglish = async ({
       JSON.stringify({
         characters: document.characters,
         sourcePrompt: document.sourcePrompt,
+        ...(directorFramingByShot?.length ? { directorFramingByShot } : {}),
         utterances: document.utterances,
         events: document.events,
         ...(document.sourceEvents ? { sourceEvents: document.sourceEvents } : {}),

@@ -3144,6 +3144,8 @@ const normalizePersistedProject = (
         : typeof board.finalPrompt === 'string' && Boolean(board.finalPrompt.trim()) && !looksLikeCanonicalTimeline(board.finalPrompt),
       englishPrompt: typeof board.englishPrompt === 'string' ? board.englishPrompt : '',
       englishPromptSource: typeof board.englishPromptSource === 'string' ? board.englishPromptSource : '',
+      ordinaryEnglishPrompt: typeof board.ordinaryEnglishPrompt === 'string' ? board.ordinaryEnglishPrompt : undefined,
+      ordinaryEnglishPromptSource: typeof board.ordinaryEnglishPromptSource === 'string' ? board.ordinaryEnglishPromptSource : undefined,
       officialPromptZh: typeof board.officialPromptZh === 'string' ? board.officialPromptZh : '',
       officialPromptEn: typeof board.officialPromptEn === 'string' ? board.officialPromptEn : '',
       officialPromptSource: typeof board.officialPromptSource === 'string' ? board.officialPromptSource : '',

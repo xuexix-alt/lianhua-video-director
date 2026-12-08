@@ -128,7 +128,8 @@ const originalPictureSources = (
     && board.officialPromptEnSource === board.officialPromptZh
     && board.targetOutput?.prompt === board.officialPromptZh);
   const savedTarget = Boolean(board && exact(board.targetOutput?.prompt));
-  const savedText = Boolean(board && [board.officialPromptZh, board.officialPromptEn, board.finalPrompt, board.englishPrompt, board.promptPlan?.canonicalPrompt].some(exact));
+  const savedText = Boolean(board && ([board.officialPromptZh, board.officialPromptEn, board.finalPrompt, board.englishPrompt, board.promptPlan?.canonicalPrompt].some(exact)
+    || board.ordinaryEnglishPromptSource === board.finalPrompt && exact(board.ordinaryEnglishPrompt)));
   const officialContext = officialH3ContextForStoryboard(project, board);
   const sources = new Map<number, string>();
   if (board && (savedZh || savedEn || savedTarget)) {

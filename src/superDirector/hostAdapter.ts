@@ -54,7 +54,7 @@ export interface HostCameraPlanningContext {
   rules: string;
   englishDraft?: CameraTimelineEnglishDraft;
 }
-export const DIRECTOR_CAMERA_DRAFT_RULE = 'directorCameraEnglishDraft是从本次用户明确的完整摄影指令推导的辅助摄影动作句，时间数字保持原坐标，需结合本次时间合同理解；它不是已确认镜头或H3交付协议。以原始摄影要求、剧情、镜数和时间为准，保留已确定的物理运动、方向、幅度、速度、景别和相对顺序，用自然语言写入现有camera字段；未确认目标和参数保持未指定。审阅只在原有权限内核对保真，不以草稿覆盖有效镜头。不要将草稿字段、内部指令、实验编号或诊断复制到交付正文。';
+export const DIRECTOR_CAMERA_DRAFT_RULE = 'directorCameraEnglishDraft是从本次用户明确的完整摄影指令推导的辅助摄影动作句，时间数字保持原坐标，需结合本次时间合同理解；它不是已确认镜头或H3交付协议。以原始摄影要求、剧情、镜数和时间为准，保留已确定的物理运动、方向、幅度、速度、景别和相对顺序，framingCode 是明确景别，CU 是特写、MCU 是中近景，不能互换；用自然语言写入现有camera字段；未确认目标和参数保持未指定。审阅只在原有权限内核对保真，不以草稿覆盖有效镜头。不要将草稿字段、内部指令、实验编号或诊断复制到交付正文。';
 
 /** Only the opted-in H3 planning path loads the registry. No extra model request. */
 export async function buildHostCameraPlanningContext(input: HostCameraPlanningInput): Promise<HostCameraPlanningContext> {

@@ -166,7 +166,8 @@ import type { WorkbenchMediaSource, WorkbenchProgress } from "./videoWorkbenchTy
 import type { TailFrameSelectionContext, TailFrameSelectionResult } from "./components/PreviousVideoTailDialog";
 import { useVideoWorkbenchController } from "./useVideoWorkbenchController";
 import { VideoWorkbenchView } from "./components/VideoWorkbenchView";
-import { isVideoDirectorImage } from "./videoDirectorDraft";
+import { currentOrdinaryEnglishPrompt, isVideoDirectorImage } from "./videoDirectorDraft";
+import { translateVideoPromptToEnglish } from "./promptTranslation";
 import { assetReferenceEntityImageCounts, assetReferenceEntityOwners, bindAssetEntity, isAssetCharacterBindingImage } from "./assetCharacterBinding";
 import { directorLookSource } from "./directorLookSource";
 import { normalizeDirectorLookDraft, type DirectorLookDraft } from "./directorLookDraft";
@@ -5895,9 +5896,19 @@ export default function App() {
       const sourceBoard = current.project.storyboards.find((board) => board.id === id);
       if (!sourceBoard) return current;
       const next = updater(sourceBoard);
-      const rebuiltBoard = rebuild
+      let rebuiltBoard = rebuild
         ? rebuildStoryboard(next, next.shots, current)
         : next;
+      const history = sourceBoard.revisions || [];
+      if (rebuild && (sourceBoard.officialPromptEn || sourceBoard.promptTrace?.mode === "text-api" && sourceBoard.officialPromptZh)
+        && (sourceBoard.officialPromptZh !== rebuiltBoard.officialPromptZh || sourceBoard.officialPromptEn !== rebuiltBoard.officialPromptEn)
+        && !history.some((revision) => revision.finalPrompt === sourceBoard.finalPrompt
+          && revision.officialPromptZh === sourceBoard.officialPromptZh && revision.officialPromptEn === sourceBoard.officialPromptEn
+          && revision.ordinaryEnglishPrompt === sourceBoard.ordinaryEnglishPrompt
+          && revision.ordinaryEnglishPromptSource === sourceBoard.ordinaryEnglishPromptSource)) {
+        rebuiltBoard = { ...rebuiltBoard, revisions: [...history, createStoryboardRevision(sourceBoard, history,
+          { reason: "pre-shot-edit", label: "编辑镜头前的交付稿", createdAt: Date.now() })] };
+      }
       const shotPlanChanged = storyboardShotPlanningFingerprint(sourceBoard.shots)
         !== storyboardShotPlanningFingerprint(rebuiltBoard.shots);
       // Exact revision restoration brings its own immutable, matching trace.
@@ -8802,6 +8813,57 @@ export default function App() {
   const regenerateStoryboardEnglish = (boardId: string): Promise<void> =>
     reviseStandaloneStoryboardPrompt(boardId, "translate-english");
 
+  const regenerateStoryboardOrdinaryEnglish = async (boardId: string): Promise<boolean> => {
+    if (sequencePromptRefreshRef.current || busy || hasActiveStoryboardBuild()) return false;
+    const snapshot = stateRef.current;
+    const board = snapshot.project.storyboards.find((item) => item.id === boardId);
+    if (!board?.finalPrompt.trim() || board.sourceStale) return false;
+    if (currentOrdinaryEnglishPrompt(board)) return true;
+    if (!canUseFinalPromptConverter(snapshot.settings.textApi)) {
+      notify("请先启用并配置文本 API。", "error");
+      return false;
+    }
+    const sourcePrompt = board.finalPrompt;
+    const epoch = workspaceEpochRef.current;
+    const projectId = snapshot.project.id;
+    const apiIdentity = sourceContentHash(JSON.stringify(snapshot.settings.textApi));
+    const operation = { controller: new AbortController(), projectId,
+      configurationIdentity: segmentStoryboardConfigurationIdentityRef.current, apiIdentity };
+    const isCurrent = () => {
+      const current = stateRef.current;
+      const live = current.project.storyboards.find((item) => item.id === boardId);
+      return !operation.controller.signal.aborted && sequencePromptRefreshRef.current === operation
+        && workspaceEpochRef.current === epoch && current.project.id === projectId
+        && sourceContentHash(JSON.stringify(current.settings.textApi)) === apiIdentity
+        && !live?.sourceStale && live?.finalPrompt === sourcePrompt;
+    };
+    sequencePromptRefreshRef.current = operation;
+    const busyOwner = ++storyboardBusyOwnerRef.current;
+    setBusy(true);
+    try {
+      const config = withTextApiUsageContext(textApiForProject(snapshot.settings.textApi, snapshot.project, { board }), {}, "ordinary-prompt-translate");
+      const english = await translateVideoPromptToEnglish({
+        promptFormat: "ordinary", sourcePrompt, clean: cleanVideoPrompt, isCurrent,
+        request: (system, user) => requestTextModel(config, system, user, operation.controller.signal, { disableThinking: true }),
+      });
+      if (!isCurrent()) return false;
+      setState((current) => ({ ...current, project: { ...current.project,
+        storyboards: current.project.storyboards.map((item) => item.id === boardId
+          ? { ...item, ordinaryEnglishPrompt: english, ordinaryEnglishPromptSource: sourcePrompt, updatedAt: Date.now() } : item),
+      } }));
+      await saveStateAsync(stateRef.current);
+      if (!isCurrent()) return false;
+      notify("普通英文稿已保存。");
+      return true;
+    } catch (error) {
+      if (isCurrent()) notify(`普通英文生成未完成：${error instanceof Error ? error.message : String(error)}`, "error");
+      return false;
+    } finally {
+      if (sequencePromptRefreshRef.current === operation) sequencePromptRefreshRef.current = null;
+      if (storyboardBusyOwnerRef.current === busyOwner) setBusy(false);
+    }
+  };
+
   const refreshDerivedTargetPrompt = async (
     sourceBoard: Storyboard,
     mode: "regenerate" | "translate-english" | "continuity-repair" | "dialogue-repair" | "action-retiming" = "regenerate",
@@ -10425,6 +10487,7 @@ export default function App() {
     generationPromptFormat,
     setGenerationPromptFormat,
     regenerateStoryboardEnglish,
+    regenerateStoryboardOrdinaryEnglish,
     regenerateTargetStoryboardPrompt,
     assetSearch,
     setAssetSearch,
@@ -11752,6 +11815,7 @@ interface AppContext {
     override?: StoryboardGenerationOverride,
   ) => Promise<Storyboard | undefined>;
   regenerateStoryboardEnglish: (boardId: string) => Promise<void>;
+  regenerateStoryboardOrdinaryEnglish: (boardId: string) => Promise<boolean>;
   regenerateTargetStoryboardPrompt: (boardId: string, format: 'h3' | 'seedance') => Promise<void>;
   assetSearch: string;
   setAssetSearch: React.Dispatch<React.SetStateAction<string>>;
@@ -14277,9 +14341,11 @@ function DirectorView(ctx: AppContext) {
     ctx.setDirectorPromptSelection((current) => current?.storyboardId === next?.storyboardId
       && current?.language === next?.language && current?.promptFormat === next?.promptFormat ? current : next);
   }, [directorResultStoryboard?.id, promptLanguage, directorPromptFormat, ctx.setDirectorPromptSelection]);
-  const validOrdinaryEnglishPrompt = directorResultStoryboard?.englishPromptSource === directorResultStoryboard?.finalPrompt
-    && !getVideoPromptInstructionLeak(directorResultStoryboard?.englishPrompt || "")
-    ? directorResultStoryboard?.englishPrompt || "" : "";
+  const ordinaryEnglish = currentOrdinaryEnglishPrompt(directorResultStoryboard);
+  const validOrdinaryEnglishPrompt = ordinaryEnglish && !getVideoPromptInstructionLeak(ordinaryEnglish) ? ordinaryEnglish : "";
+  const showOrdinaryEnglish = async (sourceBoard?: Storyboard) => {
+    if (validOrdinaryEnglishPrompt || (sourceBoard && await ctx.regenerateStoryboardOrdinaryEnglish(sourceBoard.id))) setPromptLanguage("en");
+  };
   const [seedancePromptBusy, setSeedancePromptBusy] = useState(false);
   const [seedancePromptError, setSeedancePromptError] = useState("");
   const seedancePromptInput = directorResultStoryboard
@@ -15588,9 +15654,9 @@ function DirectorView(ctx: AppContext) {
         <button type="button" aria-pressed={directorPromptFormat === "seedance"} onClick={() => setDirectorPromptFormat("seedance")}>Seedance 2.5</button>
         <button type="button" aria-pressed={directorPromptFormat === "ordinary"} onClick={() => setDirectorPromptFormat("ordinary")}>普通原稿</button>
         <button type="button" aria-pressed={promptLanguage === "zh"} onClick={() => setPromptLanguage("zh")}>中文</button>
-        <button type="button" aria-pressed={promptLanguage === "en"} onClick={() => setPromptLanguage("en")}>English</button>
+        <button type="button" aria-pressed={promptLanguage === "en"} disabled={directorPromptFormat === "ordinary" && !validOrdinaryEnglishPrompt && (busy || !board?.finalPrompt)} onClick={() => directorPromptFormat === "ordinary" ? void showOrdinaryEnglish(board) : setPromptLanguage("en")}>{directorPromptFormat === "ordinary" && !validOrdinaryEnglishPrompt ? "生成普通英文" : "English"}</button>
       </div>}
-      onCamera={(shotId, camera) => { if (!board) return; ctx.updateStoryboard(board.id, (current) => ({ ...current, shots: current.shots.map((shot) => shot.id === shotId ? { ...shot, camera } : shot) })); }}
+      onCamera={(shotId, camera) => { if (!board) return; ctx.updateStoryboard(board.id, (current) => ({ ...current, shots: current.shots.map((shot) => shot.id === shotId && shot.camera !== camera ? { ...shot, camera, directorFraming: undefined } : shot) })); }}
       moreSettings={<div className="phone-more-panel">
         <label>时长<select value={durationPreset} onChange={(event) => setDurationPreset(event.target.value as DurationPreset)}><option value="5s">5秒</option><option value="10s">10秒</option><option value="15s">15秒</option><option value="custom">自定义</option></select></label>
         <label>镜数<button type="button" onClick={() => setShotMode(shotMode === "auto" ? "exact" : "auto")}>{shotMode === "auto" ? "AI 决定镜数" : `精确 ${shotCount} 镜`}</button></label>
@@ -16604,7 +16670,7 @@ function DirectorView(ctx: AppContext) {
                         </div>}
                         {directorPromptFormat === "ordinary" && <div className="result-language-switch" role="group" aria-label="普通原稿语言">
                           <button type="button" aria-pressed={promptLanguage === "zh"} className={`result-language-card zh ${promptLanguage === "zh" ? "active" : ""}`} onClick={() => setPromptLanguage("zh")}>中文</button>
-                          <button type="button" aria-pressed={promptLanguage === "en"} className={`result-language-card en ${promptLanguage === "en" ? "active" : ""}`} disabled={!validOrdinaryEnglishPrompt} onClick={() => setPromptLanguage("en")}>English</button>
+                          <button type="button" aria-pressed={promptLanguage === "en"} className={`result-language-card en ${promptLanguage === "en" ? "active" : ""}`} disabled={!validOrdinaryEnglishPrompt && (busy || sequenceBatchRunning || !directorResultStoryboard?.finalPrompt)} onClick={() => void showOrdinaryEnglish(directorResultStoryboard)}>{validOrdinaryEnglishPrompt ? "English" : "生成普通英文"}</button>
                         </div>}
                         <Button
                           small
@@ -17125,6 +17191,8 @@ function StoryboardView(ctx: AppContext) {
       reason: revision.reason,
       finalPrompt: revision.finalPrompt,
       englishPrompt: revision.englishPrompt,
+      ordinaryEnglishPrompt: revision.ordinaryEnglishPrompt,
+      ordinaryEnglishPromptSource: revision.ordinaryEnglishPromptSource,
       officialPromptZh: revision.officialPromptZh,
       officialPromptEn: revision.officialPromptEn,
       officialPromptSource: revision.officialPromptSource,
@@ -17250,7 +17318,9 @@ function StoryboardView(ctx: AppContext) {
     updateStoryboard(board.id, (current: Storyboard) => ({
       ...current,
       shots: current.shots.map((shot: any) =>
-        shot.id === shotId ? { ...shot, ...patch } : shot,
+        shot.id === shotId ? { ...shot, ...patch,
+          ...(typeof patch.camera === "string" && patch.camera !== shot.camera ? { directorFraming: undefined } : {}),
+        } : shot,
       ),
     }));
   };
@@ -17272,10 +17342,13 @@ function StoryboardView(ctx: AppContext) {
     }));
     notify("已按总时长重新均分时间线。");
   };
-  const toggleLock = (shotId: string) =>
-    patchShot(shotId, {
-      locked: !board?.shots.find((shot: any) => shot.id === shotId)?.locked,
-    });
+  const toggleLock = (shotId: string) => {
+    if (!board) return;
+    updateStoryboard(board.id, (current) => ({
+      ...current,
+      shots: current.shots.map((shot) => shot.id === shotId ? { ...shot, locked: !shot.locked } : shot),
+    }), false);
+  };
   const regenerateShot = (shotId: string) => {
     if (!board) return;
     const target = board.shots.find((shot: any) => shot.id === shotId);
@@ -17571,7 +17644,7 @@ function StoryboardView(ctx: AppContext) {
           ),
         };
       }),
-    }));
+    }), operation === "rewrite");
     notify(`已对 ${selectedShotIds.length} 个镜头执行${operation === "lock" ? "锁定" : operation === "unlock" ? "解锁" : "批量重写"}。`);
   };
   const bindAssetToSelected = (assetId: string) => {

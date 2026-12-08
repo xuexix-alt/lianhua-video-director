@@ -111,7 +111,8 @@ const labelledDialogue = (prompt: string, labels: string[]): boolean => labels.s
 export const videoAudioSpeakingCharacterIds = (project: Project, draft: VideoGenerationDraft): string[] => {
   const prompt = authoredPrompt(draft);
   const board = project.storyboards.find((entry) => entry.id === draft.source?.storyboardId);
-  const paired = board && [board.finalPrompt, board.englishPrompt, board.officialPromptZh, board.officialPromptEn, board.seedance25Output?.promptZh, board.seedance25Output?.promptEn].includes(prompt);
+  const paired = board && ([board.finalPrompt, board.englishPrompt, board.officialPromptZh, board.officialPromptEn, board.seedance25Output?.promptZh, board.seedance25Output?.promptEn].includes(prompt)
+    || board.ordinaryEnglishPromptSource === board.finalPrompt && board.ordinaryEnglishPrompt === prompt);
   const ids = new Set<string>();
   const directIds = new Set<string>();
   const uniqueSpeaker = (speaker?: string) => {
@@ -160,7 +161,8 @@ export const resolveVideoAudioReferences = (project: Project, draft: VideoGenera
   }
   const board = project.storyboards.find((entry) => entry.id === draft.source?.storyboardId);
   const prompt = authoredPrompt(draft);
-  const paired = board && [board.finalPrompt, board.englishPrompt, board.officialPromptZh, board.officialPromptEn, board.seedance25Output?.promptZh, board.seedance25Output?.promptEn].includes(prompt);
+  const paired = board && ([board.finalPrompt, board.englishPrompt, board.officialPromptZh, board.officialPromptEn, board.seedance25Output?.promptZh, board.seedance25Output?.promptEn].includes(prompt)
+    || board.ordinaryEnglishPromptSource === board.finalPrompt && board.ordinaryEnglishPrompt === prompt);
   if (presets?.narrator && (paired && board.audioLedger?.some((cue) => cue.kind === 'voiceover' && audibleDialogue(cue.text))
     || /(?:^|\n)\s*(?:旁白|画外旁白|narrator|voiceover)\s*[:：]/imu.test(prompt))) {
     add(presets.narrator.assetId, { kind: 'voiceover' }, presets.narrator.retainMode, presets.narrator.notes);

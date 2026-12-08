@@ -54,6 +54,7 @@ import {
 } from '../videoCreativeDirection';
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
 import { buildHostCameraPlanningContext, buildHostDirectorPlanningRules, DIRECTOR_CAMERA_DRAFT_RULE, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
+import { applyDirectorCameraFraming } from '../superDirector/cameraFraming';
 import { projectReviewContinuity } from '../superDirector/continuity';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
@@ -4410,7 +4411,12 @@ export const requestShotRecommendation = async (
     assertCurrent();
     let validationError: unknown;
     try {
-      return parseShotRecommendationResponse(candidateResult, activeParams, options.reviewWithAi);
+      const result = parseShotRecommendationResponse(candidateResult, activeParams, options.reviewWithAi);
+      const framing = new Map(superDirectorCameraContext?.englishDraft?.shots.map((shot) => [Number(shot.label.slice(1)), shot.framingCode]));
+      return framing.size ? { ...result, shots: result.shots.map((shot, index) => {
+        const directorFraming = framing.get(index + 1);
+        return directorFraming ? { ...shot, directorFraming, camera: applyDirectorCameraFraming(shot.camera, directorFraming) } : shot;
+      }) } : result;
     } catch (error) {
       validationError = error;
     }

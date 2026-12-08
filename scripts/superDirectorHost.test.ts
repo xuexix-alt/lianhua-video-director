@@ -83,6 +83,12 @@ try {
     assert.ok(!baselineUser.includes('directorCameraEnglishDraft'));
     assert.ok(!system.includes('The camera holds a static shot.'));
   }
+  requests = [];
+  const framed = await requestShotRecommendation(config, { durationSec: 5, requiredShotCount: 1,
+    workflow: 'drama', pace: 'standard', story, targetPromptFormat: 'h3',
+    superDirectorEnabled: true, extraRequirement: '摄影指令：/CU /STATIC' }, { reviewWithAi: true });
+  assert.equal(framed.shots[0].directorFraming, 'CU', 'the explicit close-up remains authoritative even when the reviewed camera says medium shot');
+  assert.equal(requests.length, 2, 'framing preservation uses the existing planning and review requests');
 } finally {
   if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
   else Reflect.deleteProperty(globalThis, 'window');

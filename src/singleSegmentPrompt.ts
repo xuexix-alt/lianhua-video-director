@@ -1,7 +1,9 @@
 import { convertStoryboardDraftToFinal, hasCurrentTextApiConversion } from './appEffects';
 import { orderSemanticPromptContext, orderTextPromptData } from './textPromptLayout';
+import { sourceContentHash } from './sourceIntegrity';
 import { characterVoiceIdentityFacts } from './characterVoiceFacts';
-import { applyConvertedPromptToShots, canonicalDialogueFieldRange, parseMasterTimelinePrompt, replaceCanonicalDialogueField } from './masterTimeline';
+import { applyConvertedPromptToShots, canonicalDialogueFieldRange, parseMasterTimelinePrompt, replaceCanonicalDialogueField, topLevelCanonicalFieldLocations } from './masterTimeline';
+import { applyDirectorCameraFraming, applyH3DirectorFraming, directorFramingByShot, DIRECTOR_FRAMING_RULE } from './superDirector/cameraFraming';
 import { extractSourceDialogues, sanitizeContinuityState } from './promptEngine';
 import { getPromptDialogues } from './promptDialogueLanguage';
 import {
@@ -143,6 +145,32 @@ export const getSingleSegmentReferences = (
 
 const untrustedJson = (value: unknown): string => JSON.stringify(value)
   .replace(/</gu, '\\u003c').replace(/>/gu, '\\u003e');
+
+function preserveCanonicalDirectorFraming(board: Storyboard): Storyboard {
+  if (!directorFramingByShot(board.shots).length) return board;
+  const replaceCamera = (text: string, shot: VideoShot) => {
+    if (!shot.directorFraming) return text;
+    const body = text.replace(/^【[^】]+】[ \t]*/u, '');
+    const fields = topLevelCanonicalFieldLocations(body);
+    const index = fields.findIndex(field => field.field === '镜头：');
+    if (index < 0) return text;
+    const start = text.length - body.length + fields[index].start + '镜头：'.length;
+    const end = fields[index + 1] ? text.length - body.length + fields[index + 1].start : text.length;
+    return text.slice(0, start) + applyDirectorCameraFraming(text.slice(start, end), shot.directorFraming) + text.slice(end);
+  };
+  const markers = [...board.finalPrompt.matchAll(/^【\d+(?:\.\d+)?s-\d+(?:\.\d+)?s】/gmu)];
+  const finalPrompt = markers.length === board.shots.length ? board.finalPrompt.slice(0, markers[0]?.index)
+    + markers.map((marker, index) => replaceCamera(board.finalPrompt.slice(marker.index, markers[index + 1]?.index), board.shots[index])).join('')
+    : board.finalPrompt;
+  const shots = board.shots.map(shot => shot.directorFraming ? {
+    ...shot, camera: applyDirectorCameraFraming(shot.camera, shot.directorFraming),
+    prompt: replaceCamera(shot.prompt, shot),
+  } : shot);
+  return { ...board, finalPrompt, shots,
+    ...(board.promptPlan ? { promptPlan: { ...board.promptPlan, canonicalPrompt: finalPrompt } } : {}),
+    ...(finalPrompt !== board.finalPrompt && board.promptTrace && hasCurrentTextApiConversion(board)
+      ? { promptTrace: { ...board.promptTrace, convertedPromptFingerprint: sourceContentHash(finalPrompt) } } : {}) };
+}
 
 const SAVED_STAGING_SOURCE_POSITION_RULE = 'shotSourceCoordinateBasis明确shots.sourceStart/sourceEnd的字符坐标来源：提供segmentScope.savedSegmentSourceStoryContent时，已有镜头坐标只对应这份保存的来源正文；否则对应sourceStoryContent。保存正文与坐标仅用于历史逐字位置定位，当前完整生成剧情仍以sourceStoryContent为准，不能因历史正文缺少对白而漏掉当前已分配的发话。新增或改写shotMetadata时，只有在该保存来源中具有对应逐字证据才填写sourceStart/sourceEnd；没有对应历史逐字证据就省略坐标并标记sourceLocationStatus=unlocated，不能把generationStoryContent附加对白记录的位置冒充保存原文位置。';
 
@@ -1016,7 +1044,9 @@ export async function generateSingleSegmentPrompt(
     const inheritedEntryLine = contentOverridden && official.continuityIn
       ? `承接上一段：${sanitizeContinuityState(official.continuityIn, 'entry')}` : '';
     const globalContinuityFacts = publicVideoContinuityLock(official.globalLock);
+    const framing = directorFramingByShot(official.shots);
     const reviewData = orderTextPromptData({
+      ...(framing.length ? { directorFramingByShot: framing } : {}),
       ...(sourceShots ? {
         sourceStoryContent: visualOnly ? undefined : sourceStoryContent,
         shots: sourceShots, durationSec: official.durationSec, audioMode: official.audioMode,
@@ -1175,14 +1205,14 @@ export async function generateSingleSegmentPrompt(
     ].join('\n\n');
     const requestDelivery = async (user: string, repair = false): Promise<string> => {
       const repairInstruction = '\n本次仅修复无法读取的JSON或缺失正文，返回完整可读取的交付；保持已经写好的剧情。';
-      if (!visualOnly) return checkedRequest(conversion ? `${conversion.system}\n\n${reviewSystem}` : reviewSystem,
+      if (!visualOnly) return checkedRequest([conversion?.system, reviewSystem, framing.length ? DIRECTOR_FRAMING_RULE : ''].filter(Boolean).join('\n\n'),
         repair ? user + repairInstruction : user, 'review', !repair, true, repair, repair);
       if (repair) consumeRetry('review');
       else input.onStage?.('review');
       assertCurrent();
       const converterRules = conversion?.system.match(/<video_conversion_converter_rules>[\s\S]*?<\/video_conversion_converter_rules>/u)?.[0] || '';
       const system = [converterRules, H3_SEGMENT_VISUAL_TASK, VIDEO_SELECTED_STYLE_DELIVERY_RULE, H3_IDENTITY_BINDINGS_RULE,
-        CHARACTER_PARTICIPATION_RULE, H3_SCENE_CHARACTER_RULE, referenceNotice].join('\n\n');
+        CHARACTER_PARTICIPATION_RULE, H3_SCENE_CHARACTER_RULE, referenceNotice, ...(framing.length ? [DIRECTOR_FRAMING_RULE] : [])].join('\n\n');
       return input.request(repair ? system + repairInstruction : system, user, 'review', { maxTokens: createH3OutputAllowance(input.maxOutputTokens, true)?.maxTokens,
         jsonObject: true, usageStage: 'h3-visual-writing' });
     };
@@ -1305,9 +1335,11 @@ export async function generateSingleSegmentPrompt(
         promptPlan: synchronized.promptPlan ? { ...synchronized.promptPlan, canonicalPrompt: finalPrompt, shotIds: shots.map((shot) => shot.id) } : undefined,
       };
     }
-    const prompt = input.purpose === 'continuity-repair' && official.officialPromptZh
+    synchronized = preserveCanonicalDirectorFraming(synchronized);
+    const candidate = input.purpose === 'continuity-repair' && official.officialPromptZh
       ? retainSavedH3ContinuityTail(official.officialPromptZh, delivery.h3Prompt)
       : delivery.h3Prompt;
+    const prompt = applyH3DirectorFraming(candidate, synchronized.shots, 'zh');
     assertCurrent();
     // The AI owns the adopted performance. New sidecars serialize their roles
     // and clocks once; legacy deliveries keep their exact authored body.
@@ -1391,10 +1423,11 @@ export async function generateSingleSegmentPrompt(
       let englishIdentityBindings: H3IdentityBindings | undefined;
       let englishDeliveryWarnings: string[] = [];
       const savedFacts = savedH3TranslationFacts(official.h3IdentityBindings, official.shots);
-      const english = await translateVideoPromptToEnglish({
+      const translated = await translateVideoPromptToEnglish({
         promptFormat: 'h3',
         h3AudioMode: official.audioMode,
         sourcePrompt: official.officialPromptZh!,
+        directorFramingByShot: directorFramingByShot(official.shots),
         acceptAiAuthoredContent: true,
         onDeliveryWarnings: (warnings) => { englishDeliveryWarnings = warnings; },
         identityBindings: official.h3IdentityBindings,
@@ -1425,6 +1458,7 @@ export async function generateSingleSegmentPrompt(
         } } : {}),
       });
       assertCurrent();
+      const english = applyH3DirectorFraming(translated, official.shots, 'en');
       return {
         ...chineseOnly, officialPromptEn: english, officialPromptEnSource: official.officialPromptZh,
         englishPrompt: english, englishPromptSource: official.finalPrompt,
@@ -1715,6 +1749,11 @@ export async function generateSingleSegmentPrompt(
           });
           return regenerated.finalPrompt;
         }
+        const framing = seedance ? [] : directorFramingByShot(draft.shots);
+        if (framing.length) {
+          system += '\n\n' + DIRECTOR_FRAMING_RULE;
+          user += '\n<director_framing_data>\n' + untrustedJson({ directorFramingByShot: framing }) + '\n</director_framing_data>';
+        }
         const response = await checkedRequest([system, referenceNotice].join('\n\n'),
           `${user}\n\n<current_reference_data>\n${referenceData}\n</current_reference_data>`, 'convert', true, true);
         if (!useStructuredDialogue) return response;
@@ -1733,7 +1772,7 @@ export async function generateSingleSegmentPrompt(
   const synchronizedShots = synchronizeIntermediateShots(board, converted.finalPrompt);
   const shots = synchronizedShots === board.shots ? board.shots
     : synchronizedShots.map((shot) => ({ ...shot, authoredBy: 'text-api' as const }));
-  const chinese: Storyboard = {
+  const convertedBoard: Storyboard = {
     ...board, converterPresetId: converted.converterPresetId, finalPrompt: converted.finalPrompt, shots,
     promptPlan: board.promptPlan ? {
       ...board.promptPlan, canonicalPrompt: converted.finalPrompt, shotIds: shots.map((shot) => shot.id),
@@ -1742,6 +1781,7 @@ export async function generateSingleSegmentPrompt(
     promptTrace: converted.promptTrace ? { ...converted.promptTrace, referenceAssetIds: referenceIds } : converted.promptTrace,
     updatedAt: converted.updatedAt,
   };
+  const chinese = seedance ? convertedBoard : preserveCanonicalDirectorFraming(convertedBoard);
   await saveCanonicalCheckpoint(chinese);
   if (seedance) return writeQualifiedSeedance(chinese);
   if (regenerated) {

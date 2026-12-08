@@ -157,6 +157,16 @@ export const videoImageRole = (asset: ReferenceAsset): ReferenceRole => {
   return 'general';
 };
 
+export const currentOrdinaryEnglishPrompt = (board: Storyboard | undefined): string | undefined => {
+  if (!board?.finalPrompt?.trim()) return;
+  if (board.ordinaryEnglishPromptSource === board.finalPrompt && typeof board.ordinaryEnglishPrompt === 'string'
+    && board.ordinaryEnglishPrompt.trim()) return board.ordinaryEnglishPrompt;
+  const legacy = board.englishPrompt?.trim();
+  if (legacy && legacy !== board.officialPromptEn?.trim()
+    && (!board.englishPromptSource || board.englishPromptSource === board.finalPrompt)
+    && !/^(?:integrated_multimodal_description|detailed_description|subject_definitions)\s*[:：]/mu.test(legacy)) return board.englishPrompt;
+};
+
 export const videoPromptChoices = (project: Project, chapterId?: string, promptFormat?: VideoPromptFormat, storyboardIds?: ReadonlySet<string>): VideoPromptChoice[] => (
   [...(chapterId ? chapterBoards(project, chapterId) : project.storyboards)]
   .filter((board) => (!storyboardIds || storyboardIds.has(board.id)) && !board.sourceStale && !project.sequencePlans.find((plan) => plan.id === board.sequencePlanId)?.sourceStale)
@@ -180,9 +190,9 @@ export const videoPromptChoices = (project: Project, chapterId?: string, promptF
     );
     const en = seedance ? hasCurrentSeedancePrompt(project, board, 'en') ? board.seedance25Output?.promptEn : undefined
       : h3 ? hasCurrentOfficialH3EnglishPrompt(board, context) ? board.officialPromptEn : undefined
-      : promptFormat === 'ordinary' ? matchesSource(board.finalPrompt, board.englishPrompt, board.englishPromptSource) ? board.englishPrompt : undefined
+      : promptFormat === 'ordinary' ? currentOrdinaryEnglishPrompt(board)
       : matchesSource(board.officialPromptZh, board.officialPromptEn, board.officialPromptEnSource) ? board.officialPromptEn
-        : matchesSource(board.finalPrompt, board.englishPrompt, board.englishPromptSource) && matchesSource(zh, board.englishPrompt) ? board.englishPrompt : undefined;
+        : zh === board.finalPrompt ? currentOrdinaryEnglishPrompt(board) : undefined;
     const version = `${revision?.label || (revision?.revision ? `版本 ${revision.revision}` : '当前版本')}${h3 && !currentH3 ? ' · 结构化原稿（H3 交付稿需更新）' : ''}`;
     return ([['zh', zh], ['en', en]] as const).filter(([, prompt]) => Boolean(prompt?.trim())).map(([language, prompt]) => ({
       id: promptFormat ? `${board.id}:${promptFormat}:${language}` : `${board.id}:${language}`,

@@ -1364,6 +1364,7 @@ export const buildShots = (params: {
         subject,
         action,
         camera: plannedShot.camera.trim(),
+        ...(plannedShot.directorFraming ? { directorFraming: plannedShot.directorFraming } : {}),
         transition: plannedShot.transition.trim(),
         lighting: plannedShot.lighting.trim(),
         sound: plannedShot.sound.trim(),
