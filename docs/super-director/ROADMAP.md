@@ -1,7 +1,7 @@
 # 实施任务单（供 Codex 或人工开发）
 - [x] 建立独立分支、基线、设计边界。
 - [x] 初版原创知识条目、任务路由、纯函数输出、测试源码、独立 Skill 入口。
-- [ ] 执行 npx tsx scripts/superDirector.test.ts 和适用的类型检查；记录实际结果。
+- [x] 独立核心严格类型检查及测试执行通过（本地复原文件与远程 Git blob SHA 一致）；详见 VALIDATION.md。宿主全量构建和 npx tsx 路径仍待工程环境验证。
 - [ ] 审阅 requestShotRecommendation 及 master/segment/修复路径；逐条标记原规则覆盖、冲突和缺口。
 - [ ] 实现默认关闭的显式集成，复用既有文本请求；为关闭态、长片、锁镜、对白、Seedance 添加定向回归。
 - [ ] 用户主动启用后进行真实 H3 A/B，对照视频结果，失败时做单变量诊断。
