@@ -7862,6 +7862,7 @@ export default function App() {
         const modelPlan = await requestShotRecommendation(
           requestTextApi,
           {
+            targetPromptFormat: requestPromptFormat,
             executionContext: videoPromptExecutionForStoryboard(state.project, state.settings, undefined,
               { chapterId: requestChapterId, sequencePlanId: sourcePlanForGeneration?.id }),
             durationSec: duration,

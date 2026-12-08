@@ -53,6 +53,7 @@ import {
   type VideoCreativeDirectionInput,
 } from '../videoCreativeDirection';
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
+import { buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
 import { VIDEO_ACTION_CHOREOGRAPHY_RULE, VIDEO_ACTION_CHOREOGRAPHY_PRESERVATION_RULE, VIDEO_ACTION_EVENT_REVIEW_RULE } from '../videoActionChoreographyRules';
@@ -4110,6 +4111,8 @@ const STORYBOARD_TWO_HANDS_RULE = '他只有两条手臂。一只手留在已经
 export const requestShotRecommendation = async (
   config: TextApiConfig,
   params: VideoCreativeDirectionInput & {
+    /** Explicit delivery format; absent or Seedance never enables H3 directing. */
+    targetPromptFormat?: 'h3' | 'seedance';
     /** Actual selected connection facts, never extra planning authority. */
     executionContext?: VideoPromptExecutionContext;
     sceneStaging?: readonly SceneStaging[];
@@ -4179,6 +4182,12 @@ export const requestShotRecommendation = async (
       : {}),
     initialRequestedDurationSec: params.durationSec,
   };
+  const superDirectorRules = buildHostDirectorPlanningRules({
+    targetPromptFormat: params.targetPromptFormat,
+    directorStyleId: buildVideoCreativeDirection(params).directorStyle?.id,
+    requiredShotCount: params.requiredShotCount,
+    hasReferences: params.referenceContext ? true : undefined,
+  });
   const internalHardBoundariesSec = storyboardPlanningBoundaries(initialParams, options.reviewWithAi);
   if (
     !options.reviewWithAi
@@ -4211,6 +4220,7 @@ export const requestShotRecommendation = async (
       ...(semanticContext ? [STORYBOARD_SEMANTIC_SOURCE_RULE] : []),
       STORY_PACING_RULE,
       VIDEO_CREATIVE_DIRECTION_DATA_RULE,
+      ...(superDirectorRules ? [superDirectorRules] : []),
       ...(initialParams.referenceContext ? [STORY_REFERENCE_CONTEXT_RULE] : []),
       VIDEO_ACTING_CAMERA_RULES,
       VIDEO_SCENE_CONTEXT_RULE,
@@ -4310,6 +4320,7 @@ export const requestShotRecommendation = async (
           STORYBOARD_SPEECH_FIRST_PLANNING_RULE,
           DIALOGUE_VOICE_IDENTITY_RULE,
           VIDEO_CREATIVE_DIRECTION_DATA_RULE,
+          ...(superDirectorRules ? [SUPER_DIRECTOR_REVIEW_RULE] : []),
           ...(activeParams.referenceContext ? [STORY_REFERENCE_CONTEXT_RULE] : []),
           VIDEO_ACTING_CAMERA_RULES,
           VIDEO_SCENE_CONTEXT_RULE,
@@ -4447,6 +4458,7 @@ export const requestShotRecommendation = async (
           STORYBOARD_SPEECH_FIRST_PLANNING_RULE,
           DIALOGUE_VOICE_IDENTITY_RULE,
           VIDEO_CREATIVE_DIRECTION_DATA_RULE,
+          ...(superDirectorRules ? [SUPER_DIRECTOR_REVIEW_RULE] : []),
           ...(activeParams.referenceContext ? [STORY_REFERENCE_CONTEXT_RULE] : []),
           VIDEO_ACTING_CAMERA_RULES,
           VIDEO_SCENE_CONTEXT_RULE,

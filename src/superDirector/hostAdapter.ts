@@ -1,0 +1,39 @@
+import { buildDirectorContext } from './engine';
+import type { DirectorTask } from './types';
+
+/** Existing director preset IDs are explicit opt-in. No inference from story text or preset name. */
+const TASKS = {
+  super_director_h3: 'storyboard',
+  super_director_h3_longtake: 'longtake',
+  super_director_h3_transition: 'transition',
+  super_director_h3_mv: 'mv',
+} as const satisfies Record<string, DirectorTask>;
+
+export interface HostDirectorPlanningInput {
+  targetPromptFormat?: 'h3' | 'seedance';
+  directorStyleId?: string;
+  requiredShotCount?: number;
+  hasReferences?: boolean;
+}
+
+export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput): string {
+  if (input.targetPromptFormat !== 'h3' || !input.directorStyleId
+    || !Object.prototype.hasOwnProperty.call(TASKS, input.directorStyleId)) return '';
+  const selected = TASKS[input.directorStyleId as keyof typeof TASKS];
+  const singleTake = input.requiredShotCount === 1;
+  const task = selected === 'storyboard' && singleTake ? 'longtake' : selected;
+  const context = buildDirectorContext({ enabled: true, depth: 'director', optionalCharacterBudget: 1600 }, {
+    task, singleTake, hasReferences: input.hasReferences,
+  });
+  const taskRule = task === 'longtake'
+    ? '连续摄影设计：若用户明确一镜，则保持一个真实连续镜头；否则长镜头风格只是偏好。镜头数量及时间合同优先。先确定结尾构图，再安排可达路径和注意目标。'
+    : task === 'transition'
+      ? '转场设计：先区分真实换场与同一连续镜头中的有意变化，再确定共同空间锚点、构图与动作衔接；仅改变剧情授权的元素。'
+      : task === 'mv'
+        ? '音乐影像：优先沿已知音乐时间轴和情绪递进设计，音乐资料缺失时不猜节拍或编造歌词。'
+        : '智能分镜：比较至少两种可能的观察安排，选择叙事信息与画面表现兼顾且足够简单的方案；只交付采用稿，不输出备选过程。';
+  return ['【超级导演：仅供本次新分镜规划】', taskRule, context.ruleText,
+    '技法是条件性参考，不是镜头清单；不改变已确定的剧情、镜数、时长、身份、对白、资产或输出字段。'].join('\n');
+}
+
+export const SUPER_DIRECTOR_REVIEW_RULE = '超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影，不因偏好或技法列表重做导演，不新增镜头、事件、台词或自动请求。';

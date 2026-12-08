@@ -9,6 +9,7 @@ export const directorStyleCategories = [
   '视觉',
   '战争',
   '文艺',
+  '超级导演',
 ] as const;
 
 export type DirectorStyleCategory = (typeof directorStyleCategories)[number];
@@ -163,6 +164,10 @@ export const directorStylePresets: readonly DirectorStylePreset[] = [
     summary: '重视英雄团队的前中后景调度，以车辆、威亚、广角动作和连环实景爆破组织大规模战斗节拍',
     scene: '团队集结、载具追逐、多人决战',
   },
+  { id: 'super_director_h3', name: 'H3 超级导演 · 智能分镜', category: '超级导演', summary: '按剧情动机、构图、机位和空间关系组织镜头', scene: 'H3 新分镜规划' },
+  { id: 'super_director_h3_longtake', name: 'H3 超级导演 · 连续长镜头', category: '超级导演', summary: '重视可通行的摄影路径、前景视差及连续构图', scene: '连续运镜（镜数以用户设置为准）' },
+  { id: 'super_director_h3_transition', name: 'H3 超级导演 · 空间转场', category: '超级导演', summary: '以地标、构图、动作方向建立视觉承接', scene: '场景或服装变化' },
+  { id: 'super_director_h3_mv', name: 'H3 超级导演 · 音乐影像', category: '超级导演', summary: '按已有音乐、情绪与视觉母题设计画面', scene: 'MV 与情绪短片' },
 ];
 
 export const filterDirectorStylePresets = (
