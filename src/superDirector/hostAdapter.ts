@@ -1,5 +1,5 @@
 import { buildDirectorContext } from './engine';
-import { cameraPlanningRules } from './cameraEvidence';
+import { cameraPlanningRules } from './cameraPlanning';
 import type { DirectorTask } from './types';
 
 /** Existing director preset IDs are explicit opt-in. No inference from story text or preset name. */

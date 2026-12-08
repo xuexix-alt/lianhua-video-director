@@ -34,7 +34,7 @@ export const TECHNIQUES: readonly DirectorTechnique[] = [
   {id:'foreground-wipe',module:'blocking',tasks:['longtake','transition','shot'],rule:'前景掠过：利用已存在且与机位路线相容的遮挡物形成视差；写清进入、离开画面的顺序以及遮挡之后的实际可见内容，不无因改变背景。'},
   {id:'lens-intention',module:'aesthetics',tasks:['shot','storyboard','longtake','mv'],rule:'焦距意图：从主体与环境的距离关系选择广阔或收紧的透视呈现；不把具体焦距数字当作模型可保证参数。固定焦距下靠真实机位移动改变透视。'},
   {id:'reference-role',module:'continuity',tasks:['shot','storyboard','longtake','transition','mv'],rule:'参考分工：按用户已声明的身份、场景、构图、动作或声音职责采用素材；不同参考的冲突先保留明确锁定项。未知输入模式不臆断参考槽或控制能力。'},
-  {id:'camera-evidence-scope',module:'camera',tasks:['shot','storyboard','longtake','transition','repair'],rule:'运镜证据只在实际输入模式、生成配置、主体条件及同一运镜范围匹配时才适用；当前未装载实测库，不将任何运镜称为已验证，也不把摄影术语当作模型硬控制。'},
+  {id:'camera-evidence-scope',module:'camera',tasks:['shot','storyboard','longtake','transition','repair'],rule:'运镜证据只在实际输入模式、生成配置、主体条件及同一运镜范围匹配时才适用；当前镜头未完整匹配实测条件时，不将任何运镜称为已验证，也不把摄影术语当作模型硬控制。'},
   {id:'sound-bridge',module:'sound',tasks:['storyboard','transition','mv'],rule:'声音桥：仅在原场景声源或已有音乐确实跨越切点时安排先声后画或尾声延续；交代来源和持续关系，不新增对白。'},
   {id:'attention-handoff',module:'editing',tasks:['storyboard','longtake','transition','mv'],rule:'注意交接：镜尾让观众注意下一拍需要的方向或对象，下镜由实际动作、视线、声音或构图接续，不为了匹配而修改事实。'},
   {id:'composition-motif',module:'aesthetics',tasks:['storyboard','transition','mv'],rule:'视觉母题：在已有环境中选择可重复的形状、色彩或空间关系，随情绪递进改变构图意义；不凭空添加象征性道具。'},
