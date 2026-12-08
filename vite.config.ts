@@ -45,6 +45,8 @@ export default defineConfig({
             || normalized.includes('/node_modules/scheduler/')
           ) return 'react-vendor';
           if (normalized.includes('/node_modules/')) return 'vendor';
+          if (normalized.endsWith('/src/superDirector/cameraDsl.ts')
+            || normalized.endsWith('/src/superDirector/data/cameraGrammar.json')) return 'super-director-camera';
           if (normalized.endsWith('/src/updateLog.ts')) return 'update-log';
           // Rule catalogs read these constants during module initialization.
           // Keep their dependency-free definitions out of domain: otherwise

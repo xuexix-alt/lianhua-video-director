@@ -73,6 +73,30 @@ function dimensions(c:ParsedCameraCommand,s:CommandSpec):Record<string,string> {
   }
   return out;
 }
+// Inclusive focal-class boundaries from R03 in the pinned conflict matrix.
+const focalRanges: Readonly<Record<string, readonly [number, number]>> = {
+  ULTRAWIDE: [0, 18], WIDE: [18, 35], NORMAL: [35, 70],
+  PORTRAIT: [70, 110], TELE: [110, Infinity],
+};
+
+function semanticConflict(a: ParsedCameraCommand, b: ParsedCameraCommand): string | undefined {
+  if (a.id === 'LENS' && a.args.mm) {
+    const range = focalRanges[dimensions(b, specs.get(b.id)!)['lens.focal_class']];
+    const mm = parseFloat(a.args.mm);
+    if (range && (mm < range[0] || mm > range[1])) return 'R03-LENS-CLASS-RANGE';
+  }
+  if (a.id === 'THIRDS' && b.id === 'LOOKROOM'
+    && a.args.dir_lr && a.args.dir_lr === b.args.dir_lr) return 'R04-THIRDS-LOOKROOM';
+  if (b.id === 'SCREEN' && b.args.screen) {
+    const screen = b.args.screen;
+    if (a.id === 'TRACKSIDE' && a.args.dir_lr && screen !== (a.args.dir_lr === 'R' ? 'L2R' : 'R2L')
+      || a.id === 'FOLLOW' && screen === 'TOWARD'
+      || a.id === 'LEAD' && screen === 'AWAY') return 'R05-TRACK-SCREEN';
+  }
+  if (a.id === 'POV' && a.args.subject && b.id === 'EYELINE'
+    && b.args.relation === a.args.subject + '>CAM') return 'R06-POV-OWNER-LOOKCAM';
+}
+
 function checkPair(a:ParsedCameraCommand,b:ParsedCameraCommand):CameraDiagnostic|undefined {
   const sa=specs.get(a.id)!,sb=specs.get(b.id)!;
   if(a.canonical===b.canonical)return;
@@ -82,6 +106,8 @@ function checkPair(a:ParsedCameraCommand,b:ParsedCameraCommand):CameraDiagnostic
     return {code:pair.type+':'+pair.id,level,commands:[a.id,b.id]};
   }
   if(sa.specializes===b.id||sb.specializes===a.id)return;
+  const conflict = semanticConflict(a,b) ?? semanticConflict(b,a);
+  if (conflict) return {code: conflict, level: 'error', commands: [a.id,b.id]};
   const da=dimensions(a,sa),db=dimensions(b,sb);
   if((a.id==='STATIC'&&sb.kind==='movement')||(b.id==='STATIC'&&sa.kind==='movement'))return {code:'STATIC_WITH_MOTION',level:'error',commands:[a.id,b.id]};
   if((a.id==='TRIPOD'&&Object.keys(db).some(k=>travelDims.has(k)))||(b.id==='TRIPOD'&&Object.keys(da).some(k=>travelDims.has(k))))return {code:'TRIPOD_WITH_TRAVEL',level:'error',commands:[a.id,b.id]};
@@ -102,6 +128,10 @@ export function parseCameraDsl(source:string):CameraParseResult {
   let shot:CameraShot={label:'S1',continuous:false,phases:[{commands:[]}]};shots.push(shot);
   let phase=shot.phases[0];
   const pattern=/(^|\n)\s*(S\d+):|\b(CUT|THEN|CONTINUOUS)\b|\bMODE:(?:STRICT|DIRECTOR|IMAGE|VIDEO)\b|(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)s\s*:|(?<![A-Za-z0-9_/])\/[A-Za-z0-9][A-Za-z0-9_-]*(?::[A-Za-z0-9_.>%\-]+)*/gi;
+  // Unconsumed syntax may change the intended shot. Keep known definitions,
+  // but never attribute evidence to just the recognized fragment.
+  const unparsed = normalized.replace(pattern, '').trim();
+  if (unparsed) diagnostics.push({code:'UNPARSED_SYNTAX',level:'warning',commands:[]});
   for(const m of normalized.matchAll(pattern)){
     const word=m[3]?.toUpperCase();
     if(m[2]||word==='CUT'){
@@ -125,7 +155,7 @@ export function parseCameraDsl(source:string):CameraParseResult {
       for(const a of s.phases[0].commands)for(const b of p.commands){const d=checkPair(a,b);if(d)diagnostics.push(d);}
     }
   }
-  const complete=shots.some(s=>s.phases.some(p=>p.commands.length))&&!diagnostics.some(d=>d.level==='error');
+  const complete=!unparsed&&shots.some(s=>s.phases.some(p=>p.commands.length))&&!diagnostics.some(d=>d.level==='error');
   return {shots,diagnostics,complete};
 }
 /** Extract explicit lines from camera controls only; prose and URLs are not parsed. */
@@ -141,11 +171,10 @@ export function routeCameraKnowledge(source:string,mode?:string):CameraKnowledge
   const parsed=parseCameraDsl(source);
   const ids=[...new Set(parsed.shots.flatMap(s=>s.phases.flatMap(p=>p.commands.map(c=>c.id))))].slice(0,12);
   const rules=ids.map(id=>'/'+id+': '+specs.get(id)!.definition);
-  // A partial timed phase is not the same measured shot; never reuse its row.
-  const related=mode&&parsed.complete?parsed.shots.filter(s=>s.phases.length===1).flatMap(s=>s.phases).flatMap(p=>{
-    const dsl=p.commands.map(c=>c.canonical).join(' ');
-    return registry.related.filter(row=>row.mode===mode&&row.dsl===dsl);
-  }):[];
+  const phases = parsed.shots[0].phases;
+  const singlePhase = parsed.complete && parsed.shots.length === 1 && phases.length === 1;
+  const dsl = singlePhase ? phases[0].commands.map(command => command.canonical).join(' ') : '';
+  const related = mode && dsl ? registry.related.filter(row => row.mode === mode && row.dsl === dsl) : [];
   const dedup=[...new Map(related.map(row=>[row.profile+'/'+row.id,row])).values()];
   const observed=dedup.filter(row=>{const [a,b]=row.passCount.split('/').map(Number);return a<b;});
   if(observed.length)rules.push('相同模式及明确 DSL 的第三方相关实验曾出现未完整通过（'+observed.slice(0,4).map(x=>x.id+' '+x.passCount+'，'+x.profile).join('；')+'）。素材、实际工作流与提示词不匹配，不能视为当前镜头的成功率；只提示核对构图落幅、空间方向及运动机制。');

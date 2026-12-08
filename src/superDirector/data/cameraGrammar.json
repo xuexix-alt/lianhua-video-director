@@ -2653,6 +2653,22 @@
       "type": "CONTEXT_DEPENDENT"
     },
     {
+      "id": "P17-ELEVATED-WORMSEYE",
+      "commands": [
+        "WORMSEYE",
+        "ELEVATED"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P17-ELEVATED-WORMSEYE",
+      "commands": [
+        "WORMSEYE",
+        "AERIAL"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
       "id": "P18-ULTRAWIDE-SHALLOW",
       "commands": [
         "ULTRAWIDE",
@@ -2749,6 +2765,102 @@
       "type": "CONTEXT_DEPENDENT"
     },
     {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "DRONEVIEW",
+        "HANDHELD"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "DRONEVIEW",
+        "SHOULDER"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "FLYOVER",
+        "HANDHELD"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "FLYOVER",
+        "SHOULDER"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "DRONEREVEAL",
+        "HANDHELD"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "DRONEREVEAL",
+        "SHOULDER"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "AERIAL",
+        "HANDHELD"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P30-AERIAL-HANDHELD",
+      "commands": [
+        "AERIAL",
+        "SHOULDER"
+      ],
+      "type": "CONTEXT_DEPENDENT"
+    },
+    {
+      "id": "P40-HANDHELD-STABILIZER",
+      "commands": [
+        "HANDHELD",
+        "GIMBAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P40-HANDHELD-STABILIZER",
+      "commands": [
+        "HANDHELD",
+        "STEADICAM"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P40-HANDHELD-STABILIZER",
+      "commands": [
+        "SHOULDER",
+        "GIMBAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P40-HANDHELD-STABILIZER",
+      "commands": [
+        "SHOULDER",
+        "STEADICAM"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
       "id": "P41-STEADICAM-GIMBAL",
       "commands": [
         "STEADICAM",
@@ -2760,6 +2872,30 @@
       "id": "P42-GIMBAL-SLIDER",
       "commands": [
         "GIMBAL",
+        "SLIDER"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P43-STATIC-STABILIZER",
+      "commands": [
+        "STATIC",
+        "GIMBAL"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P43-STATIC-STABILIZER",
+      "commands": [
+        "STATIC",
+        "STEADICAM"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P43-STATIC-STABILIZER",
+      "commands": [
+        "STATIC",
         "SLIDER"
       ],
       "type": "SOFT_CONFLICT"
@@ -2797,6 +2933,30 @@
       "type": "SOFT_CONFLICT"
     },
     {
+      "id": "P48-DEEP-TARGET",
+      "commands": [
+        "DEEPFOCUS",
+        "FGFOCUS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P48-DEEP-TARGET",
+      "commands": [
+        "DEEPFOCUS",
+        "MGFOCUS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P48-DEEP-TARGET",
+      "commands": [
+        "DEEPFOCUS",
+        "BGFOCUS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
       "id": "P49-SPLIT-DEEP",
       "commands": [
         "SPLITDIOPTER",
@@ -2813,6 +2973,38 @@
       "type": "SOFT_CONFLICT"
     },
     {
+      "id": "P51-INSERT-WIDE",
+      "commands": [
+        "INSERT",
+        "EWS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P51-INSERT-WIDE",
+      "commands": [
+        "INSERT",
+        "WS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P51-INSERT-WIDE",
+      "commands": [
+        "INSERT",
+        "FS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P51-INSERT-WIDE",
+      "commands": [
+        "INSERT",
+        "MFS"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
       "id": "P52-REACTION-EWS",
       "commands": [
         "REACTION",
@@ -2825,6 +3017,38 @@
       "commands": [
         "REACTION",
         "INSERT"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P54-OTS-SINGLE",
+      "commands": [
+        "OTS",
+        "SINGLE"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P54-OTS-SINGLE",
+      "commands": [
+        "DIRTYOTS",
+        "SINGLE"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P55-OTS-TWOSHOT",
+      "commands": [
+        "OTS",
+        "TWOSHOT"
+      ],
+      "type": "SOFT_CONFLICT"
+    },
+    {
+      "id": "P55-OTS-TWOSHOT",
+      "commands": [
+        "DIRTYOTS",
+        "TWOSHOT"
       ],
       "type": "SOFT_CONFLICT"
     },
@@ -2877,6 +3101,22 @@
       "type": "SOFT_CONFLICT"
     },
     {
+      "id": "P70-TOPDOWN-GROUND",
+      "commands": [
+        "TOPDOWN",
+        "GROUNDLEVEL"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P70-TOPDOWN-GROUND",
+      "commands": [
+        "TOPDOWN",
+        "ANKLELEVEL"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
       "id": "P71-FOLLOW-FRONTAL",
       "commands": [
         "FOLLOW",
@@ -2901,6 +3141,22 @@
       "type": "HARD_CONFLICT"
     },
     {
+      "id": "P74-MACRO-WIDE",
+      "commands": [
+        "MACRO",
+        "EWS"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P74-MACRO-WIDE",
+      "commands": [
+        "MACRO",
+        "WS"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
       "id": "P75-CRASH-DOLLYZOOM",
       "commands": [
         "CRASHZOOM",
@@ -2913,6 +3169,118 @@
       "commands": [
         "CRANE",
         "SLIDER"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P77-AERIAL-TRIPOD",
+      "commands": [
+        "DRONEVIEW",
+        "TRIPOD"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P77-AERIAL-TRIPOD",
+      "commands": [
+        "DRONEVIEW",
+        "SLIDER"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P77-AERIAL-TRIPOD",
+      "commands": [
+        "FLYOVER",
+        "TRIPOD"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P77-AERIAL-TRIPOD",
+      "commands": [
+        "FLYOVER",
+        "SLIDER"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P77-AERIAL-TRIPOD",
+      "commands": [
+        "DRONEREVEAL",
+        "TRIPOD"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P77-AERIAL-TRIPOD",
+      "commands": [
+        "DRONEREVEAL",
+        "SLIDER"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P78-ECU-MANY",
+      "commands": [
+        "ECU",
+        "TWOSHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P78-ECU-MANY",
+      "commands": [
+        "ECU",
+        "THREESHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P78-ECU-MANY",
+      "commands": [
+        "ECU",
+        "GROUPSHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P79-CU-MANY",
+      "commands": [
+        "CU",
+        "THREESHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P79-CU-MANY",
+      "commands": [
+        "CU",
+        "GROUPSHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P80-INSERT-PEOPLE",
+      "commands": [
+        "INSERT",
+        "TWOSHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P80-INSERT-PEOPLE",
+      "commands": [
+        "INSERT",
+        "THREESHOT"
+      ],
+      "type": "HARD_CONFLICT"
+    },
+    {
+      "id": "P80-INSERT-PEOPLE",
+      "commands": [
+        "INSERT",
+        "GROUPSHOT"
       ],
       "type": "HARD_CONFLICT"
     },

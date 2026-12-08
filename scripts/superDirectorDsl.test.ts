@@ -14,6 +14,26 @@ for (const s of ['/STATIC /PAN:R','/TRIPOD /TRUCK:L','/PAN:R:L','/PAN:L /PAN:R',
 for (const s of ['/DOLLYIN /ZOOMOUT','/STATIC /RACKFOCUS:FG>BG','/PAN:L THEN /PAN:R','0-2s: /PAN:L 2-4s: /PAN:R','S1: /MS /PAN:R\nS2: /CU /STATIC']) {
   assert.equal(parseCameraDsl(s).complete,true,s);
 }
+for (const [dsl, code, level] of [
+  ['/TOPDOWN /GROUNDLEVEL', 'HARD_CONFLICT:P70-TOPDOWN-GROUND', 'error'],
+  ['/GROUNDLEVEL /TOPDOWN', 'HARD_CONFLICT:P70-TOPDOWN-GROUND', 'error'],
+  ['/HANDHELD /GIMBAL', 'SOFT_CONFLICT:P40-HANDHELD-STABILIZER', 'warning'],
+  ['/AERIAL /SHOULDER', 'CONTEXT_DEPENDENT:P30-AERIAL-HANDHELD', 'warning'],
+]) {
+  assert.ok(parseCameraDsl(dsl).diagnostics.some(d => d.code === code && d.level === level), dsl);
+}
+assert.equal(parseCameraDsl('/TOPDOWN THEN /GROUNDLEVEL').complete, true);
+assert.equal(routeCameraKnowledge('/MFS /FOLLOW CUT /MS', 'REF2VA').relatedCount, 0);
+for (const dsl of ['/LENS50 /WIDEANGLE', '/THIRDS:L /LOOKROOM:L',
+  '/TRACKSIDE:R /SCREEN:R2L', '/FOLLOW /SCREEN:TOWARD', '/LEAD /SCREEN:AWAY',
+  '/POV:A /EYELINE:A>CAM', '/LENS50 0-2s: /WIDEANGLE']) {
+  assert.equal(parseCameraDsl(dsl).complete, false, dsl);
+}
+for (const dsl of ['/LENS35 /WIDEANGLE', '/LENS35 /NORMAL', '/THIRDS:L /LOOKROOM:R',
+  '/TRACKSIDE:R /SCREEN:L2R', '/POV:A /EYELINE:B>CAM', '/LENS50 THEN /WIDEANGLE']) {
+  assert.equal(parseCameraDsl(dsl).complete, true, dsl);
+}
+assert.equal(routeCameraKnowledge('/MFS /FOLLOW: unsupported', 'REF2VA').relatedCount, 0);
 assert.match(parseCameraDsl('/DOLLYIN /ZOOMOUT').diagnostics[0].code,/SPECIAL_TECHNIQUE/);
 assert.equal(explicitCameraDsl(['普通跟拍'],'https://example.com/a\n摄影指令：/MS /PAN:R'),'/MS /PAN:R');
 assert.equal(routeCameraKnowledge('/MFS /FOLLOW','REF2VA').relatedCount,1);

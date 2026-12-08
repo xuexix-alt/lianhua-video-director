@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { buildHostDirectorPlanningRules, SUPER_DIRECTOR_REVIEW_RULE } from '../src/superDirector/hostAdapter';
+import { requestShotRecommendation } from '../src/services/llm';
+import type { TextApiConfig } from '../src/types';
 import { directorStylePresets, filterDirectorStylePresets, resolveDirectorStylePreset } from '../src/directorStyles';
 
 const style = 'super_director_h3';
@@ -22,3 +24,52 @@ for (const preset of presets) {
   assert.ok(direct(preset.id));
 }
 console.log('super director host adapter checks passed');
+
+// Capture the host's serialized request at the desktop transport boundary.
+const config: TextApiConfig = {
+  enabled: true, provider: 'openai_compatible', baseUrl: 'https://host.invalid/v1',
+  apiKey: 'fixture', model: 'fixture', temperature: 0, maxTokens: 8192, vision: false,
+};
+const story = '门边的人说：“请进。”';
+const shot = {
+  startSec: 0, endSec: 5, sourceExcerpt: story, purpose: '招呼来客', subject: '门边的人',
+  action: '开口招呼', camera: '静止中景', transition: '连续', lighting: '窗光', sound: '环境声',
+  result: '留在门边', space: '门边', direction: '面向来客', performance: '开口说话', dialogue: '请进。',
+};
+const fixture = JSON.stringify({ shots: [shot], reason: '完整呈现招呼', breakdown: [] });
+type Message = { role: string; content: string };
+let requests: Message[][] = [];
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+Object.defineProperty(globalThis, 'window', { configurable: true, value: { lianhuaDesktop: {
+  request: async ({ body }: { body: string }) => {
+    requests.push(JSON.parse(body).messages);
+    return { status: 200, body: JSON.stringify({ choices: [{ message: { content: fixture } }] }) };
+  },
+} } });
+try {
+  async function capture(targetPromptFormat?: 'h3' | 'seedance', superDirectorEnabled?: boolean) {
+    requests = [];
+    const result = await requestShotRecommendation(config, {
+      durationSec: 5, requiredShotCount: 1, workflow: 'drama', pace: 'standard', story,
+      extraRequirement: '摄影指令：/TOPDOWN /GROUNDLEVEL', targetPromptFormat, superDirectorEnabled,
+    }, { reviewWithAi: true });
+    assert.equal(requests.length, 2);
+    assert.equal(result.shots[0].dialogue, shot.dialogue);
+    return requests;
+  }
+  const baseline = await capture();
+  assert.deepEqual(await capture('h3', false), baseline);
+  assert.deepEqual(await capture('seedance', true), baseline);
+  const enabled = await capture('h3', true);
+  for (const [index, messages] of enabled.entries()) {
+    const system = messages.find(m => m.role === 'system')!.content;
+    assert.equal(system.includes('连续摄影设计'), index === 0);
+    assert.equal(system.includes('P70-TOPDOWN-GROUND'), index === 0);
+    assert.equal(system.includes(SUPER_DIRECTOR_REVIEW_RULE), index === 1);
+    assert.deepEqual(messages.find(m => m.role === 'user'), baseline[index].find(m => m.role === 'user'));
+  }
+} finally {
+  if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+  else Reflect.deleteProperty(globalThis, 'window');
+}
+console.log('super director host request and review checks passed');
