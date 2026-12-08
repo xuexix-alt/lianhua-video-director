@@ -41,7 +41,7 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput)
     '技法是条件性参考，不是镜头清单；不改变已确定的剧情、镜数、时长、身份、对白、资产或输出字段。'].join('\n');
 }
 
-export const SUPER_DIRECTOR_REVIEW_RULE = '超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影，不因偏好或技法列表重做导演，不新增镜头、事件、台词或自动请求。';
+export const SUPER_DIRECTOR_REVIEW_RULE = '超级导演已参与初稿。仅在现有审核授权范围内检查目的、起止构图、摄影机实际路径、可见性和空间/动作承接；保留有效摄影以及明确的机位、方向、幅度和速度，不因技法列表或诊断类别擅自更改已采用的摄影意图；不得借审核新增镜头、事件、台词或自动请求。';
 
 /** Only the opted-in H3 planning path loads the registry. No extra model request. */
 export async function buildHostCameraKnowledgeRules(input: {
