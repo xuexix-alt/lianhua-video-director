@@ -170,6 +170,7 @@ import { isVideoDirectorImage } from "./videoDirectorDraft";
 import { assetReferenceEntityImageCounts, assetReferenceEntityOwners, bindAssetEntity, isAssetCharacterBindingImage } from "./assetCharacterBinding";
 import { directorLookSource } from "./directorLookSource";
 import { normalizeDirectorLookDraft, type DirectorLookDraft } from "./directorLookDraft";
+import { readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from "./superDirector/overlaySettings";
 import { DirectorLookReferenceButton } from "./components/DirectorLookReferenceButton";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
@@ -775,6 +776,8 @@ interface StoryboardGenerationOverride {
   onFailure?: (reason: string) => void;
   /** Build the authoritative full-duration timeline used by all segments. */
   fullTimeline?: boolean;
+  /** Frozen settings of the new authoritative master, not live segment controls. */
+  masterDirectorSettingsFingerprint?: string;
   /** Fixed duration grid that a full master timeline must honor. */
   requiredSegmentDurationSec?: number;
   /** Explicit authority for a new full-film draft, never a confirmed slice. */
@@ -852,6 +855,8 @@ const sequenceMasterSnapshotFingerprint = (
 });
 
 const directorSettingsFingerprint = (input: {
+  superDirectorOverlay: boolean;
+  targetPromptFormat: "h3" | "seedance";
   directorWorkflow: Workflow;
   directorInputMode: InputMode;
   shotMode: ShotMode;
@@ -901,9 +906,11 @@ const directorSettingsFingerprint = (input: {
   input.directorCategory,
   input.directorStyleName,
   input.directorStyleSummary,
+  ...superDirectorOverlaySuffix(input.targetPromptFormat, input.superDirectorOverlay),
 ]);
 
 type DirectorSettingsSnapshot = {
+  superDirectorOverlay?: true;
   directorWorkflow: Workflow;
   directorInputMode: InputMode;
   shotMode: ShotMode;
@@ -969,6 +976,7 @@ const parseDirectorSettingsFingerprint = (
       directorStyleSummary,
     ] = values;
     const snapshot: Partial<DirectorSettingsSnapshot> = {};
+    if (readSuperDirectorOverlayTuple(values)) snapshot.superDirectorOverlay = true;
     if (directorWorkflow === "drama" || directorWorkflow === "grid") {
       snapshot.directorWorkflow = directorWorkflow;
     }
@@ -2347,8 +2355,11 @@ export default function App() {
   const [directorStyleId, setDirectorStyleId] = useState(
     initialDirectorLook.directorStyleId,
   );
-  // Session-only independent opt-in for fresh single-board H3 planning.
-  const [superDirectorOverlay, setSuperDirectorOverlay] = useState(false);
+  // The chapter owns the editable preference; confirmed films own their snapshot.
+  const [superDirectorOverlay, setSuperDirectorOverlay] = useState(() => restoreSuperDirectorOverlayDraft(
+    chapterWorkspace(state.project).directorControls?.superDirectorOverlay,
+    initialDirectorSettingsSnapshot.superDirectorOverlay === true,
+  ));
   const [directorCategory, setDirectorCategory] = useState(
     initialDirectorLook.directorCategory,
   );
@@ -2511,6 +2522,8 @@ export default function App() {
       )
     : undefined;
   const liveDirectorSettingsFingerprint = directorSettingsFingerprint({
+    superDirectorOverlay,
+    targetPromptFormat: generationPromptFormat,
     directorWorkflow,
     directorInputMode,
     shotMode,
@@ -2996,6 +3009,7 @@ export default function App() {
     setRuleSetId(loadedDirectorSnapshot.ruleSetId || controls.ruleSetId);
     setConverterId(loadedDirectorSnapshot.converterId || controls.converterId);
     setDirectorStyleId(loadedDirectorLook.directorStyleId);
+    setSuperDirectorOverlay(restoreSuperDirectorOverlayDraft(savedControls?.superDirectorOverlay, loadedDirectorSnapshot.superDirectorOverlay === true));
     setDirectorCategory(loadedDirectorLook.directorCategory);
     setDirectorStyleName(loadedDirectorLook.directorStyleName);
     setDirectorStyleSummary(loadedDirectorLook.directorStyleSummary);
@@ -3720,7 +3734,7 @@ export default function App() {
     activeStyle,
     activeRuleSet,
     activeConverter,
-    ...(generationPromptFormat === 'h3' && productionMode !== 'sequence' && superDirectorOverlay ? ['super-director-overlay-v1'] : []),
+    ...superDirectorOverlaySuffix(generationPromptFormat, productionMode !== 'sequence' && superDirectorOverlay),
   ]), [generationPromptFormat, productionMode, superDirectorOverlay, editorProject, storyInput, storyName, directorSourceScenes, directorScene,
     directorWorkflow, durationPreset, customDuration, shotMode, shotCount, pace, aspectRatio,
     resolution, audioMode, styleId, ruleSetId, converterId, directorStyleId, directorCategory,
@@ -3760,7 +3774,10 @@ export default function App() {
     state.stylePresets,
     state.ruleSets,
     state.converterPresets,
-  ]), [generationPromptFormat, activeSequencePlan?.semanticPlanningSnapshot, editorProject, state.project,
+    ...superDirectorOverlaySuffix(generationPromptFormat, readSuperDirectorOverlayFingerprint(
+      activeSequencePlan?.semanticPlanningSnapshot?.directorSettingsFingerprint || activeSequencePlan?.masterPromptDirectorSettingsFingerprint,
+    )),
+  ]), [generationPromptFormat, activeSequencePlan?.semanticPlanningSnapshot, activeSequencePlan?.masterPromptDirectorSettingsFingerprint, editorProject, state.project,
     directorWorkflow, shotMode, shotCount, pace, aspectRatio, resolution, audioMode, styleId, ruleSetId,
     converterId, directorStyleId, directorCategory, directorStyleName, directorStyleSummary, cameraTerms,
     lightingTerms, visualStyle, extraRequirement, state.settings.textApi, state.stylePresets,
@@ -3937,6 +3954,7 @@ export default function App() {
     if (snapshot.ruleSetId) setRuleSetId(snapshot.ruleSetId);
     if (snapshot.converterId) setConverterId(snapshot.converterId);
     setDirectorStyleId(look.directorStyleId);
+    setSuperDirectorOverlay(snapshot.superDirectorOverlay === true);
     setDirectorCategory(look.directorCategory);
     setDirectorStyleName(look.directorStyleName);
     setDirectorStyleSummary(look.directorStyleSummary);
@@ -4911,6 +4929,7 @@ export default function App() {
         sequencePlanId: plan.id,
         segmentCount: 0,
         fullTimeline: true,
+        masterDirectorSettingsFingerprint: plan.masterPromptDirectorSettingsFingerprint,
         pacing: requestPacing,
         requiredSegmentDurationSec: segmentDurationSec,
         durationAdjustmentPolicy: durationMode === "ai-estimated" ? "ai-estimated" : "fixed",
@@ -6078,7 +6097,7 @@ export default function App() {
     });
   }, [projectLibrary]);
 
-  const chapterDirectorControls = { activeSceneId, activeStoryboardId, activeSingleStoryboardId: singleDirectorStoryboard?.id || "", selectedDirectorSceneIds, directorWorkflow, directorInputMode, durationPreset, customDuration, planningSegmentDurationPreset, planningCustomSegmentDuration, productionMode, sequenceStage, sequenceSettingsOpen, durationMode, totalDuration, totalDurationTouched, segmentationMode, activePlanId, activeSegmentId, confirmedSequencePlanFingerprint, acceptedSequencePlanMismatchFingerprint, acknowledgedCompressedPlanFingerprint, durationEstimate, estimateConfirmed, shotMode, shotCount, pace, generationPromptFormat, aspectRatio, resolution, audioMode, styleId, ruleSetId, converterId, directorStyleId, directorCategory, directorStyleName, directorStyleSummary, cameraTerms, lightingTerms, visualStyle, extraRequirement, selectedAssetIds };
+  const chapterDirectorControls = { activeSceneId, activeStoryboardId, activeSingleStoryboardId: singleDirectorStoryboard?.id || "", selectedDirectorSceneIds, directorWorkflow, directorInputMode, durationPreset, customDuration, planningSegmentDurationPreset, planningCustomSegmentDuration, productionMode, sequenceStage, sequenceSettingsOpen, durationMode, totalDuration, totalDurationTouched, segmentationMode, activePlanId, activeSegmentId, confirmedSequencePlanFingerprint, acceptedSequencePlanMismatchFingerprint, acknowledgedCompressedPlanFingerprint, durationEstimate, estimateConfirmed, shotMode, shotCount, pace, generationPromptFormat, aspectRatio, resolution, audioMode, styleId, ruleSetId, converterId, directorStyleId, superDirectorOverlay, directorCategory, directorStyleName, directorStyleSummary, cameraTerms, lightingTerms, visualStyle, extraRequirement, selectedAssetIds };
   const chapterDirectorControlsRef = useRef(chapterDirectorControls);
   chapterDirectorControlsRef.current = chapterDirectorControls;
   const controlsReadyRef = useRef(false);
@@ -7866,7 +7885,12 @@ export default function App() {
           requestTextApi,
           {
             targetPromptFormat: requestPromptFormat,
-            ...(requestPromptFormat === 'h3' && !fullTimeline && !segmentForGeneration && productionMode !== 'sequence' && superDirectorOverlay ? { superDirectorEnabled: true } : {}),
+            ...(superDirectorOverlayForPlanning(requestPromptFormat, fullTimeline
+              ? { kind: 'master', fingerprint: override?.masterDirectorSettingsFingerprint }
+              : segmentForGeneration
+                ? { kind: 'segment', fingerprint: sourcePlanForGeneration?.semanticPlanningSnapshot?.directorSettingsFingerprint || sourcePlanForGeneration?.masterPromptDirectorSettingsFingerprint }
+                : productionMode !== 'sequence' ? { kind: 'single', enabled: superDirectorOverlay } : { kind: 'inactive' })
+              ? { superDirectorEnabled: true } : {}),
             executionContext: videoPromptExecutionForStoryboard(state.project, state.settings, undefined,
               { chapterId: requestChapterId, sequencePlanId: sourcePlanForGeneration?.id }),
             durationSec: duration,
@@ -10368,6 +10392,9 @@ export default function App() {
     directorStyleId,
     setDirectorStyleId,
     superDirectorOverlay,
+    confirmedSuperDirectorOverlay: readSuperDirectorOverlayFingerprint(activeSequencePlan
+      ? activeSequencePlan.semanticPlanningSnapshot?.directorSettingsFingerprint || activeSequencePlan.masterPromptDirectorSettingsFingerprint
+      : state.project.directorSettingsConfirmedFingerprint),
     setSuperDirectorOverlay,
     directorCategory,
     setDirectorCategory,
@@ -11692,6 +11719,7 @@ interface AppContext {
   directorStyleId: string;
   setDirectorStyleId: React.Dispatch<React.SetStateAction<string>>;
   superDirectorOverlay: boolean;
+  confirmedSuperDirectorOverlay: boolean;
   setSuperDirectorOverlay: React.Dispatch<React.SetStateAction<boolean>>;
   directorCategory: string;
   setDirectorCategory: React.Dispatch<React.SetStateAction<string>>;
@@ -15456,9 +15484,9 @@ function DirectorView(ctx: AppContext) {
                       {directorLookAutofillBusy ? "AI 分析中…" : "AI 分析填写"}
                     </Button>
                   </div>
-                  <label className="small-text" title="仅本次会话的新单段 H3 分镜；保留所选导演风格，不改变已有总稿。">
-                    <input type="checkbox" checked={ctx.superDirectorOverlay && productionMode !== 'sequence' && generationPromptFormat === 'h3'} disabled={busy || productionMode === 'sequence' || generationPromptFormat !== 'h3'} onChange={(event) => ctx.setSuperDirectorOverlay(event.target.checked)} />
-                    叠加 H3 超级导演（单段新分镜）
+                  <label className="small-text" title="章节内保存；在全片导演参数中确认后用于新规划；已确认总稿按其原快照。专用超级导演预设仍独立启用。">
+                    <input type="checkbox" checked={generationPromptFormat === 'h3' && (productionMode === 'sequence' && !sequenceSettingsOpen ? ctx.confirmedSuperDirectorOverlay : ctx.superDirectorOverlay)} disabled={busy || Boolean(ctx.planningBusy) || ctx.sequenceBatchRunning || (productionMode === 'sequence' && !sequenceSettingsOpen) || generationPromptFormat !== 'h3'} onChange={(event) => ctx.setSuperDirectorOverlay(event.target.checked)} />
+                    叠加 H3 超级导演（新分镜）
                   </label>
                   <div className="grid grid-3 compact-director-fields director-style-pane">
                     <Field label="导演分类" hint={knownDirectorCategory === "全部" ? "可自写" : "可选可改"}>
@@ -15567,7 +15595,7 @@ function DirectorView(ctx: AppContext) {
         <label>时长<select value={durationPreset} onChange={(event) => setDurationPreset(event.target.value as DurationPreset)}><option value="5s">5秒</option><option value="10s">10秒</option><option value="15s">15秒</option><option value="custom">自定义</option></select></label>
         <label>镜数<button type="button" onClick={() => setShotMode(shotMode === "auto" ? "exact" : "auto")}>{shotMode === "auto" ? "AI 决定镜数" : `精确 ${shotCount} 镜`}</button></label>
         <label>额外要求<textarea value={extraRequirement} onChange={(event) => setExtraRequirement(event.target.value)} /></label>
-        <label><input type="checkbox" checked={ctx.superDirectorOverlay && productionMode !== 'sequence' && generationPromptFormat === 'h3'} disabled={busy || productionMode === 'sequence' || generationPromptFormat !== 'h3'} onChange={(event) => ctx.setSuperDirectorOverlay(event.target.checked)} />叠加 H3 超级导演（单段新分镜）</label>
+        <label><input type="checkbox" checked={generationPromptFormat === 'h3' && (productionMode === 'sequence' && !sequenceSettingsOpen ? ctx.confirmedSuperDirectorOverlay : ctx.superDirectorOverlay)} disabled={busy || Boolean(ctx.planningBusy) || ctx.sequenceBatchRunning || (productionMode === 'sequence' && !sequenceSettingsOpen) || generationPromptFormat !== 'h3'} onChange={(event) => ctx.setSuperDirectorOverlay(event.target.checked)} />叠加 H3 超级导演（新分镜）</label>
         {productionMode === "sequence" && sequenceSettingsOpen && <button type="button" onClick={confirmDirectorSettings}>确认全片导演参数，进入①全片规划</button>}
         {productionMode === "sequence" && activeSequenceHasRealResult && <button type="button" disabled={busy || sequenceBatchRunning || sequenceSettingsOpen || !activeSequencePlanReadyForGeneration || activeSequenceSegment?.locked} onClick={() => void ctx.regenerateCurrentSequenceSegmentPrompt()}>重新生成本段{generationPromptFormatLabel}提示词</button>}
         {productionMode === "sequence" && activeSequencePlan && (sequenceBatchRunning
