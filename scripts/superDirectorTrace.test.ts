@@ -1,0 +1,21 @@
+import { strict as assert } from 'node:assert';
+import { startDirectorExecutionTrace, appendDirectorExecutionTrace, currentDirectorExecutionTrace } from '../src/superDirector/executionTrace';
+const run = startDirectorExecutionTrace({ id: '1', projectId: 'p', chapterId: 'c', now: 1000,
+  update: { kind: 'start', source: '原始剧情', requirement: '固定中景', techniqueIds: ['motion-geometry'], rules: '实际规划规则' } });
+assert.equal(run.events.length, 1);
+assert.equal(run.source, '原始剧情');
+assert.equal(run.events[0].content, '实际规划规则');
+assert.equal(currentDirectorExecutionTrace(run, 'p', 'other'), undefined);
+assert.equal(currentDirectorExecutionTrace(run, 'other', 'c'), undefined);
+assert.equal(currentDirectorExecutionTrace(run, 'p', 'c'), run);
+const event = { phase: 'plan', state: 'running', title: '请求中' } as const;
+assert.equal(appendDirectorExecutionTrace(run, 'old', event, 2000), run);
+let next = appendDirectorExecutionTrace(run, '1', event, 2000)!;
+assert.equal(run.events.length, 1);
+for (let i=0; i<60; i++) next = appendDirectorExecutionTrace(next, '1', event, 3000+i)!;
+assert.equal(next.events.length, 48);
+assert.equal(next.events[0].phase, 'knowledge');
+next = appendDirectorExecutionTrace(next, '1', {phase:'delivery', state:'done', title:'已交付'}, 5000, 'complete')!;
+assert.equal(next.status, 'complete');
+assert.equal(appendDirectorExecutionTrace(next, '1', event, 6000), next);
+console.log('director execution trace: passed');

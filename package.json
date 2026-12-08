@@ -306,7 +306,7 @@
     "deliver:2.7.4": "node scripts/createDelivery.mjs",
     "deliver:2.7.3": "node scripts/createDelivery.mjs",
     "test:super-director-ui": "node scripts/superDirectorUiQa.mjs",
-    "test:super-director": "tsx scripts/superDirector.test.ts && tsx scripts/superDirectorHost.test.ts && tsx scripts/superDirectorCamera.test.ts && tsx scripts/superDirectorDsl.test.ts && tsx scripts/superDirectorV04.test.ts && tsx scripts/superDirectorTimeline.test.ts && tsx scripts/superDirectorOverlay.test.ts && tsx scripts/superDirectorPostDelivery.test.ts",
+    "test:super-director": "tsx scripts/superDirector.test.ts && tsx scripts/superDirectorHost.test.ts && tsx scripts/superDirectorCamera.test.ts && tsx scripts/superDirectorDsl.test.ts && tsx scripts/superDirectorV04.test.ts && tsx scripts/superDirectorTimeline.test.ts && tsx scripts/superDirectorOverlay.test.ts && tsx scripts/superDirectorPostDelivery.test.ts && tsx scripts/superDirectorTrace.test.ts",
     "test:director-single-selection": "tsx scripts/directorStoryboardSelection.test.ts",
     "test:director-single-selection-ui": "node scripts/directorSingleSelectionUiQa.mjs",
     "deliver:2.7.2": "node scripts/createDelivery.mjs",

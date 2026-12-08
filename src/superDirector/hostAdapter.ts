@@ -21,7 +21,7 @@ export interface HostDirectorPlanningInput {
   superDirectorEnabled?: boolean;
 }
 
-export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput): string {
+export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput, onSelected?: (context: ReturnType<typeof buildDirectorContext>) => void): string {
   if (input.targetPromptFormat !== 'h3') return '';
   const selected = input.directorStyleId && Object.prototype.hasOwnProperty.call(TASKS, input.directorStyleId)
     ? TASKS[input.directorStyleId as keyof typeof TASKS]
@@ -32,6 +32,7 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput)
   const context = buildDirectorContext({ enabled: true, depth: 'director', optionalCharacterBudget: 1600 }, {
     task, singleTake, hasReferences: input.hasReferences,
   });
+  onSelected?.(context);
   const taskRule = task === 'longtake'
     ? '连续摄影设计：若用户明确一镜，则保持一个真实连续镜头；否则长镜头风格只是偏好。镜头数量及时间合同优先。先确定结尾构图，再安排可达路径和注意目标。'
     : task === 'transition'

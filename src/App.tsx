@@ -173,6 +173,8 @@ import { directorLookSource } from "./directorLookSource";
 import { normalizeDirectorLookDraft, type DirectorLookDraft } from "./directorLookDraft";
 import { readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from "./superDirector/overlaySettings";
 import { DirectorLookReferenceButton } from "./components/DirectorLookReferenceButton";
+import { DirectorExecutionPanel } from "./components/DirectorExecutionPanel";
+import { appendDirectorExecutionTrace, currentDirectorExecutionTrace, startDirectorExecutionTrace, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTraceStatus } from "./superDirector/executionTrace";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
 import { AssetVideoThumbnail } from "./components/AssetVideoThumbnail";
@@ -1920,6 +1922,7 @@ const withProjectLibrary = (next: AppState, previous?: AppState): AppState => {
 export default function App() {
   const mobileLayout = useMobileAppLayout();
   const [state, setStateInternal] = useState<AppState>(() => loadState());
+  const [directorExecutionTrace, setDirectorExecutionTrace] = useState<DirectorExecutionTrace>();
   const editorProject = useMemo(() => chapterScopeProject(state.project), [state.project]);
   const currentChapter = activeChapter(state.project);
   const currentChapterId = currentChapter?.id || "";
@@ -7643,6 +7646,13 @@ export default function App() {
     const busyOwner = ++storyboardBusyOwnerRef.current;
     buildOwner = busyOwner;
     storyboardBuildLeaseRef.current = { owner: busyOwner, projectId: requestProjectId, epoch: requestEpoch };
+    const directorTraceId = `${requestEpoch}:${busyOwner}`;
+    let directorTraceStarted = false;
+    const recordDirectorTrace = (event: DirectorTraceEvent, status: DirectorTraceStatus = 'running') => {
+      if (!directorTraceStarted || !isGenerationRequestCurrent()) return;
+      const now = Date.now();
+      setDirectorExecutionTrace(current => appendDirectorExecutionTrace(current, directorTraceId, event, now, status));
+    };
     setBusy(true);
     try {
       let duration = override?.durationSec
@@ -7966,12 +7976,20 @@ export default function App() {
           {
             isCurrent: isGenerationRequestCurrent,
             reviewWithAi: true,
+            onDirectorTrace: (update) => {
+              if (!isGenerationRequestCurrent()) return;
+              if (update.kind === 'start') {
+                directorTraceStarted = true;
+                setDirectorExecutionTrace(startDirectorExecutionTrace({ id: directorTraceId, projectId: requestProjectId, chapterId: requestChapterId || '', update, now: Date.now() }));
+              } else recordDirectorTrace(update.event);
+            },
             onReview: () => {
               if (isGenerationRequestCurrent()) {
                 notify("AI 正在通过同一 API 校验并修复完整分镜…");
               }
             },
             onRepair: ({ attempt, maxAttempts, detail }) => {
+              recordDirectorTrace({ phase: "repair", state: "running", title: `分镜结构修复 ${attempt}/${maxAttempts}`, detail: "模型返回的数据未满足现有结构校验，正在按原流程修复。" });
               if (isGenerationRequestCurrent()) {
                 const diagnostic = String(detail || "分镜格式或时间轴无法读取").replace(/\s+/gu, " ").trim();
                 notify(`${diagnostic}；正在请 AI 对照全文修复结构（${attempt}/${maxAttempts}）；不是本地剧情内容拦截。`);
@@ -7988,6 +8006,9 @@ export default function App() {
           if (modelPlan.durationEstimate) override.onDurationPlanned?.({ ...modelPlan.durationEstimate });
         }
         runtimeFailureStage = "storyboard-materialize";
+        recordDirectorTrace({ phase: "plan", state: "done", title: `分镜已通过校验 · ${modelPlan.shots.length} 镜`,
+          detail: [modelPlan.reason, modelPlan.aiReview?.summary, ...(modelPlan.aiReview?.issues || [])].filter(Boolean).join("；"),
+          content: modelPlan.shots.map((shot, index) => `第 ${index + 1} 镜 ${shot.startSec}–${shot.endSec}s\n${shot.camera || ""}`).join("\n\n") });
         const modelReviewLabel = modelPlan.aiReview
           ? `AI 全文自检${modelPlan.aiReview.status === "revised" ? "已修正" : modelPlan.aiReview.status === "needs_review" ? "有待确认项" : "已完成"}：${[
               modelPlan.aiReview.summary,
@@ -8422,6 +8443,7 @@ export default function App() {
             chineseCheckpoint = structuredClone(saved);
             if (activeChapter(stateRef.current.project)?.id === requestChapterId) setActiveStoryboardId(qualified.id);
             await saveStateAsync(stateRef.current);
+            recordDirectorTrace({ phase: "delivery", state: "done", title: "中文稿已保存", content: ["普通中文原稿", saved.finalPrompt, "H3 中文", saved.officialPromptZh].filter(Boolean).join("\n\n") });
             if (isGenerationRequestCurrent()) notify("中文提示词已保存，正在生成英文；英文失败可单独重试。");
           },
           board: convertedCandidate,
@@ -8445,14 +8467,20 @@ export default function App() {
           },
           request: async (systemPrompt, userPrompt, stage, transport) => {
             runtimeFailureDetail = undefined;
+            const phase = stage === "translate" ? "translate" : stage === "review" ? "review" : "convert";
+            const label = phase === "translate" ? "英文适配" : phase === "review" ? "中文稿审阅" : "普通稿转换";
+            recordDirectorTrace({ phase, state: "running", title: `正在请求模型：${label}` });
             try {
-              return await requestTextModel(
+              const response = await requestTextModel(
                 withTextApiUsageContext(transport?.maxTokens !== undefined ? { ...requestTextApi, maxTokens: transport.maxTokens } : requestTextApi, {}, stage),
                 systemPrompt, userPrompt, undefined,
                 { disableThinking: true, jsonObject: transport?.jsonObject, ...(stage !== "translate" && conversionReferenceImages.length
                   ? { referenceImages: conversionReferenceImages } : {}) },
               );
+              recordDirectorTrace({ phase, state: "done", title: `${label}响应已返回`, detail: "模型已返回内容，等待现有交付校验。" });
+              return response;
             } catch (error) {
+              recordDirectorTrace({ phase, state: "error", title: `${label}请求失败` });
               runtimeFailureDetail = error;
               throw error;
             }
@@ -8469,7 +8497,10 @@ export default function App() {
       }
       if (!isGenerationRequestCurrent()) return undefined;
       // A qualified Chinese artifact is useful independently of translation.
-      if (fullTimeline && override?.deferCommit) return complete;
+      if (fullTimeline && override?.deferCommit) {
+        recordDirectorTrace({ phase: 'delivery', state: 'done', title: '全片草稿已生成，等待宿主提交', content: complete.finalPrompt }, 'complete');
+        return complete;
+      }
       if (!commitQualifiedBoard(complete, true)) {
         reportOverrideFailure("生成结果未能写入当前项目，请重试本段。");
         return undefined;
@@ -8487,6 +8518,10 @@ export default function App() {
         }, requestChapterId) }));
       }
       const targetEnglishError = requestPromptFormat === 'seedance' ? complete.seedance25Output?.englishError : complete.officialPromptEnError;
+      recordDirectorTrace({ phase: 'delivery', state: targetEnglishError ? 'error' : 'done',
+        title: targetEnglishError ? '中文已交付，英文待重试' : '最终稿已交付',
+        content: ['普通中文原稿', complete.finalPrompt, 'H3 中文', complete.officialPromptZh, 'H3 英文', complete.officialPromptEn].filter(Boolean).join('\n\n') },
+        targetEnglishError ? 'partial' : 'complete');
       if (targetEnglishError) {
         reportRuntimeError(requestPromptFormat === 'seedance' ? 'seedance-english-prompt' : 'storyboard-translate', runtimeFailureDetail || targetEnglishError);
         notify(`中文已完成并保存；英文待重试：${targetEnglishError}。可点击“仅重试英文”继续。`, "error");
@@ -8498,6 +8533,7 @@ export default function App() {
       return complete;
     } catch (error) {
       if (!isGenerationRequestCurrent()) return undefined;
+      recordDirectorTrace({ phase: 'delivery', state: 'error', title: '本次任务未完整交付', detail: '请查看原有错误提示和已保存的阶段成果。' }, 'error');
       reportRuntimeError(runtimeFailureStage, runtimeFailureDetail || error);
       if (fullTimeline) throw error;
       const reason = error instanceof Error
@@ -8507,6 +8543,10 @@ export default function App() {
       notify(reason, "error");
       return undefined;
     } finally {
+      if (directorTraceStarted) {
+        const now = Date.now();
+        setDirectorExecutionTrace(current => appendDirectorExecutionTrace(current, directorTraceId, { phase: 'delivery', state: 'error', title: '本次任务已停止，未确认完整交付' }, now, 'interrupted'));
+      }
       if (storyboardBuildLeaseRef.current?.owner === buildOwner) storyboardBuildLeaseRef.current = undefined;
       if (requestEpoch === workspaceEpochRef.current && busyOwner === storyboardBusyOwnerRef.current) setBusy(false);
     }
@@ -10939,8 +10979,8 @@ export default function App() {
         {mobileLayout ? <MobileAppNavigation view={view} title={viewTitles[view].title} projectName={state.project.name}
           navigation={navItems} onNavigate={navigateToView} onProjects={() => { setSelectedProjectIds([]); setProjectLibraryOpen(true); }}
           actions={mobileMenuActions} notice={notice ? (notice.tone === "error" ? formatUserFacingError(notice.text) : notice.text) : undefined}>
-          <div className={`workspace view-${view}`}>{renderView()}</div>
-        </MobileAppNavigation> : <div className={`workspace view-${view}`}>{renderView()}</div>}
+          <div className={`workspace view-${view}`}>{(view === "director" || view === "storyboard") && currentDirectorExecutionTrace(directorExecutionTrace, state.project.id, currentChapterId) && <DirectorExecutionPanel key={directorExecutionTrace!.id} trace={directorExecutionTrace!} />}{renderView()}</div>
+        </MobileAppNavigation> : <div className={`workspace view-${view}`}>{(view === "director" || view === "storyboard") && currentDirectorExecutionTrace(directorExecutionTrace, state.project.id, currentChapterId) && <DirectorExecutionPanel key={directorExecutionTrace!.id} trace={directorExecutionTrace!} />}{renderView()}</div>}
       </main>
       {updateLogOpen && (
         <div className="modal-backdrop update-log-backdrop" onMouseDown={() => setUpdateLogOpen(false)}>

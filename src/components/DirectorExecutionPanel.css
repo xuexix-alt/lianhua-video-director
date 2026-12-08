@@ -1,0 +1,45 @@
+.director-execution-panel {
+  min-width: 0; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel); color: var(--text); overflow: hidden;
+}
+.director-execution-header,.director-execution-current,.director-execution-event-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;
+}
+.director-execution-header { padding: 12px 14px; }
+.director-execution-title { display:flex; align-items:center; gap:10px; min-width:0; }
+.director-execution-title strong { display:block; font-size: 1em; }
+.director-execution-title small { display:block; color: var(--muted); margin-top: 3px; font-size: .83em; }
+.director-execution-mark { display:grid; place-items:center; width:34px; height:34px; flex:none;
+  border-radius:10px; color:var(--violet); background:color-mix(in srgb,var(--violet) 12%,var(--panel)); font-size:20px; }
+.director-execution-status { color:var(--muted); font-size:.85em; white-space:nowrap; }
+.director-execution-panel[data-status="running"] .director-execution-status { color:var(--violet); }
+.director-execution-panel[data-status="complete"] .director-execution-status { color:var(--green); }
+.director-execution-panel:is([data-status="partial"],[data-status="error"]) .director-execution-status { color:var(--danger); }
+.director-execution-current { justify-content:flex-start; padding:9px 14px; background:var(--panel-2); border-block:1px solid var(--line); flex-wrap:wrap; }
+.director-execution-current > span { color:var(--violet); font-size:.85em; }
+.director-execution-current > strong { flex:1; overflow-wrap:anywhere; }
+.director-execution-current > small,.director-execution-event-head > small { color:var(--muted); white-space:nowrap; font-size:.8em; }
+.director-execution-details > summary,.director-execution-text > summary { cursor:pointer; padding:10px 14px; color:var(--muted); }
+.director-execution-details > summary:focus-visible,.director-execution-text > summary:focus-visible { outline:2px solid var(--violet); outline-offset:-2px; }
+.director-execution-body { padding:0 14px 12px; min-width:0; }
+.director-execution-text { border:1px solid var(--line); border-radius:8px; min-width:0; margin:5px 0; background:var(--panel-2); }
+.director-execution-text > summary { padding:8px 10px; }
+.director-execution-text pre { margin:0; padding:10px; max-height:300px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.65; border-top:1px solid var(--line); }
+.director-execution-text button { margin:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); padding:5px 10px; }
+.director-execution-skills { display:flex; flex-wrap:wrap; gap:5px; padding:8px 0; }
+.director-execution-skills span { border-radius:5px; padding:3px 7px; background:var(--panel-3); color:var(--muted); font-size:.82em; overflow-wrap:anywhere; }
+.director-execution-timeline { list-style:none; padding:0; margin:10px 0; }
+.director-execution-timeline li { display:flex; position:relative; gap:11px; padding:0 0 14px; }
+.director-execution-timeline li:not(:last-child)::before { content:""; position:absolute; top:12px; bottom:-2px; left:4px; width:1px; background:var(--line-strong); }
+.director-execution-dot { width:9px; height:9px; margin-top:6px; border-radius:50%; background:var(--green); flex:none; z-index:1; }
+.director-execution-timeline li[data-state="running"] .director-execution-dot { background:var(--violet); }
+.director-execution-timeline li[data-state="error"] .director-execution-dot { background:var(--danger); }
+.director-execution-event { flex:1; min-width:0; }
+.director-execution-event-head { align-items:baseline; }
+.director-execution-event-head strong { overflow-wrap:anywhere; }
+.director-execution-event p,.director-execution-footnote { color:var(--muted); font-size:.85em; line-height:1.6; margin:4px 0; overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .director-execution-header,.director-execution-current,.director-execution-body { padding-inline:10px; }
+  .director-execution-details > summary { padding-inline:10px; }
+  .director-execution-text pre { max-height:220px; }
+}

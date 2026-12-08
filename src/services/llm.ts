@@ -55,6 +55,7 @@ import {
 import { VIDEO_ACTING_CAMERA_RULES } from '../videoActingCameraRules';
 import { buildHostCameraPlanningContext, buildHostDirectorPlanningRules, DIRECTOR_CAMERA_DRAFT_RULE, SUPER_DIRECTOR_REVIEW_RULE } from '../superDirector/hostAdapter';
 import { applyDirectorCameraFraming } from '../superDirector/cameraFraming';
+import type { DirectorPlanningTraceUpdate } from '../superDirector/executionTrace';
 import { projectReviewContinuity } from '../superDirector/continuity';
 import { SPOKEN_CUE_CONTENT_RULE, VIDEO_STORY_PERFORMANCE_SEPARATION_RULE } from '../videoInteractionRules';
 import { VIDEO_SCENE_CONTEXT_RULE, type VideoSceneContext } from '../videoSceneContext';
@@ -4148,6 +4149,8 @@ export const requestShotRecommendation = async (
   options: {
     signal?: AbortSignal;
     isCurrent?: () => boolean;
+    /** Observation only: actual rule selection and model stages. */
+    onDirectorTrace?: (update: DirectorPlanningTraceUpdate) => void;
     /** The live director delegates correctness to a separate same-API review. */
     reviewWithAi?: boolean;
     onReview?: () => void;
@@ -4185,19 +4188,28 @@ export const requestShotRecommendation = async (
       : {}),
     initialRequestedDurationSec: params.durationSec,
   };
+  let traceTechniqueIds: readonly string[] = [];
   const superDirectorRules = buildHostDirectorPlanningRules({
     targetPromptFormat: params.targetPromptFormat,
     directorStyleId: buildVideoCreativeDirection(params).directorStyle?.id,
     requiredShotCount: params.requiredShotCount,
     hasReferences: params.referenceContext ? true : undefined,
     superDirectorEnabled: params.superDirectorEnabled,
-  });
+  }, (context) => { traceTechniqueIds = context.techniqueIds; });
   const superDirectorCameraContext = superDirectorRules ? await buildHostCameraPlanningContext({
     cameraTerms: params.cameraTerms,
     extraRequirement: params.extraRequirement ?? params.pacing?.extraRequirement,
     generationMode: params.executionContext?.generationMode,
   }) : undefined;
   assertCurrent();
+  const directorTrace = (event: Extract<DirectorPlanningTraceUpdate, { kind: 'event' }>['event']) => {
+    if (superDirectorRules) options.onDirectorTrace?.({ kind: 'event', event });
+  };
+  if (superDirectorRules) options.onDirectorTrace?.({ kind: 'start', source: generationStory,
+    requirement: params.extraRequirement ?? params.pacing?.extraRequirement, techniqueIds: traceTechniqueIds,
+    rules: [superDirectorRules, superDirectorCameraContext?.rules].filter(Boolean).join('\n'),
+    cameraDraft: superDirectorCameraContext?.englishDraft ? JSON.stringify(superDirectorCameraContext.englishDraft, null, 2) : undefined,
+  });
   const internalHardBoundariesSec = storyboardPlanningBoundaries(initialParams, options.reviewWithAi);
   if (
     !options.reviewWithAi
@@ -4215,6 +4227,7 @@ export const requestShotRecommendation = async (
     : '';
   const hasStoryboardNsfwSignal = hasNsfwDetailSignal(initialParams.story, currentSegmentNsfwEvidence);
   const nsfwVideoActionRule = hasStoryboardNsfwSignal ? MOSE_JIANGHU_NSFW_VIDEO_ACTION_RULE : '';
+  directorTrace({ phase: 'plan', state: 'running', title: '正在请求模型设计分镜' });
   let candidateResult = await requestTextModel(
     config,
     [
@@ -4309,6 +4322,7 @@ export const requestShotRecommendation = async (
     },
   );
   assertCurrent();
+  directorTrace({ phase: 'plan', state: 'done', title: '分镜候选已返回', detail: '候选尚未通过最终结构校验。' });
   const originalStoryboardResponse = candidateResult;
   // Once the first AI response contains a valid revised estimate, all
   // subsequent review/repair context must use that effective full-film
@@ -4319,6 +4333,7 @@ export const requestShotRecommendation = async (
   );
   if (options.reviewWithAi) {
     options.onReview?.();
+    directorTrace({ phase: 'review', state: 'running', title: '正在请求模型审阅分镜' });
     assertCurrent();
     try {
       candidateResult = await requestTextModel(
@@ -4401,6 +4416,7 @@ export const requestShotRecommendation = async (
       throw new Error(`AI 分镜自检与修复请求失败：${reviewError instanceof Error ? reviewError.message : String(reviewError)}；已停止继续请求，未覆盖已有结果。`);
     }
     assertCurrent();
+    directorTrace({ phase: 'review', state: 'done', title: '分镜审阅结果已返回', detail: '随后进行本地结构校验。' });
     activeParams = effectiveStoryboardPlanningParams(candidateResult, activeParams);
   }
   const maxRepairAttempts = options.reviewWithAi ? MAX_AI_REVIEW_STRUCTURE_REPAIR_ATTEMPTS : MAX_STORYBOARD_REPAIR_ATTEMPTS;
