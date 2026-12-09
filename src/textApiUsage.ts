@@ -53,7 +53,7 @@ export function withTextApiUsageContext<T extends object>(config: T, context: Te
 const stageLabels: Readonly<Record<string, string>> = {
   'text-request': '文字请求', 'story-duration': '剧情时长估算', 'story-bible': '人物场景道具补齐',
   'story-visual-understanding': '剧情动作理解', 'story-visual-writing': '剧情画面转化',
-  'story-visual-rewrite': '局部画面重写', 'director-look': '导演与视觉风格填写',
+  'story-visual-rewrite': '局部画面重写', 'director-shot-revision': '超级导演单镜局部修订', 'director-look': '导演与视觉风格填写',
   'visible-characters': '出镜人物解析', 'image-asset-autofill': '视觉资产资料填写',
   'character-private-profile': '人物专项资料填写', 'image-prompt-reverse': '图片反推',
   'comic-source-analysis': '漫画来源识别', 'story-reference-analysis': '剧情参考图识别',

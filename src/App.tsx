@@ -16927,6 +16927,11 @@ function StoryboardView(ctx: AppContext) {
     rebuildStoryboard,
     handleCopyPrompt,
     notify,
+    busy,
+    setBusy,
+    getBusyEpoch,
+    getCurrentState,
+    getCurrentWorkspaceIdentity,
   } = ctx;
   const boards: Storyboard[] = state.project.storyboards;
   const board = boards.find(
@@ -16976,6 +16981,12 @@ function StoryboardView(ctx: AppContext) {
   const [targetBusy, setTargetBusy] = useState(false);
   const [showWorkflowTools, setShowWorkflowTools] = useState(false);
   const [selectedShotIds, setSelectedShotIds] = useState<string[]>([]);
+  const [directorRevisionNotes, setDirectorRevisionNotes] = useState<Record<string,string>>({});
+  const [directorRevisionBusyId, setDirectorRevisionBusyId] = useState("");
+  const [directorRevisionStream, setDirectorRevisionStream] = useState("");
+  const [directorRevisionError, setDirectorRevisionError] = useState("");
+  const [directorRevisionErrorShotId, setDirectorRevisionErrorShotId] = useState("");
+  const directorRevisionAbortRef = useRef<AbortController | null>(null);
   const [shotSearch, setShotSearch] = useState("");
   const [draggedShotId, setDraggedShotId] = useState("");
   const [leftRevisionId, setLeftRevisionId] = useState("");
@@ -17003,6 +17014,7 @@ function StoryboardView(ctx: AppContext) {
     setTargetDetail(isOfficialH3TargetId(normalizedTargetId) ? "concise" : "director");
     setSelectedShotIds([]);
   }, [board?.id, board?.targetModelId]);
+  useEffect(() => () => { directorRevisionAbortRef.current?.abort(); }, [board?.id]);
   const targetIsOfficialH3 = isOfficialH3TargetId(targetId);
   const effectiveTargetId = targetIsOfficialH3 ? OFFICIAL_H3_TARGET_ID : targetId;
   const scene = board
@@ -17370,6 +17382,118 @@ function StoryboardView(ctx: AppContext) {
       audioLedger: (current.audioLedger || []).filter((cue) => cue.id !== cueId),
     }), false);
     notify("声音台账条目已移除。");
+  };
+  const reviseShotWithDirector = async (shotId: string) => {
+    const snapshot = getCurrentState();
+    const sourceBoard = snapshot.project.storyboards.find((item: Storyboard) => item.id === board?.id);
+    const target = sourceBoard?.shots.find((item: VideoShot) => item.id === shotId);
+    const note = (directorRevisionNotes[shotId] || "").trim();
+    if (!sourceBoard || !target) return;
+    if (busy || directorRevisionBusyId) { notify("当前已有任务正在执行，请完成后再进行局部修订。", "error"); return; }
+    if (target.locked) { notify("当前镜头已锁定，请先解锁后再修订。", "error"); return; }
+    if (!note) { notify("请先写明希望导演调整的具体内容。", "error"); return; }
+    if (note.length > 2000) { notify("修改意见请控制在2000字以内。", "error"); return; }
+    if (!canUseFinalPromptConverter(snapshot.settings.textApi)) { notify("局部导演修订需要已启用且配置完整的文本 API。", "error"); return; }
+    const workspace = getCurrentWorkspaceIdentity();
+    const shotIndex = sourceBoard.shots.findIndex((item: VideoShot) => item.id === shotId);
+    const previousShot = shotIndex > 0 ? sourceBoard.shots[shotIndex - 1] : undefined;
+    const nextShot = shotIndex >= 0 ? sourceBoard.shots[shotIndex + 1] : undefined;
+    const shotSnapshot = JSON.stringify(target);
+    const neighbourSnapshot = JSON.stringify([previousShot || null,nextShot || null]);
+    const sourceStory = sourceBoard.sourceStoryContent || sourceBoard.sourceSceneSnapshots?.map((item) => item.content).join("\n\n")
+      || snapshot.project.scenes.find((item: Scene) => item.id === sourceBoard.sceneId)?.content || "";
+    const sourceSnapshot = JSON.stringify([sourceStory,sourceBoard.sourceContentHash || "",sourceBoard.durationSec]);
+    const exactExcerpt = typeof target.sourceStart === "number" && typeof target.sourceEnd === "number"
+      && target.sourceStart >= 0 && target.sourceEnd > target.sourceStart && target.sourceEnd <= sourceStory.length
+      ? sourceStory.slice(target.sourceStart,target.sourceEnd) : "";
+    const sourceExcerpt = exactExcerpt || target.sourceExcerpt || sourceStory;
+    const referenceAssets = (target.referenceAssetIds || []).map((id) => snapshot.project.assets.find((asset: ReferenceAsset) => asset.id === id))
+      .filter((asset): asset is ReferenceAsset => Boolean(asset))
+      .map((asset) => ({name:asset.name,role:asset.referenceRole || asset.role,responsibility:asset.visualAnchor || asset.prompt || undefined}));
+    const directorContext = buildDirectorContext({enabled:true,depth:"director",optionalCharacterBudget:1400},{
+      task:"repair",singleTake:sourceBoard.shots.length===1,hasReferences:referenceAssets.length>0,
+    });
+    const prompts = buildDirectorShotRevisionPrompts({
+      note,sourceExcerpt,globalLock:sourceBoard.globalLock,extraRequirement:sourceBoard.extraRequirement,
+      visualStyle:sourceBoard.visualStyle,rules:directorContext.ruleText,shot:target,
+      previousShot,nextShot,referenceAssets,
+    });
+    const controller = new AbortController();
+    directorRevisionAbortRef.current = controller;
+    setDirectorRevisionBusyId(shotId);
+    setDirectorRevisionStream("");
+    setDirectorRevisionError("");
+    setDirectorRevisionErrorShotId("");
+    setBusy(true);
+    const busyEpoch = getBusyEpoch();
+    try {
+      const api = textApiForProject(snapshot.settings.textApi,snapshot.project,{board:sourceBoard,stage:"director-shot-revision"});
+      const raw = await requestTextModel(api,prompts.systemPrompt,prompts.userPrompt,controller.signal,{
+        disableThinking:true,jsonObject:true,
+        onTextDelta:(delta) => setDirectorRevisionStream((current) => (current + delta).slice(-6000)),
+      });
+      if (controller.signal.aborted) return;
+      const patch = parseDirectorShotRevision(raw);
+      const currentState = getCurrentState();
+      const currentWorkspace = getCurrentWorkspaceIdentity();
+      const currentBoard = currentState.project.storyboards.find((item: Storyboard) => item.id === sourceBoard.id);
+      const currentIndex = currentBoard?.shots.findIndex((item: VideoShot) => item.id === shotId) ?? -1;
+      const currentTarget = currentIndex >= 0 ? currentBoard?.shots[currentIndex] : undefined;
+      const currentNeighbours = currentIndex >= 0 ? JSON.stringify([currentBoard?.shots[currentIndex-1] || null,currentBoard?.shots[currentIndex+1] || null]) : "";
+      const currentStory = currentBoard?.sourceStoryContent || currentBoard?.sourceSceneSnapshots?.map((item) => item.content).join("\n\n")
+        || currentState.project.scenes.find((item: Scene) => item.id === currentBoard?.sceneId)?.content || "";
+      if (currentWorkspace.projectId !== workspace.projectId || currentWorkspace.workspaceEpoch !== workspace.workspaceEpoch
+        || currentState.project.id !== snapshot.project.id || !currentBoard || !currentTarget
+        || JSON.stringify(currentTarget) !== shotSnapshot || currentNeighbours !== neighbourSnapshot
+        || JSON.stringify([currentStory,currentBoard.sourceContentHash || "",currentBoard.durationSec]) !== sourceSnapshot) {
+        throw new Error("等待模型期间，本镜头、相邻镜头或剧情来源已发生变化。为避免覆盖新编辑，本次结果未应用；请重新检查后再提交。");
+      }
+      if (currentTarget.locked) throw new Error("当前镜头已被锁定，本次结果未应用。");
+      const changedFields = Object.keys(patch).filter((field) => (patch as Record<string,string>)[field] !== (currentTarget as unknown as Record<string,string>)[field]);
+      if (!changedFields.length) throw new Error("模型返回内容与当前镜头完全相同，没有可应用的修改。");
+      const evidence = assessTechniqueEvidence(directorContext.techniqueIds,[patch]);
+      const safetyRevision = createStoryboardRevision(
+        {...currentBoard,shots:currentBoard.shots.map((item) => ({...item}))},
+        normalizedRevisionHistory(currentBoard),
+        {reason:"manual",label:"AI局部导演修订前",createdAt:Date.now()},
+      );
+      const revisionRecord = {
+        id:createId("director_shot_revision"),shotId,note,
+        techniqueIds:[...directorContext.techniqueIds],changedFields,evidence,createdAt:Date.now(),
+      };
+      updateStoryboard(sourceBoard.id,(current:Storyboard) => ({
+        ...current,
+        revisions:[...(current.revisions || []),safetyRevision as any],
+        activeRevisionId:safetyRevision.id,
+        directorShotRevisionHistory:[...(current.directorShotRevisionHistory || []),revisionRecord].slice(-100),
+        shots:current.shots.map((item) => item.id === shotId ? {
+          ...item,...patch,
+          ...(patch.camera !== item.camera ? {directorFraming:undefined} : {}),
+        } : item),
+      }));
+      setDirectorRevisionNotes((current) => ({...current,[shotId]:""}));
+      setDirectorRevisionStream("");
+      notify(`第 ${target.index} 镜已完成局部导演修订，修改 ${changedFields.length} 个字段；其他镜头及时间边界保持不变。`);
+    } catch (error) {
+      if (controller.signal.aborted || error instanceof Error && error.name === "AbortError") {
+        setDirectorRevisionError("本次局部修订已取消，未应用模型结果。");
+        setDirectorRevisionErrorShotId(shotId);
+      } else {
+        const message = error instanceof Error ? error.message : "局部导演修订失败。";
+        setDirectorRevisionError(message);
+        setDirectorRevisionErrorShotId(shotId);
+        notify(message,"error");
+      }
+    } finally {
+      if (directorRevisionAbortRef.current === controller) directorRevisionAbortRef.current = null;
+      setDirectorRevisionBusyId("");
+      if (getBusyEpoch() === busyEpoch) setBusy(false);
+    }
+  };
+  const cancelDirectorShotRevision = () => {
+    const shotId = directorRevisionBusyId;
+    if (shotId) { setDirectorRevisionError("本次局部修订已取消，未应用模型结果。"); setDirectorRevisionErrorShotId(shotId); }
+    directorRevisionAbortRef.current?.abort();
   };
   const patchShot = (shotId: string, patch: Record<string, unknown>) => {
     if (!board) return;
@@ -18397,6 +18521,42 @@ function StoryboardView(ctx: AppContext) {
                             />
                           </Field>
                         </div>
+                        <section className="director-shot-revision" aria-label={`第 ${shot.index} 镜局部导演修订`}>
+                          <div className="director-shot-revision-heading">
+                            <strong>超级导演 · 局部修订</strong>
+                            <small>仅修改本镜，保留时长、邻镜和锁定内容</small>
+                          </div>
+                          <textarea
+                            value={directorRevisionNotes[shot.id] || ""}
+                            disabled={shot.locked || Boolean(directorRevisionBusyId && directorRevisionBusyId !== shot.id)}
+                            maxLength={2000}
+                            placeholder="写明希望调整的具体内容，例如：保留人物动作和时长，将跟拍改为固定机位，并强化门缝透出的光线。"
+                            onChange={(event) => setDirectorRevisionNotes((current) => ({...current,[shot.id]:event.target.value}))}
+                          />
+                          <div className="director-shot-revision-actions">
+                            <small>{(directorRevisionNotes[shot.id] || "").length}/2000 · 本次只调用一次文本模型，不重做整段分镜</small>
+                            {directorRevisionBusyId === shot.id
+                              ? <Button small variant="danger" onClick={cancelDirectorShotRevision}>取消修订</Button>
+                              : <Button small variant="primary" disabled={shot.locked || busy || Boolean(directorRevisionBusyId) || !(directorRevisionNotes[shot.id] || "").trim() || !canUseFinalPromptConverter(state.settings.textApi)} onClick={() => void reviseShotWithDirector(shot.id)}>请超级导演修改本镜</Button>}
+                          </div>
+                          {directorRevisionBusyId === shot.id && directorRevisionStream && <div className="director-shot-revision-stream"><small>模型实时返回 · 尚未校验</small><pre>{directorRevisionStream}</pre></div>}
+                          {directorRevisionError && directorRevisionErrorShotId === shot.id && <p className="director-shot-revision-error">{directorRevisionError}</p>}
+                          {(board.directorShotRevisionHistory || []).filter((item) => item.shotId === shot.id).slice(-3).reverse().map((item) => (
+                            <details className="director-shot-revision-history" key={item.id}>
+                              <summary>局部修订记录 · {new Date(item.createdAt).toLocaleString()}</summary>
+                              <p>{item.note}</p>
+                              <small>修改字段：{item.changedFields.join("、")}</small>
+                              <div className="director-shot-revision-skills">
+                                {item.techniqueIds.map((id) => {
+                                  const technique = TECHNIQUES.find((entry) => entry.id === id);
+                                  const evidence = item.evidence.find((entry) => entry.techniqueId === id);
+                                  return <span key={id} title={technique?.rule || id}>{technique?.rule.split("：")[0] || id}{evidence?.observed ? " · 有文本线索" : evidence?.assessable ? " · 未检索到线索" : " · 不适合词面判断"}</span>;
+                                })}
+                              </div>
+                              <small>规则注入记录与输出词面线索仅供核查，不证明模型因果采纳。</small>
+                            </details>
+                          ))}
+                        </section>
                         {referenceAssets.length > 0 && (
                           <div className="shot-assets">
                             <span className="shot-assets-label">

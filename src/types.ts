@@ -1090,6 +1090,12 @@ export interface Storyboard {
   audioLedger?: AudioCue[];
   generationPlan?: GenerationPlan;
   continuityReport?: ContinuityReport;
+  /** Auditable local AI director revisions; actual before-state remains in revisions. */
+  directorShotRevisionHistory?: Array<{
+    id: string; shotId: string; note: string; techniqueIds: string[]; changedFields: string[];
+    evidence: Array<{ techniqueId: string; injected: true; observed: boolean; assessable: boolean; matches: Array<{field: string;term: string}> }>;
+    createdAt: number;
+  }>;
   revisions?: StoryboardRevision[];
   activeRevisionId?: string;
   sequencePlanId?: string;
