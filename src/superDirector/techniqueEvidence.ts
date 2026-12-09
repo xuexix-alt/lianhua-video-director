@@ -1,4 +1,3 @@
-import { TECHNIQUES } from './knowledge';
 import type { TraceField } from './traceComparison';
 export interface TechniqueEvidenceMatch { field: TraceField; term: string }
 export interface TechniqueOutputEvidence { techniqueId: string; injected: true; observed: boolean; assessable: boolean; matches: TechniqueEvidenceMatch[] }

@@ -17457,9 +17457,11 @@ function StoryboardView(ctx: AppContext) {
         normalizedRevisionHistory(currentBoard),
         {reason:"manual",label:"AI局部导演修订前",createdAt:Date.now()},
       );
+      const beforeFields = Object.fromEntries(changedFields.map((field) => [field,(currentTarget as unknown as Record<string,string>)[field] || ""]));
+      const afterFields = Object.fromEntries(changedFields.map((field) => [field,(patch as Record<string,string>)[field] || ""]));
       const revisionRecord = {
-        id:createId("director_shot_revision"),shotId,note,
-        techniqueIds:[...directorContext.techniqueIds],changedFields,evidence,createdAt:Date.now(),
+        id:createId("director_shot_revision"),shotId,note,beforeRevisionId:safetyRevision.id,
+        beforeFields,afterFields,techniqueIds:[...directorContext.techniqueIds],changedFields,evidence,createdAt:Date.now(),
       };
       updateStoryboard(sourceBoard.id,(current:Storyboard) => ({
         ...current,
@@ -17473,7 +17475,7 @@ function StoryboardView(ctx: AppContext) {
       }));
       setDirectorRevisionNotes((current) => ({...current,[shotId]:""}));
       setDirectorRevisionStream("");
-      notify(`第 ${target.index} 镜已完成局部导演修订，修改 ${changedFields.length} 个字段；其他镜头及时间边界保持不变。`);
+      notify(`第 ${target.index} 镜已完成局部导演修订，修改 ${changedFields.length} 个字段；其他镜头及时间边界保持不变，原交付稿已标记为需要重新生成。`);
     } catch (error) {
       if (controller.signal.aborted || error instanceof Error && error.name === "AbortError") {
         setDirectorRevisionError("本次局部修订已取消，未应用模型结果。");
@@ -18545,7 +18547,13 @@ function StoryboardView(ctx: AppContext) {
                             <details className="director-shot-revision-history" key={item.id}>
                               <summary>局部修订记录 · {new Date(item.createdAt).toLocaleString()}</summary>
                               <p>{item.note}</p>
-                              <small>修改字段：{item.changedFields.join("、")}</small>
+                              <div className="director-shot-revision-diff">
+                                {item.changedFields.map((field) => <div key={field}>
+                                  <strong>{({purpose:"叙事目的",subject:"主体",action:"主动作",camera:"镜头与运镜",transition:"转场与连续性",lighting:"光影",sound:"声音",result:"镜尾状态",space:"空间关系",performance:"表演",direction:"方位与视线",dialogue:"对白"} as Record<string,string>)[field] || field}</strong>
+                                  <small>修改前：{item.beforeFields[field] || "（空）"}</small>
+                                  <small>修改后：{item.afterFields[field] || "（空）"}</small>
+                                </div>)}
+                              </div>
                               <div className="director-shot-revision-skills">
                                 {item.techniqueIds.map((id) => {
                                   const technique = TECHNIQUES.find((entry) => entry.id === id);

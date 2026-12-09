@@ -1092,7 +1092,8 @@ export interface Storyboard {
   continuityReport?: ContinuityReport;
   /** Auditable local AI director revisions; actual before-state remains in revisions. */
   directorShotRevisionHistory?: Array<{
-    id: string; shotId: string; note: string; techniqueIds: string[]; changedFields: string[];
+    id: string; shotId: string; note: string; beforeRevisionId: string; beforeFields: Record<string,string>; afterFields: Record<string,string>;
+    techniqueIds: string[]; changedFields: string[];
     evidence: Array<{ techniqueId: string; injected: true; observed: boolean; assessable: boolean; matches: Array<{field: string;term: string}> }>;
     createdAt: number;
   }>;

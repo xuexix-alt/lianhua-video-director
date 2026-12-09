@@ -112,3 +112,9 @@
 .director-shot-revision-skills { display:flex; flex-wrap:wrap; gap:5px; margin:7px 0; }
 .director-shot-revision-skills span { border:1px solid var(--line); border-radius:99px; padding:3px 7px; color:var(--muted); font-size:.78em; }
 @media(max-width:600px) { .director-shot-revision { margin-inline:0; } }
+
+.director-shot-revision-diff { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.director-shot-revision-diff > div { min-width:0; display:flex; flex-direction:column; gap:4px; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); }
+.director-shot-revision-diff strong { font-size:.84em; color:var(--text); }
+.director-shot-revision-diff small { color:var(--muted); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:600px) { .director-shot-revision-diff { grid-template-columns:minmax(0,1fr); } }
