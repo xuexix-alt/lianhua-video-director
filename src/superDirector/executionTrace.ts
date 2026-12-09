@@ -1,5 +1,6 @@
 /** In-memory, opt-in trace of public task outputs. No request headers, raw
  * provider payloads, internal reasoning, or synthetic progress. */
+import type { TraceArtifactStage, TraceShotArtifact } from './traceComparison';
 export type DirectorTracePhase = 'knowledge' | 'plan' | 'review' | 'repair' | 'convert' | 'translate' | 'delivery';
 export type DirectorTraceStatus = 'running' | 'complete' | 'partial' | 'error' | 'interrupted';
 export interface DirectorTraceEvent {
@@ -8,6 +9,7 @@ export interface DirectorTraceEvent {
   state: 'running' | 'done' | 'error';
   detail?: string;
   content?: string;
+  artifact?: TraceShotArtifact;
 }
 export type DirectorPlanningTraceUpdate =
   | { kind: 'start'; source: string; requirement?: string; techniqueIds: readonly string[]; rules: string; cameraDraft?: string }
@@ -24,6 +26,7 @@ export interface DirectorExecutionTrace {
   startedAt: number;
   events: readonly (DirectorTraceEvent & { at: number })[];
   live?: { phase: DirectorTracePhase; text: string; total: number };
+  artifacts?: Partial<Record<TraceArtifactStage, TraceShotArtifact>>;
 }
 const limit = 48;
 export function startDirectorExecutionTrace(input: {
@@ -43,7 +46,9 @@ export function appendDirectorExecutionTrace(
   if (!current || current.id !== id || current.status !== 'running') return current;
   // Preserve the knowledge record and most recent events even on long repair chains.
   const events = [...current.events, { ...event, at: now }];
-  return { ...current, status, live: undefined, events: events.length > limit ? [events[0], ...events.slice(-(limit - 1))] : events };
+  return { ...current, status, live: undefined,
+    artifacts: event.artifact ? { ...current.artifacts, [event.artifact.stage]: event.artifact } : current.artifacts,
+    events: events.length > limit ? [events[0], ...events.slice(-(limit - 1))] : events };
 }
 export function currentDirectorExecutionTrace(
   current: DirectorExecutionTrace | undefined, projectId: string, chapterId: string,

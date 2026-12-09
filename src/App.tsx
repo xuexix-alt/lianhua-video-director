@@ -174,6 +174,7 @@ import { normalizeDirectorLookDraft, type DirectorLookDraft } from "./directorLo
 import { readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from "./superDirector/overlaySettings";
 import { DirectorLookReferenceButton } from "./components/DirectorLookReferenceButton";
 import { DirectorExecutionPanel } from "./components/DirectorExecutionPanel";
+import { captureTraceArtifact } from "./superDirector/traceComparison";
 import { appendDirectorExecutionTrace, appendDirectorLiveText, currentDirectorExecutionTrace, startDirectorExecutionTrace, summarizeDirectorTraceShots, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTracePhase, type DirectorTraceStatus } from "./superDirector/executionTrace";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
@@ -8017,7 +8018,7 @@ export default function App() {
         runtimeFailureStage = "storyboard-materialize";
         recordDirectorTrace({ phase: "plan", state: "done", title: `分镜已通过校验 · ${modelPlan.shots.length} 镜`,
           detail: [modelPlan.reason, modelPlan.aiReview?.summary, ...(modelPlan.aiReview?.issues || [])].filter(Boolean).join("；"),
-          content: summarizeDirectorTraceShots(modelPlan.shots) });
+          content: summarizeDirectorTraceShots(modelPlan.shots), artifact: captureTraceArtifact('qualified', modelPlan.shots) });
         const modelReviewLabel = modelPlan.aiReview
           ? `AI 全文自检${modelPlan.aiReview.status === "revised" ? "已修正" : modelPlan.aiReview.status === "needs_review" ? "有待确认项" : "已完成"}：${[
               modelPlan.aiReview.summary,

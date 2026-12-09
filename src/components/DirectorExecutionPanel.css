@@ -63,3 +63,20 @@
 .director-live-preview p { margin:0; padding:0 10px 8px; color:var(--muted); font-size:.83em; line-height:1.5; }
 .director-live-preview pre { margin:0; border-top:1px solid var(--line); padding:10px; max-height:180px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.6; }
 @media(max-width:600px) { .director-live-preview { margin-inline:10px; } .director-live-preview pre { max-height:140px; } }
+
+.director-execution-comparison { margin:10px 14px 0; border:1px solid var(--line); border-radius:9px; background:var(--panel-2); overflow:hidden; }
+.director-execution-comparison > summary,.director-comparison-shot > summary { cursor:pointer; padding:10px; color:var(--text); font-weight:600; overflow-wrap:anywhere; }
+.director-execution-comparison summary small { color:var(--muted); font-weight:400; margin-left:6px; }
+.director-comparison-body { padding:0 10px 10px; min-width:0; }
+.director-comparison-body label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--muted); }
+.director-comparison-body select { min-width:0; max-width:100%; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px; }
+.director-comparison-body > p { color:var(--muted); font-size:.85em; line-height:1.55; }
+.director-comparison-count { color:var(--violet); padding:5px 0 8px; font-size:.88em; }
+.director-comparison-shot { background:var(--panel); border:1px solid var(--line); border-radius:7px; margin:5px 0; }
+.director-comparison-field { padding:8px 10px; border-top:1px solid var(--line); }
+.director-comparison-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:5px 0; }
+.director-comparison-grid > div { min-width:0; padding:8px; background:var(--panel-2); border-radius:6px; border:1px solid var(--line); }
+.director-comparison-grid > div:last-child { border-left:2px solid var(--violet); }
+.director-comparison-grid small { color:var(--muted); }
+.director-comparison-grid p { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; margin:5px 0; max-height:220px; overflow:auto; }
+@media(max-width:600px) { .director-execution-comparison { margin-inline:10px; } .director-comparison-grid { grid-template-columns:minmax(0,1fr); } }

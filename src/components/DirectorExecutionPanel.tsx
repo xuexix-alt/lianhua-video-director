@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DirectorExecutionTrace } from '../superDirector/executionTrace';
 import { TECHNIQUES } from '../superDirector/knowledge';
+import { compareTraceArtifacts, traceFieldLabels, type TraceArtifactStage, type TraceShotArtifact } from '../superDirector/traceComparison';
 import './DirectorExecutionPanel.css';
 
 const labels = { running: '进行中', complete: '已完成', partial: '部分完成', error: '未完成', interrupted: '已中止' } as const;
@@ -24,6 +25,36 @@ function LivePreview({ live }: { live: NonNullable<DirectorExecutionTrace['live'
     {open && <><p>模型正在返回内容，可能是未闭合的 JSON；尚未校验，不会覆盖已保存的稿件。</p><pre ref={ref} tabIndex={0} onScroll={event => { const node=event.currentTarget; setFollow(node.scrollHeight-node.scrollTop-node.clientHeight < 32); }}>{live.total > live.text.length ? '…（仅保留最近 6000 字符）\n' : ''}{live.text}</pre></>}
   </div>;
 }
+const artifactLabels = {candidate:'模型初稿',reviewed:'模型审阅稿',qualified:'校验通过稿'} as const;
+function ShotComparison({ artifacts }: { artifacts: Partial<Record<TraceArtifactStage, TraceShotArtifact>> }) {
+  const [selection, setSelection] = useState('');
+  const stages = (['candidate','reviewed','qualified'] as const).filter(stage=>artifacts[stage]);
+  const options = stages.flatMap((before,i)=>stages.slice(i+1).map(after=>({id:before+'-'+after,before,after})));
+  if (!options.length) return null;
+  const selected = options.find(option=>option.id===selection) || options[options.length-1];
+  const comparison = compareTraceArtifacts(artifacts[selected.before]!,artifacts[selected.after]!);
+  const changed = comparison.pairs.filter(pair=>pair.changes.length);
+  const count = changed.reduce((sum,pair)=>sum+pair.changes.length,0);
+  const unmatched = comparison.unmatchedBefore.length+comparison.unmatchedAfter.length;
+  return <details className="director-execution-comparison">
+    <summary>逐镜修改对照 <small>{count} 处字段变化{unmatched ? ' · 有未配对镜头' : ''}</small></summary>
+    <div className="director-comparison-body">
+      <label>对照阶段<select value={selected.id} onChange={event=>setSelection(event.target.value)}>{options.map(option=><option key={option.id} value={option.id}>{artifactLabels[option.before]} → {artifactLabels[option.after]}</option>)}</select></label>
+      <p>只对照起止时间完全相同且唯一的镜头；文字差异不等于质量提升，也不能证明某个技能造成了修改。</p>
+      <div className="director-comparison-count">{comparison.pairs.length} 镜可配对 · {changed.length} 镜有修改 · {count} 处字段变化</div>
+      {changed.map(pair=><details className="director-comparison-shot" key={pair.before.index+'-'+pair.after.index}>
+        <summary>第 {pair.before.index} 镜 → 第 {pair.after.index} 镜 · {pair.before.startSec}–{pair.before.endSec}s <small>{pair.changes.length} 处</small></summary>
+        {pair.changes.map(change=><div className="director-comparison-field" key={change.field}>
+          <strong>{traceFieldLabels[change.field]}</strong>
+          <div className="director-comparison-grid"><div><small>修改前</small><p>{change.before ?? '未提供该字段'}</p></div><div><small>修改后</small><p>{change.after ?? '未提供该字段'}</p></div></div>
+        </div>)}
+      </details>)}
+      {!changed.length && <p>可配对镜头未发现所记录字段的文字变化。</p>}
+      {!!unmatched && <details className="director-comparison-shot"><summary>未配对镜头（时间边界变化或不明确）</summary><div className="director-comparison-grid">{([['前稿',comparison.unmatchedBefore],['后稿',comparison.unmatchedAfter]] as const).map(([label,shots])=><div key={label}><small>{label}</small>{shots.map(shot=><p key={shot.index}>第 {shot.index} 镜 · {shot.startSec ?? '?'}–{shot.endSec ?? '?'}s<br/>{shot.fields.camera || '未提供摄影字段'}</p>)}</div>)}</div></details>}
+      {!!(comparison.omittedBefore+comparison.omittedAfter) && <p>本次对照仅收录每阶段前 24 镜的有效对象；前稿未收录 {comparison.omittedBefore} 镜，后稿未收录 {comparison.omittedAfter} 镜。</p>}
+    </div>
+  </details>;
+}
 export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrace }) {
   const latest = trace.events[trace.events.length - 1];
   const phases = ['knowledge', 'plan', 'review', 'convert', 'translate', 'delivery'] as const;
@@ -44,6 +75,7 @@ export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrac
       {phaseEvents.filter(({ last }) => last).map(({phase, last}) => <span key={phase} data-state={last!.state}><i aria-hidden="true" />{phaseLabels[phase]}<small>{last!.state === 'running' ? ' · 进行中' : last!.state === 'error' ? ' · 未完成' : ' · 有结果'}</small></span>)}
     </div>
     {trace.live && <LivePreview key={trace.live.phase} live={trace.live} />}
+    {trace.artifacts && <ShotComparison artifacts={trace.artifacts} />}
     <details className="director-execution-details">
       <summary>查看专业规则、阶段成果及原稿对照</summary>
       <div className="director-execution-body">
