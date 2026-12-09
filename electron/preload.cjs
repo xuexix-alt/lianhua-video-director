@@ -86,6 +86,11 @@ contextBridge.exposeInMainWorld('lianhuaDesktop', {
   },
   openExternal: (url) => ipcRenderer.invoke('lianhua:open-external', url),
   request: (payload) => ipcRenderer.invoke('lianhua:http-request', payload),
+  onModelResponseChunk: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('lianhua:model-response-chunk', listener);
+    return () => ipcRenderer.removeListener('lianhua:model-response-chunk', listener);
+  },
   cancelModelRequest: (requestId) => ipcRenderer.invoke('lianhua:cancel-model-request', requestId),
   downloadImage: (remote) => ipcRenderer.invoke('lianhua:download-image', remote)
 });

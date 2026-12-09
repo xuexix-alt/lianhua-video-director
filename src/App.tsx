@@ -174,7 +174,7 @@ import { normalizeDirectorLookDraft, type DirectorLookDraft } from "./directorLo
 import { readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from "./superDirector/overlaySettings";
 import { DirectorLookReferenceButton } from "./components/DirectorLookReferenceButton";
 import { DirectorExecutionPanel } from "./components/DirectorExecutionPanel";
-import { appendDirectorExecutionTrace, currentDirectorExecutionTrace, startDirectorExecutionTrace, summarizeDirectorTraceShots, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTraceStatus } from "./superDirector/executionTrace";
+import { appendDirectorExecutionTrace, appendDirectorLiveText, currentDirectorExecutionTrace, startDirectorExecutionTrace, summarizeDirectorTraceShots, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTracePhase, type DirectorTraceStatus } from "./superDirector/executionTrace";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
 import { AssetVideoThumbnail } from "./components/AssetVideoThumbnail";
@@ -1923,6 +1923,7 @@ export default function App() {
   const mobileLayout = useMobileAppLayout();
   const [state, setStateInternal] = useState<AppState>(() => loadState());
   const [directorExecutionTrace, setDirectorExecutionTrace] = useState<DirectorExecutionTrace>();
+  const [directorStreamEnabled, setDirectorStreamEnabled] = useState(true);
   const editorProject = useMemo(() => chapterScopeProject(state.project), [state.project]);
   const currentChapter = activeChapter(state.project);
   const currentChapterId = currentChapter?.id || "";
@@ -7648,6 +7649,10 @@ export default function App() {
     storyboardBuildLeaseRef.current = { owner: busyOwner, projectId: requestProjectId, epoch: requestEpoch };
     const directorTraceId = `${requestEpoch}:${busyOwner}`;
     let directorTraceStarted = false;
+    const recordDirectorDelta = (phase: DirectorTracePhase, text: string) => {
+      if (!directorTraceStarted || !isGenerationRequestCurrent()) return;
+      setDirectorExecutionTrace(current => appendDirectorLiveText(current, directorTraceId, phase, text));
+    };
     const recordDirectorTrace = (event: DirectorTraceEvent, status: DirectorTraceStatus = 'running', committed = false) => {
       // A verified commit may itself change the current source fingerprint.
       // The run ID still prevents a late event from touching a newer run.
@@ -7978,12 +7983,14 @@ export default function App() {
           {
             isCurrent: isGenerationRequestCurrent,
             reviewWithAi: true,
+            streamDirectorText: directorStreamEnabled,
             onDirectorTrace: (update) => {
               if (!isGenerationRequestCurrent()) return;
               if (update.kind === 'start') {
                 directorTraceStarted = true;
                 setDirectorExecutionTrace(startDirectorExecutionTrace({ id: directorTraceId, projectId: requestProjectId, chapterId: requestChapterId || '', update, now: Date.now() }));
-              } else recordDirectorTrace(update.event);
+              } else if (update.kind === 'event') recordDirectorTrace(update.event);
+              else recordDirectorDelta(update.phase, update.text);
             },
             onReview: () => {
               if (isGenerationRequestCurrent()) {
@@ -8476,7 +8483,9 @@ export default function App() {
               const response = await requestTextModel(
                 withTextApiUsageContext(transport?.maxTokens !== undefined ? { ...requestTextApi, maxTokens: transport.maxTokens } : requestTextApi, {}, stage),
                 systemPrompt, userPrompt, undefined,
-                { disableThinking: true, jsonObject: transport?.jsonObject, ...(stage !== "translate" && conversionReferenceImages.length
+                { disableThinking: true, jsonObject: transport?.jsonObject,
+                  ...(directorTraceStarted && directorStreamEnabled ? { onTextDelta: (text: string) => recordDirectorDelta(phase, text) } : {}),
+                  ...(stage !== "translate" && conversionReferenceImages.length
                   ? { referenceImages: conversionReferenceImages } : {}) },
               );
               recordDirectorTrace({ phase, state: "done", title: `${label}响应已返回`, detail: "模型已返回内容，等待现有交付校验。" });
@@ -10981,8 +10990,8 @@ export default function App() {
         {mobileLayout ? <MobileAppNavigation view={view} title={viewTitles[view].title} projectName={state.project.name}
           navigation={navItems} onNavigate={navigateToView} onProjects={() => { setSelectedProjectIds([]); setProjectLibraryOpen(true); }}
           actions={mobileMenuActions} notice={notice ? (notice.tone === "error" ? formatUserFacingError(notice.text) : notice.text) : undefined}>
-          <div className={`workspace view-${view}`}>{(view === "director" || view === "storyboard") && currentDirectorExecutionTrace(directorExecutionTrace, state.project.id, currentChapterId) && <DirectorExecutionPanel key={directorExecutionTrace!.id} trace={directorExecutionTrace!} />}{renderView()}</div>
-        </MobileAppNavigation> : <div className={`workspace view-${view}`}>{(view === "director" || view === "storyboard") && currentDirectorExecutionTrace(directorExecutionTrace, state.project.id, currentChapterId) && <DirectorExecutionPanel key={directorExecutionTrace!.id} trace={directorExecutionTrace!} />}{renderView()}</div>}
+          <div className={`workspace view-${view}`}>{view === "director" && generationPromptFormat === "h3" && <label className="director-stream-option" title="仅超级导演真实模型请求；不支持时可关闭后重试"><input type="checkbox" checked={directorStreamEnabled} disabled={busy || sequenceBatchRunning} onChange={event => setDirectorStreamEnabled(event.target.checked)} />实时正文预览 <small>（支持 SSE 的接口）</small></label>}{(view === "director" || view === "storyboard") && currentDirectorExecutionTrace(directorExecutionTrace, state.project.id, currentChapterId) && <DirectorExecutionPanel key={directorExecutionTrace!.id} trace={directorExecutionTrace!} />}{renderView()}</div>
+        </MobileAppNavigation> : <div className={`workspace view-${view}`}>{view === "director" && generationPromptFormat === "h3" && <label className="director-stream-option" title="仅超级导演真实模型请求；不支持时可关闭后重试"><input type="checkbox" checked={directorStreamEnabled} disabled={busy || sequenceBatchRunning} onChange={event => setDirectorStreamEnabled(event.target.checked)} />实时正文预览 <small>（支持 SSE 的接口）</small></label>}{(view === "director" || view === "storyboard") && currentDirectorExecutionTrace(directorExecutionTrace, state.project.id, currentChapterId) && <DirectorExecutionPanel key={directorExecutionTrace!.id} trace={directorExecutionTrace!} />}{renderView()}</div>}
       </main>
       {updateLogOpen && (
         <div className="modal-backdrop update-log-backdrop" onMouseDown={() => setUpdateLogOpen(false)}>

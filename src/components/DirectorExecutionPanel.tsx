@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DirectorExecutionTrace } from '../superDirector/executionTrace';
 import { TECHNIQUES } from '../superDirector/knowledge';
 import './DirectorExecutionPanel.css';
@@ -13,6 +13,16 @@ function TextPreview({ title, content }: { title: string; content: string }) {
     <pre tabIndex={0}>{long && !full ? content.slice(0, 12000) + '\n…（预览截断）' : content}</pre>
     {long && <button type="button" onClick={() => setFull(!full)}>{full ? '收起全文' : '查看全文'}</button>}
   </details>;
+}
+function LivePreview({ live }: { live: NonNullable<DirectorExecutionTrace['live']> }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const [follow, setFollow] = useState(true);
+  const [open, setOpen] = useState(true);
+  useEffect(() => { if (follow && ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [live.text, follow, open]);
+  return <div className="director-live-preview">
+    <div className="director-live-header"><strong>实时正文 · {phaseLabels[live.phase]}</strong><small>{live.total} 字符</small><button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起' : '展开'}</button></div>
+    {open && <><p>模型正在返回内容，可能是未闭合的 JSON；尚未校验，不会覆盖已保存的稿件。</p><pre ref={ref} tabIndex={0} onScroll={event => { const node=event.currentTarget; setFollow(node.scrollHeight-node.scrollTop-node.clientHeight < 32); }}>{live.total > live.text.length ? '…（仅保留最近 6000 字符）\n' : ''}{live.text}</pre></>}
+  </div>;
 }
 export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrace }) {
   const latest = trace.events[trace.events.length - 1];
@@ -33,6 +43,7 @@ export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrac
     <div className="director-execution-phases" aria-label="已记录的工作阶段">
       {phaseEvents.filter(({ last }) => last).map(({phase, last}) => <span key={phase} data-state={last!.state}><i aria-hidden="true" />{phaseLabels[phase]}<small>{last!.state === 'running' ? ' · 进行中' : last!.state === 'error' ? ' · 未完成' : ' · 有结果'}</small></span>)}
     </div>
+    {trace.live && <LivePreview key={trace.live.phase} live={trace.live} />}
     <details className="director-execution-details">
       <summary>查看专业规则、阶段成果及原稿对照</summary>
       <div className="director-execution-body">
@@ -51,7 +62,7 @@ export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrac
             </div>
           </li>)}
         </ol>
-        <p className="director-execution-footnote">记录实际阶段与已获得的业务成果，不展示内部推理；目前不是逐字流式输出，也不包含跨会话历史。</p>
+        <p className="director-execution-footnote">记录真实执行阶段；实时正文仅在兼容接口返回 SSE 时展示，不展示内部推理。本会话记录尚不含跨会话历史。</p>
       </div>
     </details>
   </section>;

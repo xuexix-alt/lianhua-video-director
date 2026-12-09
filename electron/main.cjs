@@ -1073,6 +1073,9 @@ const fetchWithLimit = async (rawUrl, options = {}, maxBytes = MAX_HTTP_RESPONSE
       if (declared > maxBytes) { destroyResponseBody(response); throw new Error(`响应超过 ${Math.round(maxBytes / 1024 / 1024)} MB 限制`); }
       const chunks = [];
       let total = 0;
+      const textDecoder = typeof requestOptions.onTextChunk === 'function' && response.status >= 200 && response.status < 300
+        && /^text\/event-stream(?:\s*;|\s*$)/i.test(response.headers.get('content-type') || '') ? new TextDecoder() : undefined;
+      const publish = (chunk) => { if (chunk) { try { requestOptions.onTextChunk(chunk); } catch { /* observer only */ } } };
       if (response.body) {
         try {
           for await (const chunk of response.body) {
@@ -1080,7 +1083,9 @@ const fetchWithLimit = async (rawUrl, options = {}, maxBytes = MAX_HTTP_RESPONSE
             total += bytes.length;
             if (total > maxBytes) { destroyResponseBody(response); throw new Error(`响应超过 ${Math.round(maxBytes / 1024 / 1024)} MB 限制`); }
             chunks.push(bytes);
+            if (textDecoder) publish(textDecoder.decode(bytes, { stream: true }));
           }
+          if (textDecoder) publish(textDecoder.decode());
         } catch (error) {
           throw modelNetworkError(error, { url: target.url, stage: 'response-body', route: proxyUrl ? 'system-proxy' : 'direct', responseReceived: true });
         }
@@ -2407,7 +2412,13 @@ app.whenReady().then(() => {
     try {
       const fetched = await fetchWithLimit(
         payload.url,
-        createModelHttpRequestOptions(payload, controller.signal)
+        { ...createModelHttpRequestOptions(payload, controller.signal),
+          ...(payload.streamText === true && method === 'POST' && (payload.responseType || 'text') === 'text' ? {
+            onTextChunk: (chunk) => {
+              if (!event.sender.isDestroyed()) event.sender.send('lianhua:model-response-chunk', { requestId, chunk });
+            },
+          } : {}),
+        }
       );
       const response = fetched.response;
       const encoded = encodeModelHttpResponse(

@@ -11,7 +11,8 @@ export interface DirectorTraceEvent {
 }
 export type DirectorPlanningTraceUpdate =
   | { kind: 'start'; source: string; requirement?: string; techniqueIds: readonly string[]; rules: string; cameraDraft?: string }
-  | { kind: 'event'; event: DirectorTraceEvent };
+  | { kind: 'event'; event: DirectorTraceEvent }
+  | { kind: 'delta'; phase: DirectorTracePhase; text: string };
 export interface DirectorExecutionTrace {
   id: string;
   projectId: string;
@@ -22,6 +23,7 @@ export interface DirectorExecutionTrace {
   status: DirectorTraceStatus;
   startedAt: number;
   events: readonly (DirectorTraceEvent & { at: number })[];
+  live?: { phase: DirectorTracePhase; text: string; total: number };
 }
 const limit = 48;
 export function startDirectorExecutionTrace(input: {
@@ -41,7 +43,7 @@ export function appendDirectorExecutionTrace(
   if (!current || current.id !== id || current.status !== 'running') return current;
   // Preserve the knowledge record and most recent events even on long repair chains.
   const events = [...current.events, { ...event, at: now }];
-  return { ...current, status, events: events.length > limit ? [events[0], ...events.slice(-(limit - 1))] : events };
+  return { ...current, status, live: undefined, events: events.length > limit ? [events[0], ...events.slice(-(limit - 1))] : events };
 }
 export function currentDirectorExecutionTrace(
   current: DirectorExecutionTrace | undefined, projectId: string, chapterId: string,
@@ -67,4 +69,14 @@ export function summarizeDirectorTraceShots(value: unknown): string | undefined 
   if (!lines.length) return undefined;
   if (value.length > max) lines.push(`…仅展示前 ${max} 镜，共 ${value.length} 镜`);
   return lines.join('\n\n');
+}
+
+/** Transient tail only; never modifies delivered artifacts or task history. */
+export function appendDirectorLiveText(current: DirectorExecutionTrace | undefined, id: string,
+  phase: DirectorTracePhase, delta: string): DirectorExecutionTrace | undefined {
+  if (!current || current.id !== id || current.status !== 'running' || !delta) return current;
+  const latest = current.events[current.events.length - 1];
+  if (latest.phase !== phase || latest.state !== 'running') return current;
+  const previous = current.live?.phase === phase ? current.live : undefined;
+  return { ...current, live: { phase, text: ((previous?.text || '') + delta).slice(-6000), total: (previous?.total || 0) + delta.length } };
 }
