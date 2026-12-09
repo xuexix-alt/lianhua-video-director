@@ -7,6 +7,7 @@ export const traceFieldLabels = {
 } as const;
 export type TraceField = keyof typeof traceFieldLabels;
 const fields = Object.keys(traceFieldLabels) as TraceField[];
+import { assessTechniqueEvidence, type TechniqueOutputEvidence } from './techniqueEvidence';
 export type TraceArtifactStage = 'candidate' | 'reviewed' | 'qualified';
 export interface TraceShot {
   index: number;
@@ -18,8 +19,9 @@ export interface TraceShotArtifact {
   stage: TraceArtifactStage;
   total: number;
   shots: TraceShot[];
+  techniqueEvidence?: TechniqueOutputEvidence[];
 }
-export function captureTraceArtifact(stage: TraceArtifactStage, value: unknown): TraceShotArtifact | undefined {
+export function captureTraceArtifact(stage: TraceArtifactStage, value: unknown, techniqueIds: readonly string[] = []): TraceShotArtifact | undefined {
   if (!Array.isArray(value) || !value.length) return undefined;
   const shots: TraceShot[] = [];
   for (const [i, valueItem] of value.slice(0,24).entries()) {
@@ -34,7 +36,7 @@ export function captureTraceArtifact(stage: TraceArtifactStage, value: unknown):
     const endSec = typeof shot.endSec === 'number' && Number.isFinite(shot.endSec) ? shot.endSec : undefined;
     shots.push({ index:i+1, startSec, endSec, fields:selected });
   }
-  return {stage, total:value.length, shots};
+  return {stage, total:value.length, shots, ...(techniqueIds.length ? {techniqueEvidence:assessTechniqueEvidence(techniqueIds,value)} : {})};
 }
 export interface TraceFieldChange { field: TraceField; before?: string; after?: string }
 export interface TraceShotChange { before: TraceShot; after: TraceShot; changes: TraceFieldChange[] }

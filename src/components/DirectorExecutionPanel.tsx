@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DirectorExecutionTrace } from '../superDirector/executionTrace';
 import { TECHNIQUES } from '../superDirector/knowledge';
 import { compareTraceArtifacts, traceFieldLabels, type TraceArtifactStage, type TraceShotArtifact } from '../superDirector/traceComparison';
+import type { TechniqueOutputEvidence } from '../superDirector/techniqueEvidence';
 import './DirectorExecutionPanel.css';
 
 const labels = { running: '进行中', complete: '已完成', partial: '部分完成', error: '未完成', interrupted: '已中止' } as const;
@@ -55,6 +56,29 @@ function ShotComparison({ artifacts }: { artifacts: Partial<Record<TraceArtifact
     </div>
   </details>;
 }
+function TechniqueEvidencePanel({ artifacts }: { artifacts: Partial<Record<TraceArtifactStage, TraceShotArtifact>> }) {
+  const stages = (['candidate','reviewed','qualified'] as const).filter(stage=>artifacts[stage]?.techniqueEvidence?.length);
+  const [stage,setStage] = useState<TraceArtifactStage>('qualified');
+  const selected = stages.includes(stage) ? stage : stages[stages.length-1];
+  const evidence: TechniqueOutputEvidence[] = artifacts[selected]?.techniqueEvidence || [];
+  if (!evidence.length) return null;
+  const moduleLabels:Record<string,string> = {narrative:'叙事',aesthetics:'美学',blocking:'场面调度',camera:'摄影',performance:'表演',editing:'剪辑',sound:'声音',continuity:'连续性'};
+  return <details className="director-technique-evidence">
+    <summary>Skills 参与证据 <small>{evidence.length} 条规则已注入</small></summary>
+    <div className="director-technique-evidence-body">
+      <label>观察阶段<select value={selected} onChange={event=>setStage(event.target.value as TraceArtifactStage)}>{stages.map(item=><option key={item} value={item}>{({candidate:'模型初稿',reviewed:'模型审阅稿',qualified:'校验通过稿'} as const)[item]}</option>)}</select></label>
+      <p>“已注入”表示该规则确实进入本次模型规划请求；“文本线索”来自输出字段中的固定词面匹配，仅供人工核查，不代表模型明确采纳，也不构成因果证明。</p>
+      {evidence.map(item=>{
+        const technique=TECHNIQUES.find(entry=>entry.id===item.techniqueId);
+        return <div className="director-technique-evidence-item" key={item.techniqueId}>
+          <div><strong>{technique?.rule.split('：')[0] || item.techniqueId}</strong><small>{moduleLabels[technique?.module || ''] || '导演规则'} · 已注入</small></div>
+          {item.observed ? <span className="director-evidence-observed">发现词面线索：{item.matches.map(match=>`${match.field}·${match.term}`).join('、')}</span>
+            : <span className="director-evidence-none">{item.assessable ? '未检索到固定词面线索（不代表未发挥作用）' : '该规则不适合通过镜头文本作词面判断'}</span>}
+        </div>;
+      })}
+    </div>
+  </details>;
+}
 export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrace }) {
   const latest = trace.events[trace.events.length - 1];
   const phases = ['knowledge', 'plan', 'review', 'convert', 'translate', 'delivery'] as const;
@@ -75,6 +99,7 @@ export function DirectorExecutionPanel({ trace }: { trace: DirectorExecutionTrac
       {phaseEvents.filter(({ last }) => last).map(({phase, last}) => <span key={phase} data-state={last!.state}><i aria-hidden="true" />{phaseLabels[phase]}<small>{last!.state === 'running' ? ' · 进行中' : last!.state === 'error' ? ' · 未完成' : ' · 有结果'}</small></span>)}
     </div>
     {trace.live && <LivePreview key={trace.live.phase} live={trace.live} />}
+    {trace.artifacts && <TechniqueEvidencePanel artifacts={trace.artifacts} />}
     {trace.artifacts && <ShotComparison artifacts={trace.artifacts} />}
     <details className="director-execution-details">
       <summary>查看专业规则、阶段成果及原稿对照</summary>

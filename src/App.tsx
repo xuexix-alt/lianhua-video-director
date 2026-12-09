@@ -175,6 +175,10 @@ import { readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, res
 import { DirectorLookReferenceButton } from "./components/DirectorLookReferenceButton";
 import { DirectorExecutionPanel } from "./components/DirectorExecutionPanel";
 import { captureTraceArtifact } from "./superDirector/traceComparison";
+import { buildDirectorContext } from "./superDirector/engine";
+import { buildDirectorShotRevisionPrompts, parseDirectorShotRevision } from "./superDirector/shotRevision";
+import { assessTechniqueEvidence } from "./superDirector/techniqueEvidence";
+import { TECHNIQUES } from "./superDirector/knowledge";
 import { appendDirectorExecutionTrace, appendDirectorLiveText, currentDirectorExecutionTrace, startDirectorExecutionTrace, summarizeDirectorTraceShots, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTracePhase, type DirectorTraceStatus } from "./superDirector/executionTrace";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
@@ -7650,6 +7654,7 @@ export default function App() {
     storyboardBuildLeaseRef.current = { owner: busyOwner, projectId: requestProjectId, epoch: requestEpoch };
     const directorTraceId = `${requestEpoch}:${busyOwner}`;
     let directorTraceStarted = false;
+    let directorTechniqueIds: readonly string[] = [];
     const recordDirectorDelta = (phase: DirectorTracePhase, text: string) => {
       if (!directorTraceStarted || !isGenerationRequestCurrent()) return;
       setDirectorExecutionTrace(current => appendDirectorLiveText(current, directorTraceId, phase, text));
@@ -7989,6 +7994,7 @@ export default function App() {
               if (!isGenerationRequestCurrent()) return;
               if (update.kind === 'start') {
                 directorTraceStarted = true;
+                directorTechniqueIds = [...update.techniqueIds];
                 setDirectorExecutionTrace(startDirectorExecutionTrace({ id: directorTraceId, projectId: requestProjectId, chapterId: requestChapterId || '', update, now: Date.now() }));
               } else if (update.kind === 'event') recordDirectorTrace(update.event);
               else recordDirectorDelta(update.phase, update.text);
@@ -8018,7 +8024,7 @@ export default function App() {
         runtimeFailureStage = "storyboard-materialize";
         recordDirectorTrace({ phase: "plan", state: "done", title: `分镜已通过校验 · ${modelPlan.shots.length} 镜`,
           detail: [modelPlan.reason, modelPlan.aiReview?.summary, ...(modelPlan.aiReview?.issues || [])].filter(Boolean).join("；"),
-          content: summarizeDirectorTraceShots(modelPlan.shots), artifact: captureTraceArtifact('qualified', modelPlan.shots) });
+          content: summarizeDirectorTraceShots(modelPlan.shots), artifact: captureTraceArtifact('qualified', modelPlan.shots, directorTechniqueIds) });
         const modelReviewLabel = modelPlan.aiReview
           ? `AI 全文自检${modelPlan.aiReview.status === "revised" ? "已修正" : modelPlan.aiReview.status === "needs_review" ? "有待确认项" : "已完成"}：${[
               modelPlan.aiReview.summary,

@@ -4275,7 +4275,7 @@ export const requestShotRecommendation = async (
     if (!superDirectorRules || !options.onDirectorTrace) return {};
     try {
       const parsed = parseModelJsonObject(raw, '导演过程预览', ['shots'], candidate => Array.isArray(candidate.shots));
-      return {content:summarizeDirectorTraceShots(parsed.shots), artifact:captureTraceArtifact(stage, parsed.shots)};
+      return {content:summarizeDirectorTraceShots(parsed.shots), artifact:captureTraceArtifact(stage, parsed.shots, traceTechniqueIds)};
     } catch { return {}; }
   };
   directorTrace({ phase: 'plan', state: 'running', title: '正在请求模型设计分镜' });

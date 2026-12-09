@@ -1,0 +1,13 @@
+import { strict as assert } from 'node:assert';
+import { buildDirectorContext } from '../src/superDirector/engine';
+import { assessTechniqueEvidence } from '../src/superDirector/techniqueEvidence';
+import { captureTraceArtifact } from '../src/superDirector/traceComparison';
+const context=buildDirectorContext({enabled:true,depth:'director',optionalCharacterBudget:1400},{task:'repair',hasReferences:true});
+assert.ok(context.techniqueIds.includes('single-variable'));
+const evidence=assessTechniqueEvidence(context.techniqueIds,[{camera:'摄影机缓慢向前推进，保持空间轴线',transition:'连续承接'}]);
+assert.ok(evidence.every(item=>item.injected));
+assert.ok(evidence.some(item=>item.observed));
+assert.equal(evidence.find(item=>item.techniqueId==='camera-evidence-scope')?.assessable,false);
+const artifact=captureTraceArtifact('qualified',[{startSec:0,endSec:5,camera:'缓慢推进'}],context.techniqueIds)!;
+assert.equal(artifact.techniqueEvidence?.length,context.techniqueIds.length);
+console.log('super director technique evidence: passed');
