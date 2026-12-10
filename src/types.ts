@@ -1593,7 +1593,7 @@ export type GenerationTask = VideoGenerationTask | ImageGenerationTask | Autofil
 
 export interface TextApiConfig {
   enabled: boolean;
-  provider: 'openai_compatible' | 'gemini' | 'claude' | 'deepseek';
+  provider: 'openai_compatible' | 'gemini' | 'claude' | 'deepseek' | 'local_codex';
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -1616,7 +1616,7 @@ export interface ComfyUIWorkflowPreset {
 
 export interface ImageApiConfig {
   enabled: boolean;
-  backend: 'openai' | 'sd_webui' | 'comfyui' | 'novelai' | 'runninghub';
+  backend: 'openai' | 'sd_webui' | 'comfyui' | 'novelai' | 'runninghub' | 'local_codex';
   baseUrl: string;
   apiKey: string;
   model: string;

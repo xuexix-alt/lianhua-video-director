@@ -2,6 +2,7 @@
 
 interface Window {
   lianhuaDesktop?: {
+    requestLocalCodex?: (payload: import('./localCodex').LocalCodexRequest) => Promise<import('./localCodex').LocalCodexResult>;
     rhtvRequest: import('./videoGenerationTypes').VideoGenerationDesktop['videoRequest'];
     rhtvDownload: import('./videoGenerationTypes').VideoGenerationDesktop['downloadGeneratedMedia'];
     rhtvControl: (request: import('./rhtvBridge').RhTvControlRequest) => Promise<import('./rhtvBridge').RhTvBridgeStatus>;

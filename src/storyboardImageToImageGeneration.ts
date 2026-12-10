@@ -1,3 +1,4 @@
+import { hasImageApiAddress, hasTextApiConnection } from './localCodex';
 import type { AppState, ImageGenerationTask, ImageReferenceAssetSnapshot, ReferenceAsset, Storyboard, StoryboardImageToImageSettings } from './types';
 import type { ManagedMediaResult } from './storage';
 import { createId, safeFileName } from './storage';
@@ -76,7 +77,7 @@ const planningSourceIdentity = (project: AppState['project'], board: Storyboard)
 const imagePromptBackendForApi = (
   backend: AppState['settings']['imageApi']['backend'],
 ): Exclude<ImagePromptBackend, 'all'> => (
-  backend === 'sd_webui' ? 'sd-webui' : backend === 'runninghub' ? 'openai' : backend
+  backend === 'sd_webui' ? 'sd-webui' : (backend === 'runninghub' || backend === 'local_codex') ? 'openai' : backend
 );
 
 const directReferenceConversionRule = [
@@ -161,7 +162,7 @@ export const generateDirectStoryboardImages = async (
       const issue = validateRunningHubImageConfig(api, settings.referenceAssetIds.length);
       if (issue) throw new Error(issue);
     }
-    if (!api.enabled || !api.baseUrl.trim() || (api.backend === 'openai' && !api.model.trim())) {
+    if (!api.enabled || !hasImageApiAddress(api) || (api.backend === 'openai' && !api.model.trim())) {
       throw new Error('请先配置并启用可用的生图 API。');
     }
     assertDirectStoryboardImageApiSupport(api, settings.referenceAssetIds.length);
@@ -243,11 +244,11 @@ export const generateDirectStoryboardImages = async (
       const detail = error instanceof Error ? error.message : String(error || '未知错误');
       throw new Error(`分镜图生图规则解析失败：${detail}`);
     }
-    if (requested.count !== undefined && (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim())) {
+    if (requested.count !== undefined && (!textApi.enabled || !hasTextApiConnection(textApi))) {
       failureDetail = { stage: 'image-frame-plan', context: textErrorContext };
       throw new Error('自定义分镜图片数量需要已配置的文本 API 规划原剧情中的静帧；参考图仍直接提交生图接口，不会用于图片转文字。');
     }
-    if (directPromptConversion && (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim())) {
+    if (directPromptConversion && (!textApi.enabled || !hasTextApiConnection(textApi))) {
       failureDetail = { stage: 'image-prompt-convert', context: textErrorContext };
       throw new Error('分镜图生图必须先由文本模型按所选生图规则和分类预设转换成最终图片提示词；请先启用并配置文本 API，本次没有调用图像模型。');
     }

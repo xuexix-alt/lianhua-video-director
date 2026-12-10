@@ -158,6 +158,7 @@ export const resolveImageResolutionCapabilities = (input: ImageResolutionConfigI
     try { runningHubImageTierParameters(workflow!, tier); return true; } catch { return false; }
   }) : megapixelSize ? [...TIERS]
     : config.backend === 'runninghub' && runningHubImageDimensionOverrideIssue(input, 'tier') ? []
+    : config.backend === 'local_codex' ? ['1K' as const]
     : Array.isArray(declared) ? nativeTiers.filter((tier) => declared.includes(tier))
     : localBackend ? ['1K' as const] : nativeTiers;
   const official = protocol === 'gemini' && /^gemini-(?:3|3\.1)-(?:pro|flash)-image(?:-preview)?$/u.test(model)
@@ -165,7 +166,9 @@ export const resolveImageResolutionCapabilities = (input: ImageResolutionConfigI
     || protocol === 'openai-images' && model === 'gpt-image-2'
     || protocol === 'openai-images' && /^gpt-image-1(?:\.5|-mini)?$/u.test(model);
   const verified = profile !== 'pixel-long-edge' && Boolean(official);
-  const note = config.backend === 'runninghub'
+  const note = config.backend === 'local_codex'
+    ? '按 1K 档位请求图片，实际像素由 Codex 生图工具返回。'
+    : config.backend === 'runninghub'
     ? megapixelSize ? '分辨率按已绑定的百万像素字段原值提交，不换算为 K；画面比例写入已绑定的比例字段。显示像素为估算，实际尺寸以工作流返回为准。'
       : cloudTiers ? '档位通过已绑定的云端分辨率字段提交；比例通过已绑定的比例字段提交，未绑定时由工作流决定。显示像素为估算，实际尺寸以工作流返回为准。'
       : supportedTiers.length ? `按长边1024/2048/4096及${step}像素步长映射到已绑定的云端宽高字段；档位仅作像素映射，实际支持范围由所选工作流决定。`

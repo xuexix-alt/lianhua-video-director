@@ -64,6 +64,12 @@ npm run desktop:dev
 
 构建前端使用 `npm run build`。本地视频处理和 Windows 打包还需按[媒体工具说明](build/media-tools/README.md)准备 FFmpeg / FFprobe。
 
+### 本机 Codex
+
+Windows 桌面版可以在「API 设置」的图片、文本和视觉面板分别选择「本机 Codex」。先安装 Codex 并通过 `codex login` 登录 ChatGPT，再启用对应接口。可点「获取模型」选择账号支持的模型，留空时由本机模型列表选择默认项。三类接口都使用 Codex 的在线服务和当前登录额度。
+
+图片后端支持文生图和参考图编辑，请求尺寸作为提示词的一部分传给生图工具，素材保存实际返回的像素。文本和视觉接收会话的最终正文。API 地址、密钥、温度和最大输出 Token 适用于各自的 HTTP 后端。
+
 ## 文档与项目结构
 
 | 入口 | 内容 |

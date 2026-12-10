@@ -1,3 +1,4 @@
+import { hasImageApiAddress, hasTextApiConnection } from "./localCodex";
 import { updateVideoDirectorChapterDraft, withCurrentVideoDirectorDrafts } from './videoDirectorState';
 import { askChapterEntityResolutions, applyChapterEntityResolutions } from "./components/ChapterEntityConflictDialog";
 import { chapterContentForEntity } from "./chapters";
@@ -717,14 +718,14 @@ const imagePromptAssetKindLabels: Record<ImagePromptAssetKind, string> = {
 const imagePromptBackendForApi = (
   backend: AppState["settings"]["imageApi"]["backend"],
 ): Exclude<ImagePromptBackend, "all"> => (
-  backend === "sd_webui" ? "sd-webui" : backend === "runninghub" ? "openai" : backend
+  backend === "sd_webui" ? "sd-webui" : (backend === "runninghub" || backend === "local_codex") ? "openai" : backend
 );
 
 const imagePromptModelForApi = (api: ImageApiConfig): string => api.backend === "runninghub"
   ? selectedRunningHubImageWorkflow(api)?.name || ""
   : api.model;
 
-type ImageSettingsBackend = "openai" | "sd_webui" | "comfyui" | "novelai" | "runninghub";
+type ImageSettingsBackend = ImageApiConfig["backend"];
 
 const imageSettingsBackendKey = (
   backend: ImagePromptBackend,
@@ -739,7 +740,7 @@ const imageSettingsBackendKey = (
 const imageRuleBackendFromSettings = (
   backend: ImageSettingsBackend,
 ): Exclude<ImagePromptBackend, "all"> => (
-  backend === "sd_webui" ? "sd-webui" : backend === "runninghub" ? "openai" : backend
+  backend === "sd_webui" ? "sd-webui" : (backend === "runninghub" || backend === "local_codex") ? "openai" : backend
 );
 
 const converterSupportsWorkflow = (
@@ -4762,8 +4763,7 @@ export default function App() {
     };
     const textApiConfigured = Boolean(
       planningState.settings.textApi.enabled
-      && planningState.settings.textApi.baseUrl.trim()
-      && planningState.settings.textApi.model.trim(),
+      && hasTextApiConnection(planningState.settings.textApi),
     );
     const requestPacing = { ...storyPacing };
     const requestSegmentDurationSec = resolveSequenceSegmentDuration(
@@ -5436,8 +5436,7 @@ export default function App() {
     const segmentationRequestIsStale = () => segmentationStateIsStale(stateRef.current);
     const textApiConfigured = Boolean(
       current.settings.textApi.enabled
-      && current.settings.textApi.baseUrl.trim()
-      && current.settings.textApi.model.trim()
+      && hasTextApiConnection(current.settings.textApi)
     );
     if (!textApiConfigured) {
       notify("AI 分段需要文本 API。请在 API 设置中启用文本模型并填写地址、模型后重试；不会使用本地切点代替 AI 分段。", "error");
@@ -6768,7 +6767,7 @@ export default function App() {
     const key = `${source.project.id}:${chapterId}:${referenceId}`;
     if (storyReferenceRecognitionControllersRef.current.has(key)) return;
     const config = textApiForProject(source.settings.visionApi, source.project, { chapterId, connectionName: "视觉 API" });
-    if (!config.enabled || !config.vision || !config.baseUrl.trim() || !config.model.trim()) {
+    if (!config.enabled || !config.vision || !hasTextApiConnection(config)) {
       notify("AI识图需要启用并配置支持图片输入的识图 API。", "error"); setView("settings"); return;
     }
     const controller = new AbortController();
@@ -6832,7 +6831,7 @@ export default function App() {
       notify("请先完成普通人物、场景参考图的 AI 识图，再与漫画一起生成剧情。", "error"); return;
     }
     const config = textApiForProject(source.settings.visionApi, source.project, { chapterId, connectionName: "视觉 API" });
-    if (!config.enabled || !config.vision || !config.baseUrl.trim() || !config.model.trim()) {
+    if (!config.enabled || !config.vision || !hasTextApiConnection(config)) {
       notify("漫画识别需要启用并配置支持多图输入的识图 API。", "error"); setView("settings"); return;
     }
     const operation = { controller: new AbortController(), projectId: source.project.id, chapterId, epoch: workspaceEpochRef.current };
@@ -7763,8 +7762,7 @@ export default function App() {
         !masterBoardForSegment
         && directorWorkflow !== "grid" &&
         state.settings.textApi.enabled &&
-        state.settings.textApi.baseUrl.trim() &&
-        state.settings.textApi.model.trim()
+        hasTextApiConnection(state.settings.textApi)
       ) {
         runtimeFailureStage = "storyboard-director";
         try {
@@ -14672,12 +14670,12 @@ function DirectorView(ctx: AppContext) {
     const analysisApi = textApiForProject(hasReferenceImage ? state.settings.visionApi : textApi, state.project, {
       chapterId: directorLookChapterId, connectionName: hasReferenceImage ? "视觉 API" : "文本 API",
     });
-    if (hasReferenceImage && (!analysisApi.enabled || !analysisApi.vision || !analysisApi.baseUrl.trim() || !analysisApi.model.trim())) {
+    if (hasReferenceImage && (!analysisApi.enabled || !analysisApi.vision || !hasTextApiConnection(analysisApi))) {
       notify("参考图分析需要视觉 API。请先在 API 设置中启用视觉模型并填写地址、模型。", "error");
       setView("settings");
       return;
     }
-    if (!hasReferenceImage && (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim())) {
+    if (!hasReferenceImage && (!textApi.enabled || !hasTextApiConnection(textApi))) {
       notify("AI 分析填写需要文本 API。请先在 API 设置中启用文本模型并填写地址、模型。", "error");
       setView("settings");
       return;
@@ -14841,7 +14839,7 @@ function DirectorView(ctx: AppContext) {
       || Boolean(activeComfyWorkflowJson);
     if (
       !imageApi.enabled
-      || !imageApi.baseUrl.trim()
+      || !hasImageApiAddress(imageApi)
       || (imageModelRequired && !imageApi.model.trim())
       || (imageApi.backend === "novelai" && !imageApi.apiKey.trim())
       || !comfyWorkflowReady
@@ -14892,7 +14890,7 @@ function DirectorView(ctx: AppContext) {
       }
     }
     const textApi = textApiForProject(state.settings.textApi, state.project, { board: sourceBoard });
-    if (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim()) {
+    if (!textApi.enabled || !hasTextApiConnection(textApi)) {
       const error = new Error("分镜图片必须先由文本模型转换成最终生图提示词。请先启用并配置文本 API；本次没有调用图像模型。");
       notify(error.message, "error");
       reportRuntimeError("image-preparation", error, imageInputErrorContext);
@@ -19061,7 +19059,9 @@ function ImageWorkbenchView(ctx: AppContext) {
           ? state.project.props
           : [];
   const backendCapability =
-    imageWorkbenchApi.backend === "runninghub"
+    imageWorkbenchApi.backend === "local_codex"
+      ? "本机 Codex 生图与参考图编辑，实际尺寸以返回图片为准"
+      : imageWorkbenchApi.backend === "runninghub"
       ? selectedRunningHubImageWorkflow(imageWorkbenchApi)?.mapping.images.length
         ? "RunningHub 云端生图、明确图片槽参考图上传、任务查询与图片保存"
         : "RunningHub 云端文生图；当前应用没有参考图片槽，不能提交参考图"
@@ -19072,7 +19072,7 @@ function ImageWorkbenchView(ctx: AppContext) {
         : imageWorkbenchApi.backend === "comfyui"
           ? "API Workflow 文生图、真实参考图上传与 LoadImage/IPAdapter 链路、任务轮询取图"
           : "NovelAI 原生 NAI 标签生图与负面提示词；当前不接收参考图像素";
-  const supportsReferenceImageInput = (imageWorkbenchApi.backend === "runninghub" && Boolean(selectedRunningHubImageWorkflow(imageWorkbenchApi)?.mapping.images.length)) || ["openai", "sd_webui", "comfyui"].includes(
+  const supportsReferenceImageInput = (imageWorkbenchApi.backend === "runninghub" && Boolean(selectedRunningHubImageWorkflow(imageWorkbenchApi)?.mapping.images.length)) || ["openai", "local_codex", "sd_webui", "comfyui"].includes(
     imageWorkbenchApi.backend,
   );
   const privateVariantSelected = imageGenerationMode === "private"
@@ -19735,7 +19735,7 @@ function ImageWorkbenchView(ctx: AppContext) {
   const completeAssetDetails = async () => {
     if (autofillBusy || activeAutofillTaskIdRef.current) return;
     const textApi = textApiForProject(state.settings.textApi, state.project);
-    if (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim()) {
+    if (!textApi.enabled || !hasTextApiConnection(textApi)) {
       notify("请先在 API 设置中启用并填写文本模型 API 地址和模型名称。", "error");
       setView("settings");
       return;
@@ -20531,8 +20531,7 @@ function ImageWorkbenchView(ctx: AppContext) {
       : baseName;
     if (
       !requestedTextApi.enabled
-      || !requestedTextApi.baseUrl.trim()
-      || !requestedTextApi.model.trim()
+      || !hasTextApiConnection(requestedTextApi)
     ) {
       notify("最终生图提示词必须先由文本 AI 转换。请先启用并配置文本 API；本次没有创建资产，也没有调用图像模型。", "error");
       setView("settings");
@@ -20549,7 +20548,7 @@ function ImageWorkbenchView(ctx: AppContext) {
     if (
       requestedImageApi.enabled
       && (
-        !requestedImageApi.baseUrl.trim()
+        !hasImageApiAddress(requestedImageApi)
         || (imageModelRequired && !requestedImageApi.model.trim())
         || (requestedImageApi.backend === "novelai" && !requestedImageApi.apiKey.trim())
         || !comfyWorkflowReady
@@ -21034,7 +21033,7 @@ function ImageWorkbenchView(ctx: AppContext) {
       );
     if (
       !imageApi.enabled
-      || !imageApi.baseUrl.trim()
+      || !hasImageApiAddress(imageApi)
       || (imageModelRequired && !imageApi.model.trim())
       || (imageApi.backend === "novelai" && !imageApi.apiKey.trim())
       || !comfyWorkflowReady
@@ -21051,7 +21050,7 @@ function ImageWorkbenchView(ctx: AppContext) {
       return;
     }
     const textApi = textApiForProject(state.settings.textApi, state.project, { board: sourceBoard });
-    if (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim()) {
+    if (!textApi.enabled || !hasTextApiConnection(textApi)) {
       notify("分镜图片必须先由文本模型转换成最终生图提示词。请先配置文本 API。", "error");
       setView("settings");
       return;
@@ -25314,7 +25313,7 @@ async function regenerateImageTask(ctx: AppContext, requestedTask: ImageGenerati
     const issue = validateRunningHubImageConfig(imageApi, originalTask.referenceAssetIds?.length || 0);
     if (issue) { notify(issue, "error"); storyboardImageBatchLifecycle.finish(lease); setView("settings"); return; }
   }
-  if (!imageApi.enabled || !imageApi.baseUrl.trim()
+  if (!imageApi.enabled || !hasImageApiAddress(imageApi)
     || ((imageApi.backend === "openai" || imageApi.backend === "novelai") && !imageApi.model.trim())) {
     notify("请先启用并配置图像 API，再重新生图。", "error");
     storyboardImageBatchLifecycle.finish(lease);
@@ -25386,7 +25385,7 @@ async function regenerateImageTask(ctx: AppContext, requestedTask: ImageGenerati
     const requiresPromptConversion = privateRegeneration || landscapeRepair || !effectiveTask.prompt.trim();
     if (requiresPromptConversion) {
       if (!source.conversionSource.trim()) throw new Error("该旧任务没有保存可恢复的生图资料，请返回工作台重新创建任务。");
-      if (!textApi.enabled || !textApi.baseUrl.trim() || !textApi.model.trim()) throw new Error("此任务尚未生成最终提示词，请先配置文本 API 后重试。");
+      if (!textApi.enabled || !hasTextApiConnection(textApi)) throw new Error("此任务尚未生成最终提示词，请先配置文本 API 后重试。");
       if (privateRegeneration || landscapeRepair || !source.converterSystemPrompt || !effectiveTask.imagePromptFormat) {
         const selection = resolveImagePromptSelection({
           backend: imagePromptBackendForApi(imageApi.backend), model: imagePromptModelForApi(imageApi), assetKind: promptKind,
@@ -27137,6 +27136,12 @@ function SettingsView(ctx: AppContext) {
       </Button>
     </div>
   );
+  const localCodexAvailable = Boolean(window.lianhuaDesktop?.requestLocalCodex);
+  const localCodexText = settings.textApi.provider === "local_codex";
+  const localCodexVision = settings.visionApi.provider === "local_codex";
+  const localCodexImage = settings.imageApi.backend === "local_codex";
+  const codexConnectionNote = <div className="hint-box">使用本机 Codex 的 ChatGPT 登录。模型留空时使用当前登录可用的默认模型。</div>;
+  const canListImageModels = localCodexImage || (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
   const testConnection = async () => {
     setTesting(true);
     try {
@@ -27151,7 +27156,7 @@ function SettingsView(ctx: AppContext) {
   const handleFetchModels = async (target: "text" | "vision" | "image") => {
     if (modelFetchInFlightRef.current) return;
     const currentSettings = ctx.getCurrentState().settings;
-    if (target === "image" && currentSettings.imageApi.backend !== "openai") {
+    if (target === "image" && !["openai", "local_codex"].includes(currentSettings.imageApi.backend)) {
       notify(
         "当前图像后端不提供 OpenAI 模型列表，请直接填写模型或工作流名称。",
       );
@@ -27163,7 +27168,7 @@ function SettingsView(ctx: AppContext) {
         : target === "vision"
           ? currentSettings.visionApi
           : {
-              provider: "openai_compatible" as const,
+              provider: currentSettings.imageApi.backend === "local_codex" ? "local_codex" as const : "openai_compatible" as const,
               baseUrl: currentSettings.imageApi.baseUrl,
               apiKey: currentSettings.imageApi.apiKey,
             };
@@ -27171,7 +27176,7 @@ function SettingsView(ctx: AppContext) {
     modelFetchInFlightRef.current = true;
     setLoadingModels(target);
     try {
-      const models = await fetchAvailableModels(config);
+      const models = await fetchAvailableModels(config, target === "vision");
       if (sourceKey !== modelConnectionKey(target, ctx.getCurrentState().settings)) {
         notify("API 配置已改变，本次旧模型列表已忽略，请重新获取。");
         return;
@@ -27460,7 +27465,7 @@ function SettingsView(ctx: AppContext) {
               <Brain size={19} color="var(--pink)" />
             </div>
             {renderProfileTools("text")}
-            {renderCredentialFill("text")}
+            {!localCodexText && renderCredentialFill("text")}
             <label className="check-row">
               <input
                 type="checkbox"
@@ -27479,10 +27484,12 @@ function SettingsView(ctx: AppContext) {
                     patchText({
                       provider: event.target
                         .value as AppState["settings"]["textApi"]["provider"],
+                      ...(event.target.value === "local_codex" ? { model: "" } : {}),
                     })
                   }
                 >
                   <option value="openai_compatible">OpenAI 兼容</option>
+                  <option value="local_codex" disabled={!localCodexAvailable}>本机 Codex</option>
                   <option value="deepseek">DeepSeek</option>
                   <option value="gemini">Gemini 兼容</option>
                   <option value="claude">Claude</option>
@@ -27503,6 +27510,7 @@ function SettingsView(ctx: AppContext) {
                 </div>
               </Field>
             </div>
+            {localCodexText ? codexConnectionNote : <>
             <div className="api-fields-two">
               <Field
                 label="API 地址"
@@ -27543,6 +27551,7 @@ function SettingsView(ctx: AppContext) {
                 />
               </Field>
             </div>
+            </>}
             <div className="api-card-actions">
               <Button
                 small
@@ -27574,7 +27583,7 @@ function SettingsView(ctx: AppContext) {
               <Eye size={19} color="var(--cyan)" />
             </div>
             {renderProfileTools("vision")}
-            {renderCredentialFill("vision")}
+            {!localCodexVision && renderCredentialFill("vision")}
             <label className="check-row">
               <input
                 type="checkbox"
@@ -27593,10 +27602,12 @@ function SettingsView(ctx: AppContext) {
                     patchVision({
                       provider: event.target
                         .value as AppState["settings"]["visionApi"]["provider"],
+                      ...(event.target.value === "local_codex" ? { model: "", vision: true } : {}),
                     })
                   }
                 >
                   <option value="openai_compatible">OpenAI 兼容</option>
+                  <option value="local_codex" disabled={!localCodexAvailable}>本机 Codex</option>
                   <option value="gemini">Gemini 兼容</option>
                   <option value="claude">Claude</option>
                   <option value="deepseek">DeepSeek 兼容</option>
@@ -27617,7 +27628,7 @@ function SettingsView(ctx: AppContext) {
                 </div>
               </Field>
             </div>
-            <div className="api-fields-two">
+            {localCodexVision ? codexConnectionNote : <div className="api-fields-two">
               <Field label="API 地址">
                 <input
                   value={settings.visionApi.baseUrl}
@@ -27636,7 +27647,7 @@ function SettingsView(ctx: AppContext) {
                   }
                 />
               </Field>
-            </div>
+            </div>}
             <div className="hint-box">
               未配置视觉 API
               时，仍可上传参考图并手动填写视觉锚点，只是不自动读取图片内容。
@@ -27673,7 +27684,7 @@ function SettingsView(ctx: AppContext) {
               </label>
             </div>
             {renderProfileTools("image")}
-            {settings.imageApi.backend !== "comfyui" && renderCredentialFill("image")}
+            {settings.imageApi.backend !== "comfyui" && !localCodexImage && renderCredentialFill("image")}
             <div className="image-api-form">
               <section className="image-api-section image-api-connection" aria-labelledby="image-api-connection-heading">
                 <h3 id="image-api-connection-heading">接口连接</h3>
@@ -27689,16 +27700,19 @@ function SettingsView(ctx: AppContext) {
                         imageSupportedResolutions: undefined,
                         imagePixelStep: undefined,
                         ...(event.target.value === "runninghub" ? { baseUrl: "https://www.runninghub.ai", model: "" } : {}),
+                        ...(event.target.value === "local_codex" ? { model: "" } : {}),
                       })
                     }
                   >
                     <option value="openai">OpenAI 兼容</option>
+                    <option value="local_codex" disabled={!localCodexAvailable}>本机 Codex</option>
                     <option value="sd_webui">Stable Diffusion WebUI</option>
                     <option value="comfyui">ComfyUI</option>
                     <option value="runninghub">RunningHub 云端图片</option>
                     <option value="novelai">NovelAI</option>
                   </select>
                 </Field>
+                {localCodexImage ? codexConnectionNote : <>
                 <Field label={settings.imageApi.backend === "comfyui" ? "ComfyUI API 根地址" : settings.imageApi.backend === "runninghub" ? "RunningHub API 根地址" : "API 地址"}>
                   <input
                     value={settings.imageApi.baseUrl}
@@ -27717,10 +27731,11 @@ function SettingsView(ctx: AppContext) {
                     onChange={(event) => patchImage({ apiKey: event.target.value })}
                   />
                 </Field>
+                </>}
               </section>
               <section className="image-api-section image-api-generation" aria-labelledby="image-api-generation-heading">
                 <h3 id="image-api-generation-heading">模型与输出</h3>
-                {settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label="模型 / 工作流">
+                {settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label={localCodexImage ? "负责调用生图的 Codex 模型" : "模型 / 工作流"}>
                   <div className="model-control">
                     <input
                       value={settings.imageApi.model}
@@ -27728,21 +27743,21 @@ function SettingsView(ctx: AppContext) {
                         patchImage({ model: event.target.value })
                       }
                       placeholder={
-                        settings.imageApi.backend === "sd_webui"
+                        localCodexImage ? "留空使用 Codex 默认模型" : settings.imageApi.backend === "sd_webui"
                           ? "SD WebUI 可留空"
                           : "可手动输入或获取列表"
                       }
                     />
                     <Button small className="model-picker-trigger" icon={<ChevronDown size={13} />}
                       title={`选择图像模型（${modelsFor("image").length} 个）`}
-                      disabled={!modelsFor("image").length || loadingModels !== null || settings.imageApi.backend !== "openai" || imageProtocolDecision.protocol === "gemini"}
+                      disabled={!modelsFor("image").length || loadingModels !== null || !canListImageModels}
                       onClick={() => openModelPicker("image")} />
                     <Button
                       small
                       icon={<RefreshCw size={13} />}
                       disabled={
                         loadingModels !== null ||
-                        settings.imageApi.backend !== "openai" || imageProtocolDecision.protocol === "gemini"
+                        !canListImageModels
                       }
                       onClick={() => handleFetchModels("image")}
                     >
@@ -27781,6 +27796,7 @@ function SettingsView(ctx: AppContext) {
                   </Field>
                 </div>
               )}
+              {localCodexImage ? <div className="field-hint">尺寸随提示词传给 Codex。生图工具返回的实际像素可能不同。</div> : <>
               <Field label="已确认的模型／工作流原生生图档位">
                 <div className="image-api-resolution-row">
                   <div className="image-api-resolution-options">
@@ -27805,6 +27821,7 @@ function SettingsView(ctx: AppContext) {
                   value={settings.imageApi.imagePixelStep ?? (settings.imageApi.backend === "novelai" ? 64 : 8)}
                   onChange={(event) => patchImage({ imagePixelStep: Number(event.target.value) })} />
               </Field>}
+              </>}
               {settings.imageApi.backend === "runninghub" ? (
                   <RunningHubImageSettings config={settings.imageApi} onChange={patchImage} />
               ) : settings.imageApi.backend === "comfyui" ? (

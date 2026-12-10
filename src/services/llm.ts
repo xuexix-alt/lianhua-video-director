@@ -1,3 +1,4 @@
+import { hasTextApiConnection, requestLocalCodex } from '../localCodex';
 import type {
   AiSequenceSegmentPlan,
   AiSequenceSegmentationPlan,
@@ -1006,8 +1007,10 @@ const parseModelIds = (payload: any): string[] => {
 };
 
 export const fetchAvailableModels = async (
-  config: Pick<TextApiConfig, 'provider' | 'baseUrl' | 'apiKey'>
+  config: Pick<TextApiConfig, 'provider' | 'baseUrl' | 'apiKey'>,
+  vision = false,
 ): Promise<string[]> => {
+  if (config.provider === 'local_codex') return (await requestLocalCodex<'models'>({ kind: 'models', vision })).models;
   if (!config.baseUrl.trim()) throw new Error('请先填写 API 地址');
   const isClaude = config.provider === 'claude' || /anthropic/i.test(config.baseUrl);
   const headers: Record<string, string> = { Accept: 'application/json' };
@@ -1134,8 +1137,8 @@ export const requestTextModel = async (
   }
 ): Promise<string> => {
   if (!config.enabled) throw new Error('文本模型接口未启用');
-  if (!config.baseUrl.trim() || !config.model.trim()) throw new Error('请先填写文本模型 API 地址和模型名称');
-  const isClaude = isClaudeConfig(config);
+  if (!hasTextApiConnection(config)) throw new Error('请先填写文本模型 API 地址和模型名称');
+  const isClaude = config.provider !== 'local_codex' && isClaudeConfig(config);
   const endpoint = isClaude ? resolveClaudeEndpoint(config) : resolveEndpoint(config);
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.apiKey.trim()) {
@@ -1178,6 +1181,27 @@ export const requestTextModel = async (
   const systemPromptLayers = framed.systemLayers;
   const finalUserPrompt = [framed.userPrompt, framed.finalInstruction].filter(Boolean).join('\n\n');
   const referenceImages = textModelReferenceImages(options?.referenceImages);
+  if (config.provider === 'local_codex') {
+    const usageRequest = signal?.aborted ? undefined : beginTextApiRequest(config);
+    let status: TextApiUsageRecord['status'] = 'succeeded';
+    try {
+      const response = await requestLocalCodex<'text'>({
+        kind: 'text', model: config.model,
+        system: [...systemPromptLayers, ...(options?.jsonObject ? ['只返回一个 JSON 对象，不带 Markdown。'] : [])].join('\n\n'),
+        prompt: finalUserPrompt, images: referenceImages.map(image => image.dataUrl),
+        imageDetail: options?.imageDetail, outputSchema: options?.jsonSchema?.schema,
+      }, signal);
+      if (response.usage) recordTextApiResponse(usageRequest, { usage: response.usage, model: config.model }, false);
+      const text = response.text.trim();
+      if (!text) throw new TextModelResponseError('empty_content', '本机 Codex 没有返回正文。');
+      return text;
+    } catch (error) {
+      status = error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed';
+      throw error;
+    } finally {
+      finishTextApiRequest(usageRequest, status);
+    }
+  }
   const userContent = referenceImages.length
     ? [
         { type: 'text', text: finalUserPrompt },
@@ -4704,7 +4728,7 @@ export const requestDirectorLookAutofill = async (
   const hasReferenceImage = referenceImages.length > 0;
   if (hasReferenceImage) {
     if (signal?.aborted) throw createAbortError();
-    if (!config.enabled || !config.vision || !config.baseUrl.trim() || !config.model.trim()) {
+    if (!config.enabled || !config.vision || !hasTextApiConnection(config)) {
       throw new Error('风格参考图分析需要启用并配置支持图片输入的视觉 API。');
     }
   }
@@ -6383,7 +6407,7 @@ export const requestImagePromptReverse = async (
   config = withTextApiUsageContext(config, {}, "image-prompt-reverse");
   if (signal?.aborted) throw createAbortError();
   if (!config.enabled || !config.vision) throw new Error('请先配置并启用支持图片输入的视觉 API。');
-  if (!config.baseUrl.trim() || !config.model.trim()) throw new Error('请先填写视觉 API 地址和模型名称。');
+  if (!hasTextApiConnection(config)) throw new Error('请先填写视觉 API 地址和模型名称。');
   if (!Number.isFinite(config.maxTokens) || config.maxTokens < 1) throw new Error('视觉 API 最大输出额度无效，请在 API 设置中填写正整数。');
   const image = normalizeReferenceImageDataUrl(dataUrl);
   // Respect the configured model/provider allowance. Raising an unknown proxy
@@ -6446,7 +6470,7 @@ export const requestComicSourceAnalysis = async (
   config = withTextApiUsageContext(config, {}, "comic-source-analysis");
   if (signal?.aborted) throw createAbortError();
   if (!config.enabled || !config.vision) throw new Error('请先配置并启用支持图片输入的视觉 API。');
-  if (!config.baseUrl.trim() || !config.model.trim()) throw new Error('请先填写视觉 API 地址和模型名称。');
+  if (!hasTextApiConnection(config)) throw new Error('请先填写视觉 API 地址和模型名称。');
   if (!Number.isFinite(config.maxTokens) || config.maxTokens < 1) throw new Error('视觉 API 最大输出额度无效。');
   if (!Array.isArray(pages) || !pages.length) throw new Error('请先添加要识别的漫画原页。');
   if (!['rtl', 'ltr', 'vertical'].includes(settings.readingDirection)
@@ -6481,7 +6505,7 @@ export const requestStoryReferenceVisionAnalysis = async (
   config = withTextApiUsageContext(config, {}, "story-reference-analysis");
   if (signal?.aborted) throw createAbortError();
   if (!config.enabled) throw new Error('视觉分析接口未启用');
-  if (!config.baseUrl.trim() || !config.model.trim()) throw new Error('请先填写视觉 API 地址和模型名称');
+  if (!hasTextApiConnection(config)) throw new Error('请先填写视觉 API 地址和模型名称');
   const image = normalizeReferenceImageDataUrl(dataUrl);
   const systemPrompt = [
       '你是影视剧情创作的整张参考图资料分析器。本次只有一张图片，只识别这一张图，返回一个完整严格 JSON 对象，不要 Markdown 或解释。',
@@ -6541,7 +6565,7 @@ export const requestVisionAnalysis = async (
   dataUrl: string
 ): Promise<VisionAnalysisResult> => {
   if (!config.enabled) throw new Error('视觉分析接口未启用');
-  if (!config.baseUrl.trim() || !config.model.trim()) throw new Error('请先填写视觉 API 地址和模型名称');
+  if (!hasTextApiConnection(config)) throw new Error('请先填写视觉 API 地址和模型名称');
   if (!dataUrl.startsWith('data:image/')) throw new Error('请先上传本地参考图');
   const isClaude = isClaudeConfig(config);
   const endpoint = isClaude ? resolveClaudeEndpoint(config) : resolveEndpoint(config);
@@ -6587,7 +6611,19 @@ export const requestVisionAnalysis = async (
           { role: 'user', content: [{ type: 'text', text: instruction }, { type: 'image_url', image_url: { url: dataUrl } }] },
         ]
       };
-  const usageRequest = beginTextApiRequest(withTextApiUsageContext(config, {}, 'vision-analysis'));
+  const expectedFieldKeys = kind === 'character'
+    ? ['name', 'gender', 'appearance', 'outfit', 'props', 'personality', 'age', 'apparentAge', 'actualAge', 'height', 'race', 'morphology', 'bodyPlan', 'motion', 'anchor']
+    : kind === 'location'
+      ? ['name', 'description', 'weather', 'lighting', 'palette', 'fixedProps', 'anchor']
+      : kind === 'prop'
+        ? ['name', 'category', 'material', 'appearance', 'effect', 'stateRules']
+        : ['story', 'style', 'anchor', 'states'];
+  const usageConfig = withTextApiUsageContext(config, {}, 'vision-analysis');
+  if (config.provider === 'local_codex') {
+    const text = await requestTextModel(usageConfig, visionSystemPrompt, instruction, undefined, { referenceImages: [dataUrl], jsonObject: true });
+    return parseVisionAnalysis(text, kind, expectedFieldKeys);
+  }
+  const usageRequest = beginTextApiRequest(usageConfig);
   let usageStatus: TextApiUsageRecord['status'] = 'succeeded';
   try {
   const result = await requestHttp(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
@@ -6598,13 +6634,16 @@ export const requestVisionAnalysis = async (
   const text = isClaude
     ? (Array.isArray(payload?.content) ? payload.content.map((item: any) => item?.text || '').join('').trim() : '')
     : extractText(payload);
-  const expectedFieldKeys = kind === 'character'
-    ? ['name', 'gender', 'appearance', 'outfit', 'props', 'personality', 'age', 'apparentAge', 'actualAge', 'height', 'race', 'morphology', 'bodyPlan', 'motion', 'anchor']
-    : kind === 'location'
-      ? ['name', 'description', 'weather', 'lighting', 'palette', 'fixedProps', 'anchor']
-      : kind === 'prop'
-        ? ['name', 'category', 'material', 'appearance', 'effect', 'stateRules']
-        : ['story', 'style', 'anchor', 'states'];
+  return parseVisionAnalysis(text, kind, expectedFieldKeys);
+  } catch (error) {
+    usageStatus = error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed';
+    throw error;
+  } finally {
+    finishTextApiRequest(usageRequest, usageStatus);
+  }
+};
+
+const parseVisionAnalysis = (text: string, kind: 'character' | 'location' | 'prop' | 'grid', expectedFieldKeys: string[]): VisionAnalysisResult => {
   const source = parseModelJsonObject(
     text,
     '视觉资料',
@@ -6645,12 +6684,6 @@ export const requestVisionAnalysis = async (
   }
   gridStates.sort((left, right) => left.index - right.index);
   return { fields, gridStates };
-  } catch (error) {
-    usageStatus = error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed';
-    throw error;
-  } finally {
-    finishTextApiRequest(usageRequest, usageStatus);
-  }
 };
 
 type ImageGenerationResult = { url?: string; dataUrl?: string; raw?: string };
@@ -7264,6 +7297,13 @@ const requestImageModelOnce = async (config: ImageApiConfig, input: string | Ima
   const width = plan?.expected.width ?? (Number.isFinite(options.width) && (options.width || 0) >= 64 ? Math.round(options.width as number) : 1024);
   const height = plan?.expected.height ?? (Number.isFinite(options.height) && (options.height || 0) >= 64 ? Math.round(options.height as number) : 1024);
   if (!config.enabled) throw new Error('图像生成接口未启用');
+  if (config.backend === 'local_codex') {
+    await onStart?.();
+    const response = await requestLocalCodex<'image'>({
+      kind: 'image', model: config.model, prompt, width, height, images: normalizedReferenceImages(options),
+    }, options.signal);
+    return { dataUrl: normalizeGeneratedImageData(response.dataUrl) };
+  }
   if (!config.baseUrl.trim()) throw new Error('请先填写图像 API 地址');
   if ((config.backend === 'openai' || config.backend === 'novelai') && !config.model.trim()) throw new Error('请先填写图像模型名称');
   if (config.backend === 'runninghub') {

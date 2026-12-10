@@ -1,3 +1,4 @@
+import { hasImageApiAddress, hasTextApiConnection } from './localCodex';
 import type { AppState, CustomImageInput, ImageApiConfig, ImageGenerationTask, ImageReferenceAssetSnapshot, ReferenceAsset, TextApiConfig } from './types';
 import type { ManagedMediaResult } from './storage';
 import { createId, safeFileName } from './storage';
@@ -73,13 +74,13 @@ const validateImageApi = (api: ImageApiConfig, referenceCount: number) => {
     if (issue) throw new Error(issue);
     return;
   }
-  if (!api.enabled || !api.baseUrl.trim() || ['openai', 'novelai'].includes(api.backend) && !api.model.trim()) {
+  if (!api.enabled || !hasImageApiAddress(api) || ['openai', 'novelai'].includes(api.backend) && !api.model.trim()) {
     throw new Error('请先配置并启用生图 API。');
   }
   if (referenceCount) assertDirectStoryboardImageApiSupport(api, referenceCount);
 };
 const validateTextApi = (api: TextApiConfig) => {
-  if (!api.enabled || !api.baseUrl.trim() || !api.model.trim()) throw new Error('使用规则转换需要已配置并启用的文本 API；本次未提交生图。');
+  if (!api.enabled || !hasTextApiConnection(api)) throw new Error('使用规则转换需要已配置并启用的文本 API；本次未提交生图。');
 };
 const orderedIds = (ids: readonly string[] = []) => Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
 const retryFacts = (task: ImageGenerationTask) => JSON.stringify({

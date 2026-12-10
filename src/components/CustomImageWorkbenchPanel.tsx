@@ -1,3 +1,4 @@
+import { hasTextApiConnection } from '../localCodex';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { BookOpen, Copy, ImagePlus, Library, MessageSquare, RefreshCw, ScanSearch, Send, Square, Trash2, Upload, X } from 'lucide-react';
 import type { AppState, CustomImageDraft, ImageGenerationTask, ImagePromptReverseTask, ReferenceAsset } from '../types';
@@ -64,11 +65,11 @@ export function CustomImageWorkbenchPanel({ state, context, onOpenAssets, onMana
   const configProblem = selection.config.backend === 'runninghub'
     ? validateRunningHubImageConfig(selection.config, draft.referenceAssetIds.length) || '' : '';
   const apiIssue = selection.issue || (!selection.config.enabled ? '请在 API 设置中启用生图接口。' : '') || configProblem;
-  const textIssue = draft.promptMode === 'rules' && (!state.settings.textApi.enabled || !state.settings.textApi.model.trim() || !state.settings.textApi.baseUrl.trim())
+  const textIssue = draft.promptMode === 'rules' && (!state.settings.textApi.enabled || !hasTextApiConnection(state.settings.textApi))
     ? '使用规则转换需要配置并启用文本 API。' : '';
   const issue = apiIssue || resolvedSize.issue || ruleIssue || textIssue;
   const vision = state.settings.visionApi;
-  const reverseIssue = !vision.enabled || !vision.vision || !vision.baseUrl.trim() || !vision.model.trim()
+  const reverseIssue = !vision.enabled || !vision.vision || !hasTextApiConnection(vision)
     ? '请在 API 设置中配置并启用视觉识别 API。' : '';
   const allTasks = state.project.generationTasks.filter((task): task is ImageGenerationTask | ImagePromptReverseTask =>
     task.kind === 'image-prompt-reverse' || task.kind === 'image' && task.assetKind === 'custom')

@@ -1,3 +1,4 @@
+import { hasTextApiConnection } from './localCodex';
 import { requestTextModel } from './services/llm';
 import { VIDEO_TAIL_FRAME_MAX_ATTEMPTS, VideoTailFrameProtocolError, videoTailFrameRetryDecision,
   type VideoTailFrameAiAttempt } from './videoTailFrameRetry';
@@ -107,7 +108,7 @@ const awaitActive = <T>(pending: Promise<T>, signal?: AbortSignal, cancel?: () =
 /** This is configuration/protocol checking, not a local image or story classifier. */
 export const videoTailFrameAiIssue = (config: TextApiConfig): string => {
   if (!config.enabled) return '视觉分析 API 未启用';
-  if (!config.baseUrl.trim() || !config.model.trim()) return '视觉分析 API 地址或模型尚未配置';
+  if (!hasTextApiConnection(config)) return '视觉分析 API 地址或模型尚未配置';
   if (!config.vision) return '当前配置未启用图片输入能力';
   return '';
 };

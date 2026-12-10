@@ -1,3 +1,4 @@
+import { hasTextApiConnection } from './localCodex';
 import { omitCopiedEnglishExamples } from './h3PromptProtocol';
 import { orderTextPromptData } from './textPromptLayout';
 import type {
@@ -180,20 +181,16 @@ export const buildStoryAnalysisRequestIdentity = (
 /** The merged story action stays available offline and upgrades itself to the
  * AI analysis/enrichment pipeline only when the text endpoint is usable. */
 export const canUseStoryAnalysisApi = (
-  config: Pick<AppSettings['textApi'], 'enabled' | 'baseUrl' | 'model'>,
+  config: Pick<AppSettings['textApi'], 'enabled' | 'baseUrl' | 'model'> & Partial<Pick<AppSettings['textApi'], 'provider'>>,
 ): boolean => Boolean(
-  config.enabled
-  && config.baseUrl.trim()
-  && config.model.trim()
+  config.enabled && hasTextApiConnection(config)
 );
 
 /** Final video prompts are an API-converted deliverable, not an offline draft. */
 export const canUseFinalPromptConverter = (
-  config: Pick<AppSettings['textApi'], 'enabled' | 'baseUrl' | 'model'>,
+  config: Pick<AppSettings['textApi'], 'enabled' | 'baseUrl' | 'model'> & Partial<Pick<AppSettings['textApi'], 'provider'>>,
 ): boolean => Boolean(
-  config.enabled
-  && config.baseUrl.trim()
-  && config.model.trim()
+  config.enabled && hasTextApiConnection(config)
 );
 
 /** Build a reusable project asset from a local image selected in the director.

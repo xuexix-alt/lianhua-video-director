@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol, safeStorage, screen, shell, session } = require('electron');
 const fs = require('fs');
+const { requestLocalCodex } = require('./localCodex.cjs');
 const path = require('path');
 const { createHash, randomUUID } = require('crypto');
 const { spawn } = require('child_process');
@@ -2427,6 +2428,15 @@ app.whenReady().then(() => {
         response.headers.get('content-type') || '',
       );
       return { status: response.status, ...encoded };
+    } finally {
+      finishModelRequest(event.sender, requestId, controller);
+    }
+  });
+  handleTrustedIpc('lianhua:local-codex', async (event, payload) => {
+    const requestId = payload?.requestId;
+    const controller = registerModelRequest(event.sender, requestId);
+    try {
+      return await requestLocalCodex(payload, { signal: controller.signal });
     } finally {
       finishModelRequest(event.sender, requestId, controller);
     }

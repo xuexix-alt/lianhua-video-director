@@ -1,3 +1,4 @@
+import { hasTextApiConnection } from './localCodex';
 import type { AppState, ImagePromptReverseTask, ImageReferenceAssetSnapshot, ReferenceAsset, VisionApiConfig } from './types';
 import type { CustomImageGenerationContext } from './customImageGeneration';
 import { applyOwnedProjectUpdate } from './appEffects';
@@ -49,7 +50,7 @@ const patch = (ctx: ImagePromptReverseContext, projectId: string, task: ImagePro
   }));
 };
 const validateVisionApi = (api: VisionApiConfig) => {
-  if (!api.enabled || !api.vision || !api.baseUrl.trim() || !api.model.trim()) {
+  if (!api.enabled || !api.vision || !hasTextApiConnection(api)) {
     throw new Error('图片反推需要已配置并启用、支持图片输入的视觉 API。');
   }
 };
