@@ -87,6 +87,7 @@ contextBridge.exposeInMainWorld('lianhuaDesktop', {
   openExternal: (url) => ipcRenderer.invoke('lianhua:open-external', url),
   request: (payload) => ipcRenderer.invoke('lianhua:http-request', payload),
   requestLocalCodex: (payload) => ipcRenderer.invoke('lianhua:local-codex', payload),
+  requestLocalAntigravity: (payload) => ipcRenderer.invoke('lianhua:local-antigravity', payload),
   onModelResponseChunk: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('lianhua:model-response-chunk', listener);

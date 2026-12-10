@@ -240,8 +240,11 @@ const maskGenerationStructureDiagnostics = (value: string, blanks: (text: string
 const unknownEnglishIndex = (value: string): number => {
   const blanks = (text: string) => ' '.repeat(text.length);
   const technical = /^(?:HTTP|HTTPS|API|AI|NSFW|SFW|NAI|NOVELAI|LLM|GPT|PNG|JPEG|JPG|WEBP|GIF|JSON|BASE64|UTF-8|DNS|TCP|TLS|SSL|URL|URI|IP|GPU|CPU|COMFYUI|WORKFLOW|LOADIMAGE|IPADAPTER|ELECTRON|MINIMAX|SEEDANCE|DEEPSEEK|OPENAI|ASR|MP4|WAV|FLAC|B|KB|MB|GB|TB|KiB|MiB|GiB|TiB|BYTES|ENOSPC|EDQUOT|EACCES|EPERM|EBUSY|EROFS|ENOENT|ENOTDIR|EISDIR|EIO|EMFILE|ENFILE|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|sourceUnits|sourceUnitIds|sourceExcerpt|sourceShotIds|sourceBeatIds|sourceSceneIds|shots|masterShots|startSec|endSec|globalStartSec|globalEndSec|durationSec|boundaryAfterShotId)$/iu;
+  const settingsAware = /本机 Antigravity/u.test(value) ? value
+    .replace(/本机 Antigravity(?: CLI)?|Google 登录|Google 官方 agy|agy acp --login|更新 agy|ACP (?=协议|会话|响应)/gu, blanks)
+    : value;
   const schemaAware = /AI交付|本次交付|交付对象|本轮已声明|本地交付数据校验/u.test(value)
-    ? value.replace(/\b(?:identityBindings|shotMetadata|shotSourceIds|canonicalPrompt|h3Prompt|metadataPatch|characters)\b(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\d+\])*/gu, blanks) : value;
+    ? settingsAware.replace(/\b(?:identityBindings|shotMetadata|shotSourceIds|canonicalPrompt|h3Prompt|metadataPatch|characters)\b(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\d+\])*/gu, blanks) : settingsAware;
   const remaining = maskGenerationStructureDiagnostics(maskSemanticSequenceDiagnostics(schemaAware, blanks), blanks)
     .replace(/（请求编号：[A-Za-z0-9._:-]{1,200}）/gu, blanks)
     .replace(/人物“[^”\r\n]+”的原名或 Subject \/ 声源编号被改变，须保留已确认映射/gu, blanks)

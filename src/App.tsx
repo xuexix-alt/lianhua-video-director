@@ -1,4 +1,4 @@
-import { hasImageApiAddress, hasTextApiConnection } from "./localCodex";
+import { hasImageApiAddress, hasTextApiConnection, isLocalImageBackend, isLocalTextProvider } from "./localCodex";
 import { updateVideoDirectorChapterDraft, withCurrentVideoDirectorDrafts } from './videoDirectorState';
 import { askChapterEntityResolutions, applyChapterEntityResolutions } from "./components/ChapterEntityConflictDialog";
 import { chapterContentForEntity } from "./chapters";
@@ -718,7 +718,7 @@ const imagePromptAssetKindLabels: Record<ImagePromptAssetKind, string> = {
 const imagePromptBackendForApi = (
   backend: AppState["settings"]["imageApi"]["backend"],
 ): Exclude<ImagePromptBackend, "all"> => (
-  backend === "sd_webui" ? "sd-webui" : (backend === "runninghub" || backend === "local_codex") ? "openai" : backend
+  backend === "sd_webui" ? "sd-webui" : (backend === "runninghub" || isLocalImageBackend(backend)) ? "openai" : backend
 );
 
 const imagePromptModelForApi = (api: ImageApiConfig): string => api.backend === "runninghub"
@@ -740,7 +740,7 @@ const imageSettingsBackendKey = (
 const imageRuleBackendFromSettings = (
   backend: ImageSettingsBackend,
 ): Exclude<ImagePromptBackend, "all"> => (
-  backend === "sd_webui" ? "sd-webui" : (backend === "runninghub" || backend === "local_codex") ? "openai" : backend
+  backend === "sd_webui" ? "sd-webui" : (backend === "runninghub" || isLocalImageBackend(backend)) ? "openai" : backend
 );
 
 const converterSupportsWorkflow = (
@@ -19061,6 +19061,8 @@ function ImageWorkbenchView(ctx: AppContext) {
   const backendCapability =
     imageWorkbenchApi.backend === "local_codex"
       ? "本机 Codex 生图与参考图编辑，实际尺寸以返回图片为准"
+      : imageWorkbenchApi.backend === "local_antigravity"
+      ? "使用 Antigravity 账号文生图，可选最多 3 张参考图，实际尺寸以返回图片为准"
       : imageWorkbenchApi.backend === "runninghub"
       ? selectedRunningHubImageWorkflow(imageWorkbenchApi)?.mapping.images.length
         ? "RunningHub 云端生图、明确图片槽参考图上传、任务查询与图片保存"
@@ -19072,7 +19074,7 @@ function ImageWorkbenchView(ctx: AppContext) {
         : imageWorkbenchApi.backend === "comfyui"
           ? "API Workflow 文生图、真实参考图上传与 LoadImage/IPAdapter 链路、任务轮询取图"
           : "NovelAI 原生 NAI 标签生图与负面提示词；当前不接收参考图像素";
-  const supportsReferenceImageInput = (imageWorkbenchApi.backend === "runninghub" && Boolean(selectedRunningHubImageWorkflow(imageWorkbenchApi)?.mapping.images.length)) || ["openai", "local_codex", "sd_webui", "comfyui"].includes(
+  const supportsReferenceImageInput = (imageWorkbenchApi.backend === "runninghub" && Boolean(selectedRunningHubImageWorkflow(imageWorkbenchApi)?.mapping.images.length)) || ["openai", "local_codex", "local_antigravity", "sd_webui", "comfyui"].includes(
     imageWorkbenchApi.backend,
   );
   const privateVariantSelected = imageGenerationMode === "private"
@@ -27137,11 +27139,17 @@ function SettingsView(ctx: AppContext) {
     </div>
   );
   const localCodexAvailable = Boolean(window.lianhuaDesktop?.requestLocalCodex);
-  const localCodexText = settings.textApi.provider === "local_codex";
-  const localCodexVision = settings.visionApi.provider === "local_codex";
+  const antigravityAvailable = Boolean(window.lianhuaDesktop?.requestLocalAntigravity);
+  const localText = isLocalTextProvider(settings.textApi.provider);
+  const localVision = isLocalTextProvider(settings.visionApi.provider);
   const localCodexImage = settings.imageApi.backend === "local_codex";
+  const antigravityImage = settings.imageApi.backend === "local_antigravity";
+  const localImage = isLocalImageBackend(settings.imageApi.backend);
   const codexConnectionNote = <div className="hint-box">使用本机 Codex 的 ChatGPT 登录。模型留空时使用当前登录可用的默认模型。</div>;
-  const canListImageModels = localCodexImage || (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
+  const localProviderNote = (provider: AppState["settings"]["textApi"]["provider"]) => provider === "local_antigravity"
+    ? <div className="hint-box">使用本机 Antigravity 的 Google 登录。请安装 agy 并用 <code>agy acp --login</code> 登录。模型留空使用默认模型。</div>
+    : codexConnectionNote;
+  const canListImageModels = localImage || (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
   const testConnection = async () => {
     setTesting(true);
     try {
@@ -27156,7 +27164,7 @@ function SettingsView(ctx: AppContext) {
   const handleFetchModels = async (target: "text" | "vision" | "image") => {
     if (modelFetchInFlightRef.current) return;
     const currentSettings = ctx.getCurrentState().settings;
-    if (target === "image" && !["openai", "local_codex"].includes(currentSettings.imageApi.backend)) {
+    if (target === "image" && currentSettings.imageApi.backend !== "openai" && !isLocalImageBackend(currentSettings.imageApi.backend)) {
       notify(
         "当前图像后端不提供 OpenAI 模型列表，请直接填写模型或工作流名称。",
       );
@@ -27168,7 +27176,8 @@ function SettingsView(ctx: AppContext) {
         : target === "vision"
           ? currentSettings.visionApi
           : {
-              provider: currentSettings.imageApi.backend === "local_codex" ? "local_codex" as const : "openai_compatible" as const,
+              provider: currentSettings.imageApi.backend === "local_codex" ? "local_codex" as const
+                : currentSettings.imageApi.backend === "local_antigravity" ? "local_antigravity" as const : "openai_compatible" as const,
               baseUrl: currentSettings.imageApi.baseUrl,
               apiKey: currentSettings.imageApi.apiKey,
             };
@@ -27465,7 +27474,7 @@ function SettingsView(ctx: AppContext) {
               <Brain size={19} color="var(--pink)" />
             </div>
             {renderProfileTools("text")}
-            {!localCodexText && renderCredentialFill("text")}
+            {!localText && renderCredentialFill("text")}
             <label className="check-row">
               <input
                 type="checkbox"
@@ -27484,12 +27493,13 @@ function SettingsView(ctx: AppContext) {
                     patchText({
                       provider: event.target
                         .value as AppState["settings"]["textApi"]["provider"],
-                      ...(event.target.value === "local_codex" ? { model: "" } : {}),
+                      ...(isLocalTextProvider(event.target.value) ? { model: "" } : {}),
                     })
                   }
                 >
                   <option value="openai_compatible">OpenAI 兼容</option>
                   <option value="local_codex" disabled={!localCodexAvailable}>本机 Codex</option>
+                  <option value="local_antigravity" disabled={!antigravityAvailable}>本机 Antigravity</option>
                   <option value="deepseek">DeepSeek</option>
                   <option value="gemini">Gemini 兼容</option>
                   <option value="claude">Claude</option>
@@ -27510,7 +27520,7 @@ function SettingsView(ctx: AppContext) {
                 </div>
               </Field>
             </div>
-            {localCodexText ? codexConnectionNote : <>
+            {localText ? localProviderNote(settings.textApi.provider) : <>
             <div className="api-fields-two">
               <Field
                 label="API 地址"
@@ -27583,7 +27593,7 @@ function SettingsView(ctx: AppContext) {
               <Eye size={19} color="var(--cyan)" />
             </div>
             {renderProfileTools("vision")}
-            {!localCodexVision && renderCredentialFill("vision")}
+            {!localVision && renderCredentialFill("vision")}
             <label className="check-row">
               <input
                 type="checkbox"
@@ -27602,12 +27612,13 @@ function SettingsView(ctx: AppContext) {
                     patchVision({
                       provider: event.target
                         .value as AppState["settings"]["visionApi"]["provider"],
-                      ...(event.target.value === "local_codex" ? { model: "", vision: true } : {}),
+                      ...(isLocalTextProvider(event.target.value) ? { model: "", vision: true } : {}),
                     })
                   }
                 >
                   <option value="openai_compatible">OpenAI 兼容</option>
                   <option value="local_codex" disabled={!localCodexAvailable}>本机 Codex</option>
+                  <option value="local_antigravity" disabled={!antigravityAvailable}>本机 Antigravity</option>
                   <option value="gemini">Gemini 兼容</option>
                   <option value="claude">Claude</option>
                   <option value="deepseek">DeepSeek 兼容</option>
@@ -27628,7 +27639,7 @@ function SettingsView(ctx: AppContext) {
                 </div>
               </Field>
             </div>
-            {localCodexVision ? codexConnectionNote : <div className="api-fields-two">
+            {localVision ? localProviderNote(settings.visionApi.provider) : <div className="api-fields-two">
               <Field label="API 地址">
                 <input
                   value={settings.visionApi.baseUrl}
@@ -27684,7 +27695,7 @@ function SettingsView(ctx: AppContext) {
               </label>
             </div>
             {renderProfileTools("image")}
-            {settings.imageApi.backend !== "comfyui" && !localCodexImage && renderCredentialFill("image")}
+            {settings.imageApi.backend !== "comfyui" && !localImage && renderCredentialFill("image")}
             <div className="image-api-form">
               <section className="image-api-section image-api-connection" aria-labelledby="image-api-connection-heading">
                 <h3 id="image-api-connection-heading">接口连接</h3>
@@ -27700,19 +27711,20 @@ function SettingsView(ctx: AppContext) {
                         imageSupportedResolutions: undefined,
                         imagePixelStep: undefined,
                         ...(event.target.value === "runninghub" ? { baseUrl: "https://www.runninghub.ai", model: "" } : {}),
-                        ...(event.target.value === "local_codex" ? { model: "" } : {}),
+                        ...(isLocalImageBackend(event.target.value) ? { model: "" } : {}),
                       })
                     }
                   >
                     <option value="openai">OpenAI 兼容</option>
                     <option value="local_codex" disabled={!localCodexAvailable}>本机 Codex</option>
+                    <option value="local_antigravity" disabled={!antigravityAvailable}>本机 Antigravity</option>
                     <option value="sd_webui">Stable Diffusion WebUI</option>
                     <option value="comfyui">ComfyUI</option>
                     <option value="runninghub">RunningHub 云端图片</option>
                     <option value="novelai">NovelAI</option>
                   </select>
                 </Field>
-                {localCodexImage ? codexConnectionNote : <>
+                {localImage ? localProviderNote(antigravityImage ? "local_antigravity" : "local_codex") : <>
                 <Field label={settings.imageApi.backend === "comfyui" ? "ComfyUI API 根地址" : settings.imageApi.backend === "runninghub" ? "RunningHub API 根地址" : "API 地址"}>
                   <input
                     value={settings.imageApi.baseUrl}
@@ -27735,7 +27747,7 @@ function SettingsView(ctx: AppContext) {
               </section>
               <section className="image-api-section image-api-generation" aria-labelledby="image-api-generation-heading">
                 <h3 id="image-api-generation-heading">模型与输出</h3>
-                {settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label={localCodexImage ? "负责调用生图的 Codex 模型" : "模型 / 工作流"}>
+                {settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label={localCodexImage ? "负责调用生图的 Codex 模型" : antigravityImage ? "负责调用生图的 Antigravity 模型" : "模型 / 工作流"}>
                   <div className="model-control">
                     <input
                       value={settings.imageApi.model}
@@ -27745,6 +27757,7 @@ function SettingsView(ctx: AppContext) {
                       placeholder={
                         localCodexImage ? "留空使用 Codex 默认模型" : settings.imageApi.backend === "sd_webui"
                           ? "SD WebUI 可留空"
+                          : antigravityImage ? "留空使用 Antigravity 默认模型"
                           : "可手动输入或获取列表"
                       }
                     />
@@ -27796,7 +27809,9 @@ function SettingsView(ctx: AppContext) {
                   </Field>
                 </div>
               )}
-              {localCodexImage ? <div className="field-hint">尺寸随提示词传给 Codex。生图工具返回的实际像素可能不同。</div> : <>
+              {localImage ? <div className="field-hint">{localCodexImage
+                ? "尺寸随提示词传给 Codex。生图工具返回的实际像素可能不同。"
+                : "Antigravity 生图工具接收画面比例。最多可选 3 张参考图，实际像素以返回图片为准。"}</div> : <>
               <Field label="已确认的模型／工作流原生生图档位">
                 <div className="image-api-resolution-row">
                   <div className="image-api-resolution-options">

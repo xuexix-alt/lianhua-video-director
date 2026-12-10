@@ -1,4 +1,5 @@
-import { hasTextApiConnection, requestLocalCodex } from '../localCodex';
+import { hasTextApiConnection, isLocalImageBackend, isLocalTextProvider, requestLocalCodex, type LocalCodexOperation } from '../localCodex';
+import { requestLocalAntigravity } from '../localAntigravity';
 import type {
   AiSequenceSegmentPlan,
   AiSequenceSegmentationPlan,
@@ -1011,6 +1012,7 @@ export const fetchAvailableModels = async (
   vision = false,
 ): Promise<string[]> => {
   if (config.provider === 'local_codex') return (await requestLocalCodex<'models'>({ kind: 'models', vision })).models;
+  if (config.provider === 'local_antigravity') return (await requestLocalAntigravity<'models'>({ kind: 'models', vision })).models;
   if (!config.baseUrl.trim()) throw new Error('请先填写 API 地址');
   const isClaude = config.provider === 'claude' || /anthropic/i.test(config.baseUrl);
   const headers: Record<string, string> = { Accept: 'application/json' };
@@ -1138,7 +1140,7 @@ export const requestTextModel = async (
 ): Promise<string> => {
   if (!config.enabled) throw new Error('文本模型接口未启用');
   if (!hasTextApiConnection(config)) throw new Error('请先填写文本模型 API 地址和模型名称');
-  const isClaude = config.provider !== 'local_codex' && isClaudeConfig(config);
+  const isClaude = !isLocalTextProvider(config.provider) && isClaudeConfig(config);
   const endpoint = isClaude ? resolveClaudeEndpoint(config) : resolveEndpoint(config);
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.apiKey.trim()) {
@@ -1181,19 +1183,23 @@ export const requestTextModel = async (
   const systemPromptLayers = framed.systemLayers;
   const finalUserPrompt = [framed.userPrompt, framed.finalInstruction].filter(Boolean).join('\n\n');
   const referenceImages = textModelReferenceImages(options?.referenceImages);
-  if (config.provider === 'local_codex') {
+  if (isLocalTextProvider(config.provider)) {
     const usageRequest = signal?.aborted ? undefined : beginTextApiRequest(config);
     let status: TextApiUsageRecord['status'] = 'succeeded';
     try {
-      const response = await requestLocalCodex<'text'>({
+      const operation: Extract<LocalCodexOperation, { kind: 'text' }> = {
         kind: 'text', model: config.model,
         system: [...systemPromptLayers, ...(options?.jsonObject ? ['只返回一个 JSON 对象，不带 Markdown。'] : [])].join('\n\n'),
         prompt: finalUserPrompt, images: referenceImages.map(image => image.dataUrl),
         imageDetail: options?.imageDetail, outputSchema: options?.jsonSchema?.schema,
-      }, signal);
-      if (response.usage) recordTextApiResponse(usageRequest, { usage: response.usage, model: config.model }, false);
+      };
+      const response = config.provider === 'local_antigravity'
+        ? await requestLocalAntigravity<'text'>(operation, signal, options?.onTextDelta)
+        : await requestLocalCodex<'text'>(operation, signal);
+      if ('usage' in response && response.usage) recordTextApiResponse(usageRequest, { usage: response.usage, model: config.model }, false);
       const text = response.text.trim();
-      if (!text) throw new TextModelResponseError('empty_content', '本机 Codex 没有返回正文。');
+      if (!text) throw new TextModelResponseError('empty_content', config.provider === 'local_antigravity'
+        ? '本机 Antigravity 没有返回正文。' : '本机 Codex 没有返回正文。');
       return text;
     } catch (error) {
       status = error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed';
@@ -6619,7 +6625,7 @@ export const requestVisionAnalysis = async (
         ? ['name', 'category', 'material', 'appearance', 'effect', 'stateRules']
         : ['story', 'style', 'anchor', 'states'];
   const usageConfig = withTextApiUsageContext(config, {}, 'vision-analysis');
-  if (config.provider === 'local_codex') {
+  if (isLocalTextProvider(config.provider)) {
     const text = await requestTextModel(usageConfig, visionSystemPrompt, instruction, undefined, { referenceImages: [dataUrl], jsonObject: true });
     return parseVisionAnalysis(text, kind, expectedFieldKeys);
   }
@@ -7297,11 +7303,14 @@ const requestImageModelOnce = async (config: ImageApiConfig, input: string | Ima
   const width = plan?.expected.width ?? (Number.isFinite(options.width) && (options.width || 0) >= 64 ? Math.round(options.width as number) : 1024);
   const height = plan?.expected.height ?? (Number.isFinite(options.height) && (options.height || 0) >= 64 ? Math.round(options.height as number) : 1024);
   if (!config.enabled) throw new Error('图像生成接口未启用');
-  if (config.backend === 'local_codex') {
+  if (isLocalImageBackend(config.backend)) {
     await onStart?.();
-    const response = await requestLocalCodex<'image'>({
+    const operation: Extract<LocalCodexOperation, { kind: 'image' }> = {
       kind: 'image', model: config.model, prompt, width, height, images: normalizedReferenceImages(options),
-    }, options.signal);
+    };
+    const response = config.backend === 'local_antigravity'
+      ? await requestLocalAntigravity<'image'>(operation, options.signal)
+      : await requestLocalCodex<'image'>(operation, options.signal);
     return { dataUrl: normalizeGeneratedImageData(response.dataUrl) };
   }
   if (!config.baseUrl.trim()) throw new Error('请先填写图像 API 地址');

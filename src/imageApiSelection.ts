@@ -13,7 +13,8 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const executionKeyCache = new WeakMap<object, string>();
 const unavailableConfig = (): ImageApiConfig => ({ enabled: false, backend: 'openai', baseUrl: '', apiKey: '', model: '' });
 const backendLabels: Record<ImageApiConfig['backend'], string> = {
-  openai: 'Images API', sd_webui: 'SD WebUI', comfyui: 'ComfyUI', novelai: 'NovelAI', runninghub: 'RunningHub 云端', local_codex: '本机 Codex',
+  openai: 'Images API', sd_webui: 'SD WebUI', comfyui: 'ComfyUI', novelai: 'NovelAI', runninghub: 'RunningHub 云端',
+  local_codex: '本机 Codex', local_antigravity: '本机 Antigravity',
 };
 const endpointKey = (value: string): string => value.trim().replace(/\/+$/u, '');
 const sameConnection = (left: Pick<ImageApiConfig, 'backend' | 'baseUrl'>, right: Pick<ImageApiConfig, 'backend' | 'baseUrl'>): boolean => (
@@ -26,7 +27,8 @@ export const imageApiChoiceLabel = (config: ImageApiConfig, name = ''): string =
     ? config.comfyuiWorkflows?.find((workflow) => workflow.id === config.activeComfyuiWorkflowId)?.name || '当前工作流'
     : config.backend === 'runninghub'
       ? config.runningHubWorkflows?.find((workflow) => workflow.id === config.activeRunningHubWorkflowId)?.name || '未选择工作流'
-    : config.model.trim() || (config.backend === 'local_codex' ? '默认 Codex 模型' : '未设模型');
+    : config.model.trim() || (config.backend === 'local_codex' ? '默认 Codex 模型'
+      : config.backend === 'local_antigravity' ? '默认 Antigravity 模型' : '未设模型');
   return [name, backendLabels[config.backend], model, config.enabled ? '' : '已停用'].filter(Boolean).join(' · ');
 };
 
@@ -108,7 +110,7 @@ export const normalizeImageApiSnapshot = (value: unknown): ImageApiExecutionSnap
   if (!isRecord(value) || value.version !== 1 || (value.profileId !== null && typeof value.profileId !== 'string')) return invalid();
   const config = value.config;
   if (!isRecord(config) || typeof config.enabled !== 'boolean'
-    || !['openai', 'sd_webui', 'comfyui', 'novelai', 'runninghub', 'local_codex'].includes(String(config.backend))
+    || !['openai', 'sd_webui', 'comfyui', 'novelai', 'runninghub', 'local_codex', 'local_antigravity'].includes(String(config.backend))
     || typeof config.model !== 'string'
     || typeof value.connectionFingerprint !== 'string' || !/^[a-f0-9]{64}$/u.test(value.connectionFingerprint)
     || typeof value.executionFingerprint !== 'string' || !/^[a-f0-9]{64}$/u.test(value.executionFingerprint)

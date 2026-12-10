@@ -3,6 +3,8 @@
 interface Window {
   lianhuaDesktop?: {
     requestLocalCodex?: (payload: import('./localCodex').LocalCodexRequest) => Promise<import('./localCodex').LocalCodexResult>;
+    requestLocalAntigravity?: (payload: import('./localAntigravity').LocalAntigravityRequest) => Promise<import('./localAntigravity').LocalAntigravityResult>;
+    onModelResponseChunk?: (callback: (payload: { requestId: string; chunk: string }) => void) => () => void;
     rhtvRequest: import('./videoGenerationTypes').VideoGenerationDesktop['videoRequest'];
     rhtvDownload: import('./videoGenerationTypes').VideoGenerationDesktop['downloadGeneratedMedia'];
     rhtvControl: (request: import('./rhtvBridge').RhTvControlRequest) => Promise<import('./rhtvBridge').RhTvBridgeStatus>;

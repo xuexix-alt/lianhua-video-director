@@ -3,7 +3,7 @@ export type ImageProtocolSetting = 'auto' | 'openai-compatible' | 'openai-compat
 export type ResolvedImageProtocol = 'openai-compatible' | 'openai-images' | 'openai-chat' | 'gemini' | 'xai';
 
 export interface ImageProtocolConfig {
-  backend: 'openai' | 'sd_webui' | 'comfyui' | 'novelai' | 'runninghub' | 'local_codex';
+  backend: 'openai' | 'sd_webui' | 'comfyui' | 'novelai' | 'runninghub' | 'local_codex' | 'local_antigravity';
   model: string;
   baseUrl?: string;
   imageProtocol?: ImageProtocolSetting;

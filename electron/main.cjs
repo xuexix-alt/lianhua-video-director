@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol, safeStorage, screen, shell, session } = require('electron');
 const fs = require('fs');
 const { requestLocalCodex } = require('./localCodex.cjs');
+const { requestLocalAntigravity } = require('./localAntigravity.cjs');
 const path = require('path');
 const { createHash, randomUUID } = require('crypto');
 const { spawn } = require('child_process');
@@ -2444,6 +2445,20 @@ app.whenReady().then(() => {
   handleTrustedIpc('lianhua:cancel-model-request', (event, requestId) => (
     cancelModelRequest(event.sender, requestId)
   ));
+  handleTrustedIpc('lianhua:local-antigravity', async (event, payload) => {
+    const requestId = payload?.requestId;
+    const controller = registerModelRequest(event.sender, requestId);
+    try {
+      return await requestLocalAntigravity(payload, {
+        signal: controller.signal,
+        onTextDelta: payload?.streamText === true ? (chunk) => {
+          if (!event.sender.isDestroyed()) event.sender.send('lianhua:model-response-chunk', { requestId, chunk });
+        } : undefined,
+      });
+    } finally {
+      finishModelRequest(event.sender, requestId, controller);
+    }
+  });
 
   handleTrustedIpc('lianhua:download-image', async (_event, payload) => {
     const url = typeof payload === 'string' ? payload : payload?.url;

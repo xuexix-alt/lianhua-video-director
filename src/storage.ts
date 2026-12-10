@@ -1666,7 +1666,7 @@ const imageTaskVariants = new Set([
   'private-four-in-one',
   'private-close-up',
 ]);
-const imageTaskBackends = new Set(['openai', 'sd_webui', 'comfyui', 'novelai', 'runninghub', 'local_codex']);
+const imageTaskBackends = new Set(['openai', 'sd_webui', 'comfyui', 'novelai', 'runninghub', 'local_codex', 'local_antigravity']);
 const imagePromptFormats = new Set(['natural-language', 'sd-tags', 'nai-tags']);
 
 const normalizeImagePromptRuleSelections = (

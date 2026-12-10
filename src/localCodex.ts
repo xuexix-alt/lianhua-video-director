@@ -13,11 +13,17 @@ export type LocalCodexResult =
 
 type TextConnection = Pick<TextApiConfig, 'baseUrl' | 'model'> & Partial<Pick<TextApiConfig, 'provider'>>;
 
+export const isLocalTextProvider = (provider: unknown): boolean =>
+  provider === 'local_codex' || provider === 'local_antigravity';
+
 export const hasTextApiConnection = (config: TextConnection): boolean =>
-  config.provider === 'local_codex' || Boolean(config.baseUrl.trim() && config.model.trim());
+  isLocalTextProvider(config.provider) || Boolean(config.baseUrl.trim() && config.model.trim());
 
 export const hasImageApiAddress = (config: Pick<ImageApiConfig, 'backend' | 'baseUrl'>): boolean =>
-  config.backend === 'local_codex' || Boolean(config.baseUrl.trim());
+  isLocalImageBackend(config.backend) || Boolean(config.baseUrl.trim());
+
+export const isLocalImageBackend = (backend: unknown): backend is 'local_codex' | 'local_antigravity' =>
+  backend === 'local_codex' || backend === 'local_antigravity';
 
 export async function requestLocalCodex<K extends LocalCodexOperation['kind']>(
   operation: Extract<LocalCodexOperation, { kind: K }>, signal?: AbortSignal,

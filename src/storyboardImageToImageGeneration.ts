@@ -77,7 +77,7 @@ const planningSourceIdentity = (project: AppState['project'], board: Storyboard)
 const imagePromptBackendForApi = (
   backend: AppState['settings']['imageApi']['backend'],
 ): Exclude<ImagePromptBackend, 'all'> => (
-  backend === 'sd_webui' ? 'sd-webui' : (backend === 'runninghub' || backend === 'local_codex') ? 'openai' : backend
+  backend === 'sd_webui' ? 'sd-webui' : (backend === 'runninghub' || backend === 'local_codex' || backend === 'local_antigravity') ? 'openai' : backend
 );
 
 const directReferenceConversionRule = [
