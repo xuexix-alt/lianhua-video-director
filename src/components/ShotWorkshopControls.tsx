@@ -3,6 +3,12 @@ import { CircleAlert, Clock3, Cpu, SlidersHorizontal, X } from "lucide-react";
 import { formatTimecode } from "../shotWorkshopModel";
 import type { Shot, ShotDetectionSettings, ShotWorkshopJob } from "../shotWorkshopTypes";
 
+export function ShotDuration({ label, durationUs }: { label: string; durationUs?: number }) {
+  return <output className="sw-duration" aria-label={label}>
+    {label}<strong className="sw-time">{durationUs === undefined ? "—" : formatTimecode(durationUs)}</strong>
+  </output>;
+}
+
 const stages: Record<string, string> = {
   probe: "探测媒体", fingerprint: "校验原片指纹", detect: "分析镜头边界", thumbnails: "生成封面",
   proxy: "生成预览代理", render: "精确剪切", concat: "合并选片", verify: "验证成片", publish: "保存成片",

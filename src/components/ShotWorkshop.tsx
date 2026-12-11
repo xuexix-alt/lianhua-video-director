@@ -8,7 +8,7 @@ import {
   shiftShotBoundary, sourceFrameTime, splitSourceAt, trimSelection,
 } from "../shotWorkshopModel";
 import type { Shot, ShotDetectionSettings, ShotExport, ShotSelection, ShotWorkshopBridge } from "../shotWorkshopTypes";
-import { ShotDetectionControls, ShotTaskStatus, ShotTimeline } from "./ShotWorkshopControls";
+import { ShotDetectionControls, ShotDuration, ShotTaskStatus, ShotTimeline } from "./ShotWorkshopControls";
 import ShotWorkshopLibrary from "./ShotWorkshopLibrary";
 import ShotWorkshopPreview from "./ShotWorkshopPreview";
 import type { ShotPreviewHandle, ShotPreviewRequest } from "./ShotWorkshopPreview";
@@ -45,6 +45,10 @@ function SelectionTrim({ item, shot, preview, disabled, onSave }: {
   const [inTime, setInTime] = useState(formatTimecode(item.inUs, 6));
   const [outTime, setOutTime] = useState(formatTimecode(item.outUs, 6));
   const [error, setError] = useState("");
+  const inUs = parseTimecode(inTime);
+  const outUs = parseTimecode(outTime);
+  const draftDuration = inUs !== undefined && outUs !== undefined &&
+    inUs >= shot.startUs && outUs <= shot.endUs && outUs > inUs ? outUs - inUs : undefined;
 
   function usePlayhead(setPoint: (value: string) => void) {
     const position = preview.current?.position();
@@ -55,7 +59,7 @@ function SelectionTrim({ item, shot, preview, disabled, onSave }: {
     <form className="sw-trim" onSubmit={event => {
       event.preventDefault();
       try {
-        const next = trimSelection(item, shot, parseTimecode(inTime) ?? NaN, parseTimecode(outTime) ?? NaN);
+        const next = trimSelection(item, shot, inUs ?? NaN, outUs ?? NaN);
         setError("");
         onSave(next);
       } catch (value) {
@@ -70,6 +74,7 @@ function SelectionTrim({ item, shot, preview, disabled, onSave }: {
         <button type="button" disabled={disabled} onClick={() => usePlayhead(setInTime)}>当前帧为入点</button>
         <button type="button" disabled={disabled} onClick={() => usePlayhead(setOutTime)}>当前帧为出点</button>
         <button type="submit" disabled={disabled}>应用入出点</button>
+        <ShotDuration label="修剪后时长" durationUs={draftDuration} />
       </div>
       {error && <p className="sw-inline-error" role="alert">{error}</p>}
     </form>
@@ -124,6 +129,8 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
   const [timelinePosition, setTimelinePosition] = useState(0);
   const [rangeOpen, setRangeOpen] = useState(false);
   const [range, setRange] = useState<{ inUs?: number; outUs?: number }>({});
+  const rangeDuration = range.inUs !== undefined && range.outUs !== undefined && range.outUs > range.inUs
+    ? range.outUs - range.inUs : undefined;
   const [audioChoice, setAudioChoice] = useState<number | null>();
   const [quality, setQuality] = useState<"high" | "standard">("high");
   const [cacheEpoch, setCacheEpoch] = useState(0);
@@ -402,6 +409,7 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
           <div className="sw-panel-heading"><h3>预览</h3>{source && preview.mode !== "source" && <button type="button" onClick={toggleOriginal}>查看原片</button>}</div>
           <ShotWorkshopPreview ref={player} url={previewExport?.previewUrl ?? (state.sourceWarning ? undefined : source?.previewUrl)}
             request={preview} canProxy={Boolean(source && !state.sourceWarning && !previewExport && !pending && !jobIsActive)}
+            selectedDurationUs={selectedFocus && selectedFocus.outUs - selectedFocus.inUs}
             onProxy={() => void run(() => bridge.proxy(projectId))}
             editingActions={source && ["source", "shot"].includes(preview.mode) && <>
               <button type="button" aria-label="在当前帧拆分" title="在当前帧拆分" disabled={editDisabled} onClick={splitAtPlayhead}>
@@ -413,6 +421,7 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
               <div className="sw-range-tools sw-buttons" role="group" aria-label="截取原片范围">
                 <button type="button" disabled={editDisabled} onClick={() => markRange("inUs")}>设为入点{range.inUs !== undefined && <span className="sw-time">{formatTimecode(range.inUs)}</span>}</button>
                 <button type="button" disabled={editDisabled} onClick={() => markRange("outUs")}>设为出点{range.outUs !== undefined && <span className="sw-time">{formatTimecode(range.outUs)}</span>}</button>
+                <ShotDuration label="截取时长" durationUs={rangeDuration} />
                 <button type="button" className="sw-primary" disabled={editDisabled || range.inUs === undefined || range.outUs === undefined}
                   onClick={addMarkedRange}>截取并加入选片</button>
               </div>}
@@ -460,7 +469,7 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
         </section>
 
         <section className="sw-panel sw-sequence" aria-label="选片序列">
-          <div className="sw-panel-heading"><h3>选片序列</h3><span>{sorted.length} 个 · <span className="sw-time">{formatTimecode(totalUs)}</span></span></div>
+          <div className="sw-panel-heading"><h3>选片序列</h3><span>{sorted.length} 个 · 合计 <output className="sw-time" aria-label="选片合计时长">{formatTimecode(totalUs)}</output></span></div>
           <div className="sw-sequence-tools">
             <div className="sw-control-row">
               <select aria-label="导出顺序" value={state.orderMode} disabled={editDisabled} onChange={event => {

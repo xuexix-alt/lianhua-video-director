@@ -185,6 +185,18 @@
 .sw-playback, .sw-edit { border-bottom: 1px solid var(--line); }
 .sw-preview-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-playback output { color: var(--muted); font-size: .88em; }
+.sw-preview-times { display: flex; min-width: 0; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 9px; }
+.shot-workshop .sw-duration {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--sw-accent);
+  background: var(--sw-accent-soft);
+  font-size: .9em;
+  white-space: nowrap;
+}
 .sw-seek { width: 100%; margin: 0; }
 .sw-volume { display: flex; align-items: center; gap: 5px; color: var(--muted); flex: none; }
 .sw-volume input { width: clamp(44px, 7vw, 80px); margin: 0; }

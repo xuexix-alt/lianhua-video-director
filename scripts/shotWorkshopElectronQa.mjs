@@ -146,6 +146,9 @@ try {
     await button('设为入点').click();
     await seek(1_600_000);
     await button('设为出点').click();
+    const markedDuration = page.getByLabel('截取时长', { exact: true });
+    assert.equal(await markedDuration.count(), 1);
+    assert.match(await markedDuration.textContent(), /00:00:01\.200/u);
     await snapshot('手动截取控件');
     await button('截取并加入选片').click();
     await page.getByText('截取范围已加入选片序列。').waitFor();
@@ -194,6 +197,9 @@ try {
     assert.equal(state().selection.length, 0);
     for (const index of [1, 3, 5]) await select(index);
     await preview(3, 4);
+    const currentDuration = page.getByLabel('当前镜头时长', { exact: true });
+    assert.match(await currentDuration.textContent(), /00:00:02\.000/u);
+    assert.match(await page.getByLabel('选片合计时长', { exact: true }).textContent(), /00:00:06\.000/u);
     await snapshot('三栏选片与预览');
     await exportVideo(path.join(profile, '原片顺序 1-3-5.mp4'), 6, [[1, 'black'], [3, 'lime'], [5, 'white']]);
     await page.getByLabel('导出顺序').selectOption('custom');
@@ -204,7 +210,12 @@ try {
     await page.waitForFunction(() => document.querySelector('.sw-sequence-link strong')?.textContent === '镜头 #005');
     await page.getByLabel('选片入点').fill('00:00:04.400');
     await page.getByLabel('选片出点').fill('00:00:05.600');
+    assert.match(await page.getByLabel('修剪后时长', { exact: true }).textContent(), /00:00:01\.200/u);
+    assert.match(await currentDuration.textContent(), /00:00:02\.000/u);
     await button('应用入出点').click();
+    await page.waitForFunction(() => document.querySelector('[aria-label="当前镜头时长"]')?.textContent.includes('00:00:01.200'));
+    assert.match(await page.getByLabel('选片合计时长', { exact: true }).textContent(), /00:00:05\.200/u);
+    await snapshot('当前镜头时长');
     const expectedSelection = () => state().selection.map(item => [item.inUs, item.outUs]);
     assert.deepEqual(expectedSelection(), [[8e6, 10e6], [0, 2e6], [4.4e6, 5.6e6]]);
     await page.getByText('校正镜头边界', { exact: true }).click();

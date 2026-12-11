@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Film, Pause, Play, Repeat2, Volume2 } from "lucide-react";
 import { formatTimecode } from "../shotWorkshopModel";
+import { ShotDuration } from "./ShotWorkshopControls";
 
 const SECOND = 1_000_000;
 
@@ -26,6 +27,7 @@ interface ShotWorkshopPreviewProps {
   onProxy: () => void;
   editingActions?: ReactNode;
   rangeControls?: ReactNode;
+  selectedDurationUs?: number;
 }
 
 function seekVideo(video: HTMLVideoElement, positionUs: number) {
@@ -33,7 +35,7 @@ function seekVideo(video: HTMLVideoElement, positionUs: number) {
 }
 
 const ShotWorkshopPreview = forwardRef<ShotPreviewHandle, ShotWorkshopPreviewProps>(function ShotWorkshopPreview({
-  url, request, canProxy, onProxy, editingActions, rangeControls,
+  url, request, canProxy, onProxy, editingActions, rangeControls, selectedDurationUs,
 }, ref) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const activeClipRef = useRef(0);
@@ -182,7 +184,12 @@ const ShotWorkshopPreview = forwardRef<ShotPreviewHandle, ShotWorkshopPreviewPro
         <div className="sw-playback">
           <div className="sw-control-row">
             <span className="sw-preview-label">{sequence ? `片段 ${index + 1}/${request.clips.length} · ` : ""}{clip.label}</span>
-            <output className="sw-time">{formatTimecode(position)} / {formatTimecode(clip.endUs)}</output>
+            <div className="sw-preview-times">
+              {(request.mode === "shot" || sequence) && <ShotDuration label="当前镜头时长" durationUs={
+                request.mode === "shot" ? selectedDurationUs ?? (clip.endUs - clip.startUs) : clip.endUs - clip.startUs
+              } />}
+              <output className="sw-time">{formatTimecode(position)} / {formatTimecode(clip.endUs)}</output>
+            </div>
           </div>
           <input className="sw-seek" type="range" aria-label="预览播放位置" min={clip.startUs} max={clip.endUs} step={1}
             value={Math.max(clip.startUs, Math.min(clip.endUs, position))} onChange={event => scrub(event.target.valueAsNumber)} />
