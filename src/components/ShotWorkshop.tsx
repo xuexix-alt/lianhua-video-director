@@ -4,7 +4,8 @@ import {
   ListVideo, MonitorPlay, Plus, Redo2, ScanLine, Scissors, Trash2, Undo2, Upload, X,
 } from "lucide-react";
 import {
-  changeSelection, formatTimecode, mergeShots, moveSelection, orderedSelection, parseTimecode, shiftShotBoundary, splitShot, trimSelection,
+  changeSelection, formatTimecode, mergeShots, moveSelection, orderedSelection, parseTimecode, selectSourceRange,
+  shiftShotBoundary, sourceFrameTime, splitSourceAt, trimSelection,
 } from "../shotWorkshopModel";
 import type { Shot, ShotDetectionSettings, ShotExport, ShotSelection, ShotWorkshopBridge } from "../shotWorkshopTypes";
 import { ShotDetectionControls, ShotTaskStatus, ShotTimeline } from "./ShotWorkshopControls";
@@ -113,7 +114,7 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
   const selection = state?.selection ?? noSelection;
   const job = state?.job;
   const jobIsActive = job?.status === "queued" || job?.status === "running";
-  const editDisabled = pending || Boolean(state?.sourceWarning) || (jobIsActive && job?.kind !== "export");
+  const editDisabled = pending || Boolean(state?.sourceWarning) || (jobIsActive && ["import", "proxy"].includes(job.kind));
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("library");
   const [settingsDraft, setSettings] = useState<ShotDetectionSettings>();
   const [confirming, setConfirming] = useState<"replace" | "detect">();
@@ -121,6 +122,8 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
   const [requestedPreview, setPreview] = useState<ShotPreviewRequest>();
   const [previewExport, setPreviewExport] = useState<ShotExport>();
   const [timelinePosition, setTimelinePosition] = useState(0);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [range, setRange] = useState<{ inUs?: number; outUs?: number }>({});
   const [audioChoice, setAudioChoice] = useState<number | null>();
   const [quality, setQuality] = useState<"high" | "standard">("high");
   const [cacheEpoch, setCacheEpoch] = useState(0);
@@ -150,9 +153,11 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
     setPreview(undefined);
     setPreviewExport(undefined);
     setTimelinePosition(0);
+    setRangeOpen(false);
+    setRange({});
     setAudioChoice(undefined);
     setRemovedIds(new Set());
-  }, [source?.fingerprint]);
+  }, [source?.id, source?.fingerprint]);
 
   useEffect(() => {
     if (activeShotId && !byId.has(activeShotId)) {
@@ -220,6 +225,43 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
     setPreviewExport(undefined);
     setPreview(undefined);
     setTimelinePosition(0);
+  }
+
+  function splitAtPlayhead() {
+    const position = player.current?.position();
+    if (!source || position === undefined) return;
+    const cut = sourceFrameTime(source, position);
+    player.current?.pause();
+    void save(before => splitSourceAt(source, before.shots, before.selection, cut, newId)).then(next => {
+      if (!next) return;
+      const shot = next.shots.find(item => item.startUs === cut);
+      if (preview.mode === "shot" && shot) openShot(shot, false, cut);
+      else {
+        setTimelinePosition(cut);
+        setPreview({ ...originalPreview, positionUs: cut });
+      }
+    });
+  }
+
+  function markRange(edge: "inUs" | "outUs") {
+    const position = player.current?.position();
+    if (!source || position === undefined) return;
+    player.current?.pause();
+    project.setError("");
+    setRange(value => ({ ...value, [edge]: sourceFrameTime(source, position) }));
+  }
+
+  function addMarkedRange() {
+    const { inUs, outUs } = range;
+    if (!source || inUs === undefined || outUs === undefined) return;
+    void save(before => selectSourceRange(source, before.shots, before.selection, inUs, outUs, newId)).then(next => {
+      if (!next) return;
+      setRange({});
+      setNotice("截取范围已加入选片序列。");
+      setActiveShotId(undefined);
+      setTimelinePosition(outUs);
+      setPreview({ ...originalPreview, positionUs: outUs });
+    });
   }
 
   function playSequence() {
@@ -322,7 +364,7 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
       {confirming && (
         <div className="sw-notice" role="alert">
           <span>{confirming === "replace" ? "更换原片会重置当前镜头与选片。"
-            : "重新拆镜会替换当前镜头边界，并清空选片。"}</span>
+            : "重新拆镜会更新自动识别的边界。手动切点和手动剪辑中的选片会保留。"}</span>
           <div className="sw-buttons">
             <button type="button" onClick={() => setConfirming(undefined)}>返回</button>
             <button type="button" className="sw-primary" disabled={pending || jobIsActive}
@@ -360,8 +402,22 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
           <div className="sw-panel-heading"><h3>预览</h3>{source && preview.mode !== "source" && <button type="button" onClick={toggleOriginal}>查看原片</button>}</div>
           <ShotWorkshopPreview ref={player} url={previewExport?.previewUrl ?? (state.sourceWarning ? undefined : source?.previewUrl)}
             request={preview} canProxy={Boolean(source && !state.sourceWarning && !previewExport && !pending && !jobIsActive)}
-            onProxy={() => void run(() => bridge.proxy(projectId))} />
-          {shots.length > 0 && (
+            onProxy={() => void run(() => bridge.proxy(projectId))}
+            editingActions={source && ["source", "shot"].includes(preview.mode) && <>
+              <button type="button" aria-label="在当前帧拆分" title="在当前帧拆分" disabled={editDisabled} onClick={splitAtPlayhead}>
+                <Scissors size={14} />拆分
+              </button>
+              <button type="button" aria-expanded={rangeOpen} disabled={editDisabled} onClick={() => setRangeOpen(open => !open)}>截取</button>
+            </>}
+            rangeControls={rangeOpen && ["source", "shot"].includes(preview.mode) &&
+              <div className="sw-range-tools sw-buttons" role="group" aria-label="截取原片范围">
+                <button type="button" disabled={editDisabled} onClick={() => markRange("inUs")}>设为入点{range.inUs !== undefined && <span className="sw-time">{formatTimecode(range.inUs)}</span>}</button>
+                <button type="button" disabled={editDisabled} onClick={() => markRange("outUs")}>设为出点{range.outUs !== undefined && <span className="sw-time">{formatTimecode(range.outUs)}</span>}</button>
+                <button type="button" className="sw-primary" disabled={editDisabled || range.inUs === undefined || range.outUs === undefined}
+                  onClick={addMarkedRange}>截取并加入选片</button>
+              </div>}
+          />
+          {(shots.length > 0 || project.canUndo || project.canRedo) && (
             <div className="sw-edit">
               <div className="sw-buttons">
                 <button type="button" disabled={focusedIndex <= 0} onClick={() => openShot(shots[focusedIndex - 1], false)}><ChevronLeft size={15} />前镜头</button>
@@ -374,14 +430,6 @@ function ShotWorkshopDesktop({ projectId, bridge, onAddAsset }: ShotWorkshopProp
               {focused && preview.mode === "shot" && (
                 <>
                   <div className="sw-buttons">
-                    <button type="button" disabled={editDisabled || Boolean(state.sourceWarning)} onClick={() => {
-                      const position = player.current?.position() ?? 0;
-                      player.current?.pause();
-                      void save(before => splitShot(before.shots, before.selection, focused.id, position, newId)).then(next => {
-                        const shot = next?.shots.find(item => item.startUs <= position && position < item.endUs);
-                        if (shot) openShot(shot, false);
-                      });
-                    }}><Scissors size={14} />在当前帧拆分</button>
                     <button type="button" disabled={editDisabled || focusedIndex + 1 >= shots.length} onClick={() => {
                       player.current?.pause();
                       void save(before => mergeShots(before.shots, before.selection, before.orderMode, focused.id, newId)).then(next => {

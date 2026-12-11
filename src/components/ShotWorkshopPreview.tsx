@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Film, Pause, Play, Repeat2, Volume2 } from "lucide-react";
 import { formatTimecode } from "../shotWorkshopModel";
 
@@ -24,6 +24,8 @@ interface ShotWorkshopPreviewProps {
   request: ShotPreviewRequest;
   canProxy: boolean;
   onProxy: () => void;
+  editingActions?: ReactNode;
+  rangeControls?: ReactNode;
 }
 
 function seekVideo(video: HTMLVideoElement, positionUs: number) {
@@ -31,7 +33,7 @@ function seekVideo(video: HTMLVideoElement, positionUs: number) {
 }
 
 const ShotWorkshopPreview = forwardRef<ShotPreviewHandle, ShotWorkshopPreviewProps>(function ShotWorkshopPreview({
-  url, request, canProxy, onProxy,
+  url, request, canProxy, onProxy, editingActions, rangeControls,
 }, ref) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const activeClipRef = useRef(0);
@@ -196,6 +198,7 @@ const ShotWorkshopPreview = forwardRef<ShotPreviewHandle, ShotWorkshopPreviewPro
               <button type="button" title="跳到当前区间入点" onClick={() => scrub(clip.startUs)}>入点</button>
               <button type="button" title="跳到当前区间出点" onClick={() => scrub(clip.endUs)}>出点</button>
               <button type="button" aria-pressed={loop} aria-label="循环播放" title="循环播放" onClick={() => setLoop(value => !value)}><Repeat2 size={16} /></button>
+              {editingActions}
             </div>
             <label className="sw-volume" title="音量"><Volume2 size={16} />
               <input type="range" min={0} max={1} step={0.05} value={volume} aria-label="预览音量" onChange={event => {
@@ -205,6 +208,7 @@ const ShotWorkshopPreview = forwardRef<ShotPreviewHandle, ShotWorkshopPreviewPro
               }} />
             </label>
           </div>
+          {rangeControls}
         </div>
       )}
     </>

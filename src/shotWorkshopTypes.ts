@@ -27,6 +27,7 @@ export interface Shot {
   startUs: number;
   endUs: number;
   origin: "detected" | "manual";
+  manualStart?: boolean;
 }
 
 export interface ShotSelection {

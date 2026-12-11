@@ -188,6 +188,7 @@
 .sw-seek { width: 100%; margin: 0; }
 .sw-volume { display: flex; align-items: center; gap: 5px; color: var(--muted); flex: none; }
 .sw-volume input { width: clamp(44px, 7vw, 80px); margin: 0; }
+.sw-range-tools { padding-top: 6px; border-top: 1px solid var(--line); }
 .sw-edit > button { justify-self: start; }
 .sw-trim { display: grid; gap: 7px; }
 .sw-timeline-bar { position: relative; display: grid; align-items: center; height: 19px; }

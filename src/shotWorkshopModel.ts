@@ -1,4 +1,4 @@
-import type { Shot, ShotOrder, ShotSelection, ShotWorkshopState } from "./shotWorkshopTypes";
+import type { Shot, ShotOrder, ShotSelection, ShotSource, ShotWorkshopState } from "./shotWorkshopTypes";
 
 const US_PER_SECOND = 1_000_000;
 
@@ -54,6 +54,47 @@ export function trimSelection(item: ShotSelection, shot: Shot, inUs: number, out
 }
 
 type BoundaryEdit = Pick<ShotWorkshopState, "shots" | "selection">;
+type SourceClock = Pick<ShotSource, "durationUs" | "frameRate">;
+
+export function sourceFrameTime(source: SourceClock, positionUs: number) {
+  const [numerator, denominator = 1] = (source.frameRate ?? "").split("/").map(Number);
+  const frameUs = US_PER_SECOND * denominator / numerator;
+  const time = Number.isFinite(frameUs) && frameUs > 0
+    ? Math.round(Math.round(positionUs / frameUs) * frameUs) : Math.round(positionUs);
+  return Math.max(0, Math.min(source.durationUs, time));
+}
+
+function sourcePartition(source: SourceClock, shots: Shot[], createId: () => string): Shot[] {
+  return shots.length ? shots : [{ id: createId(), index: 1, startUs: 0, endUs: source.durationUs, origin: "manual" }];
+}
+
+export function splitSourceAt(source: SourceClock, shots: Shot[], selection: ShotSelection[], positionUs: number, createId: () => string): BoundaryEdit {
+  const atUs = sourceFrameTime(source, positionUs);
+  const partition = sourcePartition(source, shots, createId);
+  const shot = partition.find(item => item.startUs < atUs && atUs < item.endUs);
+  if (!shot) throw new Error("播放头已在边界上，请移到要切开的画面。");
+  return splitShot(partition, selection, shot.id, atUs, createId);
+}
+
+export function selectSourceRange(source: SourceClock, shots: Shot[], selection: ShotSelection[], start: number, end: number, createId: () => string): BoundaryEdit {
+  const inUs = sourceFrameTime(source, start);
+  const outUs = sourceFrameTime(source, end);
+  if (!Number.isSafeInteger(inUs) || !Number.isSafeInteger(outUs) || outUs <= inUs) {
+    throw new Error("出点需要晚于入点，且至少相隔一帧。");
+  }
+  let edit = { shots: sourcePartition(source, shots, createId), selection };
+  for (const cut of [inUs, outUs]) {
+    const containing = edit.shots.find(shot => shot.startUs < cut && cut < shot.endUs);
+    if (containing) edit = splitShot(edit.shots, edit.selection, containing.id, cut, createId);
+  }
+  const selectedShots = edit.shots.filter(shot => shot.startUs >= inUs && shot.endUs <= outUs);
+  const selectedById = new Map(selectedShots.map(shot => [shot.id, shot]));
+  const chosen = changeSelection(edit.selection, selectedShots, true, createId).map(item => {
+    const shot = selectedById.get(item.shotId);
+    return shot ? { ...item, inUs: shot.startUs, outUs: shot.endUs } : item;
+  });
+  return { shots: edit.shots, selection: chosen };
+}
 
 function reindex(shots: Shot[]): Shot[] {
   return shots.map((shot, index) => ({ ...shot, index: index + 1 }));
@@ -66,7 +107,7 @@ export function splitShot(shots: Shot[], selection: ShotSelection[], shotId: str
     throw new Error("把播放头移到镜头内部，再拆分镜头。");
   }
   const head: Shot = { ...shot, id: createId(), endUs: atUs, origin: "manual" };
-  const tail: Shot = { ...shot, id: createId(), startUs: atUs, origin: "manual" };
+  const tail: Shot = { ...shot, id: createId(), startUs: atUs, origin: "manual", manualStart: true };
   return {
     shots: reindex([...shots.slice(0, index), head, tail, ...shots.slice(index + 1)]),
     selection: selection.flatMap(item => {
@@ -115,7 +156,7 @@ export function shiftShotBoundary(shots: Shot[], selection: ShotSelection[], sho
   }
   if (atUs === left.endUs) return { shots, selection };
   const nextLeft: Shot = { ...left, id: createId(), endUs: atUs, origin: "manual" };
-  const nextRight: Shot = { ...right, id: createId(), startUs: atUs, origin: "manual" };
+  const nextRight: Shot = { ...right, id: createId(), startUs: atUs, origin: "manual", manualStart: true };
   const nextSelection = selection.map(item => {
     if (item.shotId === left.id) {
       const outUs = item.outUs === left.endUs ? atUs : item.outUs;

@@ -5,6 +5,49 @@ import path from 'node:path';
 import test from 'node:test';
 import { createShotWorkshop } from '../electron/shotWorkshop.cjs';
 
+test('manual edits can be saved before and during auto detection, and survive its completion', async t => {
+  const home = await mkdtemp(path.join(tmpdir(), 'lianhua-shot-manual-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const source = path.join(home, 'source.mp4');
+  await writeFile(source, 'test input');
+  let resolveDetection;
+  const options = {
+    dataRoot: home, cacheRoot: path.join(home, 'cache'), tempRoot: path.join(home, 'temp'),
+    assetRoot: path.join(home, 'assets'), mediaDirectory: () => path.join(home, 'assets'),
+    media: { probe: async () => ({ durationUs: 10_000_000, width: 320, height: 180, audioStreams: [] }) },
+    detectShots: () => new Promise(resolve => { resolveDetection = resolve; }),
+  };
+  const workshop = createShotWorkshop(options);
+  const wait = async (kind, status) => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const current = workshop.load('project');
+      if (current.job?.kind === kind && current.job.status === status) return current;
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.fail('The workshop job did not reach ' + status);
+  };
+  workshop.importFile('project', source);
+  let state = await wait('import', 'succeeded');
+  const createShots = (...ends) => ends.map((endUs, index) => ({
+    id: 'shot-' + index, index: index + 1, startUs: ends[index - 1] ?? 0, endUs,
+    origin: 'manual', ...(index > 0 && { manualStart: true }),
+  }));
+  state = workshop.update('project', state.revision, { shots: createShots(2e6, 10e6) });
+  assert.ok(state.detectionRevision);
+  state = workshop.update('project', state.revision, { shots: [] });
+  assert.equal(state.shots.length, 0);
+  workshop.detect('project', state.settings);
+  state = await wait('detect', 'running');
+  const selection = [{ id: 'picked', shotId: 'shot-1', inUs: 2.5e6, outUs: 5.5e6 }];
+  state = workshop.update('project', state.revision, { shots: createShots(2e6, 6e6, 10e6), selection });
+  resolveDetection({ cuts: [1e6, 4e6, 8e6], engine: 'test' });
+  state = await wait('detect', 'succeeded');
+  assert.deepEqual(state.shots.map(shot => shot.endUs), [1e6, 2e6, 6e6, 8e6, 10e6]);
+  assert.deepEqual(state.selection, selection);
+  assert.ok(state.shots.find(shot => shot.startUs === 2e6).manualStart);
+  assert.deepEqual(createShotWorkshop(options).load('project').shots, state.shots);
+});
+
 test('restore, manual bounds, authorized previews and render snapshot use the same source version', async t => {
   const home = await mkdtemp(path.join(tmpdir(), 'lianhua-shot-state-'));
   t.after(() => rm(home, { recursive: true, force: true }));

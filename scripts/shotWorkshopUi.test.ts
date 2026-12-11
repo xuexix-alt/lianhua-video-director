@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   changeSelection, mergeShots, moveSelection, orderedSelection, parseTimecode, shiftShotBoundary, splitShot,
-  trimSelection, virtualShotRows,
+  splitSourceAt, selectSourceRange, trimSelection, virtualShotRows,
 } from "../src/shotWorkshopModel";
 import type { Shot, ShotSelection } from "../src/shotWorkshopTypes";
 
@@ -18,6 +18,26 @@ const makeId = () => {
   let current = 0;
   return () => `new-${++current}`;
 };
+
+test("source preview can create the first cut on a real frame before automatic detection", () => {
+  const source = { durationUs: 10 * second, frameRate: "25/1" };
+  const edit = splitSourceAt(source, [], [], 4_013_000, makeId());
+  assert.deepEqual(edit.shots.map(shot => [shot.startUs, shot.endUs]), [[0, 4 * second], [4 * second, 10 * second]]);
+  assert.equal(edit.shots[1].manualStart, true);
+  assert.deepEqual(edit.selection, []);
+  assert.throws(() => splitSourceAt(source, edit.shots, [], 4_013_000, makeId()));
+  assert.throws(() => splitSourceAt(source, [], [], source.durationUs, makeId()));
+});
+
+test("in and out marks select exactly the requested span across existing cuts", () => {
+  const source = { durationUs: 20 * second, frameRate: "25/1" };
+  const kept = select(shots[3]);
+  const edit = selectSourceRange(source, shots, [kept], 2 * second, 6 * second, makeId());
+  assert.equal(edit.selection[0], kept);
+  assert.deepEqual(edit.selection.slice(1).map(item => [item.inUs, item.outUs]), [[2 * second, 4 * second], [4 * second, 6 * second]]);
+  assert.deepEqual(edit.shots.filter(shot => shot.manualStart).map(shot => shot.startUs), [2 * second, 6 * second]);
+  assert.throws(() => selectSourceRange(source, [], [], 2_005_000, 2_010_000, makeId()));
+});
 
 test("adding a filtered range appends distinct shots without resetting previously trimmed selections", () => {
   const trimmed = { ...select(shots[4]), inUs: 17 * second };

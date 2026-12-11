@@ -125,6 +125,36 @@ try {
   await button('导入原片').click();
   await job('import');
   assert.equal(state().source.durationUs, mode === 'short' ? 10_000_000 : 2_700_000_000);
+  if (mode === 'short') {
+    const seek = async position => {
+      await page.getByLabel('预览播放位置').fill(String(position));
+      await page.waitForFunction(us => Math.abs(document.querySelector('.shot-workshop video')?.currentTime * 1e6 - us) < 10_000, position);
+    };
+    await seek(1_200_000);
+    await button('在当前帧拆分').click();
+    await checkbox(2).waitFor();
+    assert.deepEqual(state().shots.map(shot => shot.endUs), [1_200_000, 10_000_000]);
+    await button('撤销').click();
+    await checkbox(1).waitFor({ state: 'hidden' });
+    assert.equal(state().shots.length, 0);
+    await button('重做').click();
+    await checkbox(2).waitFor();
+    await button('撤销').click();
+    await checkbox(1).waitFor({ state: 'hidden' });
+    await button('截取').click();
+    await seek(400_000);
+    await button('设为入点').click();
+    await seek(1_600_000);
+    await button('设为出点').click();
+    await snapshot('手动截取控件');
+    await button('截取并加入选片').click();
+    await page.getByText('截取范围已加入选片序列。').waitFor();
+    assert.deepEqual(state().selection.map(item => [item.inUs, item.outUs]), [[400_000, 1_600_000]]);
+    await exportVideo(path.join(profile, '自动拆镜前手动截取.mp4'), 1.2, [[0.5, 'black']]);
+    await button('撤销').click();
+    await checkbox(1).waitFor({ state: 'hidden' });
+    assert.equal(state().shots.length, 0);
+  }
   await button('自动拆镜').click();
   if (mode === 'long') {
     await page.locator('.sw-task progress[value]').waitFor({ timeout: 40_000 });
@@ -186,7 +216,7 @@ try {
     await slider.fill('5000000');
     await page.waitForFunction(() => Math.abs(document.querySelector('.shot-workshop video')?.currentTime - 5) < 0.05);
     await button('在当前帧拆分').click();
-    await page.waitForFunction(() => document.querySelectorAll('.sw-export-file').length === 1 &&
+    await page.waitForFunction(() => document.querySelectorAll('.sw-export-file').length === 2 &&
       document.querySelectorAll('.sw-shot-open').length === 6);
     const shotAfterSplit = state().shots.find(shot => shot.startUs === 4.2e6);
     assert.equal(shotAfterSplit.endUs, 5e6);
@@ -220,7 +250,7 @@ try {
     await checkbox(1).waitFor();
     assert.deepEqual(expectedSelection(), [[8e6, 10e6], [0, 2e6], [4.4e6, 5.6e6]]);
     assert.equal(state().orderMode, 'custom');
-    assert.equal(state().exports.length, 2);
+    assert.equal(state().exports.length, 3);
     const projectPath = fs.readdirSync(profile, { recursive: true }).find(file =>
       file.endsWith('.json') && !file.startsWith('shot-workshop') && fs.readFileSync(path.join(profile, file), 'utf8').includes(output.assetId));
     assert.ok(projectPath, 'The exported asset is referenced by persistent app data');

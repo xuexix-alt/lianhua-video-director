@@ -67,6 +67,7 @@ function cleanEdits(state, edit = {}) {
   if (!Array.isArray(shots) || !Array.isArray(selection) || !['source', 'custom'].includes(orderMode)) {
     throw error('INVALID_RANGE', '镜头清单格式无效。');
   }
+  if (!shots.length && !selection.length) return { shots: [], selection: [], orderMode };
   let last = 0;
   const seen = new Map();
   const nextShots = shots.map((shot, index) => {
@@ -76,6 +77,7 @@ function cleanEdits(state, edit = {}) {
       throw error('INVALID_RANGE', '镜头边界需要按原片时间连续且互不重叠。');
     }
     const entry = { id: shot.id, index: index + 1, startUs: shot.startUs, endUs: shot.endUs, origin: shot.origin };
+    if (shot.manualStart === true && index > 0) entry.manualStart = true;
     last = shot.endUs;
     seen.set(entry.id, entry);
     return entry;
@@ -93,6 +95,42 @@ function cleanEdits(state, edit = {}) {
     return { id: item.id, shotId: shot.id, inUs: item.inUs, outUs: item.outUs };
   });
   return { shots: nextShots, selection: nextSelection, orderMode };
+}
+
+function detectionEdits(state, detectedCuts, startingRevision) {
+  const duration = state.source.durationUs;
+  const manualStarts = new Set(state.shots.filter(shot => shot.manualStart).map(shot => shot.startUs));
+  // Ordinary redetection can replace the old automatic list. Keep geometry
+  // when the user has manually cut the source or edited while detection ran.
+  const keepEdits = manualStarts.size > 0 || state.revision !== startingRevision
+    || state.shots.some(shot => shot.origin === 'manual');
+  const selection = keepEdits ? state.selection : [];
+  const selectedIds = new Set(selection.map(item => item.shotId));
+  const lockedShots = state.shots.filter(shot => selectedIds.has(shot.id));
+  const originalByStart = new Map(state.shots.map(shot => [shot.startUs, shot]));
+  const cuts = new Set([0, duration, ...manualStarts]);
+  for (const shot of lockedShots) {
+    cuts.add(shot.startUs);
+    cuts.add(shot.endUs);
+  }
+  const candidates = detectedCuts.filter(time => Number.isSafeInteger(time) && time > 0 && time < duration).sort((a, b) => a - b);
+  let cursor = 0;
+  for (const time of candidates) {
+    while (lockedShots[cursor]?.endUs <= time) cursor += 1;
+    if (!(lockedShots[cursor]?.startUs < time)) cuts.add(time);
+  }
+  const boundaries = [...cuts].sort((a, b) => a - b);
+  const shots = boundaries.slice(1).map((endUs, index) => {
+    const startUs = boundaries[index];
+    const previous = originalByStart.get(startUs);
+    if (previous?.endUs === endUs) return { ...previous, index: index + 1 };
+    const manualStart = manualStarts.has(startUs);
+    return {
+      id: randomUUID(), index: index + 1, startUs, endUs, origin: manualStart ? 'manual' : 'detected',
+      ...(manualStart && { manualStart: true }),
+    };
+  });
+  return { shots, selection };
 }
 
 function createShotWorkshop(options) {
@@ -285,19 +323,16 @@ function createShotWorkshop(options) {
     const inputPath = checkedSource(record.local);
     const settings = settingsFor(rawSettings);
     const source = record.state.source;
+    const startingRevision = record.state.revision;
     return start(record, 'detect', 'detect', async ({ signal, progress }) => {
       const result = await detectShots({ inputPath, durationUs: source.durationUs, settings, signal,
         timelineStartUs: source.timelineStartUs ?? 0, streamIndex: source.videoIndex,
         onProgress: detail => progress({ ...detail, stage: 'detect' }) });
       signal.throwIfAborted();
       checkedSource(record.local);
-      const cuts = [...new Set([0, ...result.cuts.filter(time => Number.isSafeInteger(time) && time > 0 && time < source.durationUs), source.durationUs])]
-        .sort((left, right) => left - right);
       Object.assign(record.state, {
-        detectionRevision: randomUUID(), settings, engine: result.engine, selection: [], revision: record.state.revision + 1,
-        shots: cuts.slice(1).map((endUs, index) => ({
-          id: randomUUID(), index: index + 1, startUs: cuts[index], endUs, origin: 'detected',
-        })),
+        ...detectionEdits(record.state, result.cuts, startingRevision),
+        detectionRevision: randomUUID(), settings, engine: result.engine, revision: record.state.revision + 1,
       });
       // Covers are independent and only the visible library rows request them.
       progress({ stage: 'thumbnails' });
@@ -308,9 +343,10 @@ function createShotWorkshop(options) {
     const record = get(projectId);
     checkedSource(record.local);
     if (revision !== record.state.revision) throw error('REVISION_CONFLICT', '选片已更新，请刷新后再编辑。');
-    if (!record.state.detectionRevision) throw error('INVALID_RANGE', '请先完成自动拆镜。');
-    if (busy(record.state.job) && ['import', 'detect'].includes(record.state.job.kind)) throw error('BUSY', '当前镜头清单正在更新。');
-    Object.assign(record.state, cleanEdits(record.state, edit), { revision: revision + 1 });
+    if (busy(record.state.job) && record.state.job.kind === 'import') throw error('BUSY', '原片正在导入。');
+    const changes = cleanEdits(record.state, edit);
+    if (!record.state.detectionRevision && changes.shots.length) record.state.detectionRevision = randomUUID();
+    Object.assign(record.state, changes, { revision: revision + 1 });
     changed(record);
     return snapshot(record);
   }
