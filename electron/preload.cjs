@@ -84,6 +84,24 @@ contextBridge.exposeInMainWorld('lianhuaDesktop', {
     ipcRenderer.on('lianhua:workbench-progress', listener);
     return () => ipcRenderer.removeListener('lianhua:workbench-progress', listener);
   },
+  shotWorkshop: {
+    load: (projectId) => ipcRenderer.invoke('lianhua:shot-workshop:load', projectId),
+    chooseSource: (projectId, relink) => ipcRenderer.invoke('lianhua:shot-workshop:choose-source', projectId, relink),
+    detect: (projectId, settings) => ipcRenderer.invoke('lianhua:shot-workshop:detect', projectId, settings),
+    update: (projectId, revision, edit) => ipcRenderer.invoke('lianhua:shot-workshop:update', projectId, revision, edit),
+    thumbnail: (projectId, revision, shotId) => ipcRenderer.invoke('lianhua:shot-workshop:thumbnail', projectId, revision, shotId),
+    proxy: (projectId) => ipcRenderer.invoke('lianhua:shot-workshop:proxy', projectId),
+    export: (projectId, settings) => ipcRenderer.invoke('lianhua:shot-workshop:export', projectId, settings),
+    cancel: (projectId, jobId) => ipcRenderer.invoke('lianhua:shot-workshop:cancel', projectId, jobId),
+    openExport: (projectId, exportId, mode) => ipcRenderer.invoke('lianhua:shot-workshop:open-export', projectId, exportId, mode),
+    saveExport: (projectId, exportId) => ipcRenderer.invoke('lianhua:shot-workshop:save-export', projectId, exportId),
+    clearCache: (projectId) => ipcRenderer.invoke('lianhua:shot-workshop:clear-cache', projectId),
+    subscribe: (callback) => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on('lianhua:shot-workshop:event', listener);
+      return () => ipcRenderer.removeListener('lianhua:shot-workshop:event', listener);
+    },
+  },
   openExternal: (url) => ipcRenderer.invoke('lianhua:open-external', url),
   request: (payload) => ipcRenderer.invoke('lianhua:http-request', payload),
   requestLocalCodex: (payload) => ipcRenderer.invoke('lianhua:local-codex', payload),

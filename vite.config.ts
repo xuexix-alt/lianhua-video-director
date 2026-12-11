@@ -232,6 +232,7 @@ export default defineConfig({
           // domain/runtime imports. Keep its parser and renderer in a leaf
           // chunk so App's domain bundle stays below the delivery budget.
           if (normalized.endsWith('/src/components/H3PromptDisplay.tsx')) return 'h3-prompt-display';
+          if (/\/src\/(?:components\/(?:ShotWorkshop[^/]*|useShotWorkshopProject\.ts)|shotWorkshopModel\.ts)$/u.test(normalized)) return 'shot-workshop';
           // Keep the video director's renderer and orchestration layer together.
           // These modules are only entered by App and depend on the shared domain
           // layer, so this boundary reduces the generic domain chunk without

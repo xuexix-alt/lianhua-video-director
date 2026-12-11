@@ -28,6 +28,8 @@ const { collectImageReferenceSnapshotsForExport } = require(path.join(__dirname,
 const { collectStateMediaFiles } = require(path.join(__dirname, 'stateMediaFiles.cjs'));
 const { isCompleteWebP } = require(path.join(__dirname, 'webpValidation.cjs'));
 const { createVideoWorkbench } = require(path.join(__dirname, 'videoWorkbench.cjs'));
+const { createShotWorkshop } = require('./shotWorkshop.cjs');
+const { detectorStatus } = require('./shotDetect.cjs');
 const { createVideoThumbnailService } = require(path.join(__dirname, 'videoThumbnail.cjs'));
 const { createImageThumbnailService } = require(path.join(__dirname, 'imageThumbnail.cjs'));
 const stateSerialization = require(path.join(__dirname, 'stateSerialization.cjs'));
@@ -1973,6 +1975,90 @@ const workbenchProgressTarget = (event) => {
   return (payload) => { if (!sender.isDestroyed()) sender.send('lianhua:workbench-progress', payload); };
 };
 
+let shotWorkshop;
+const shotWorkshopOwners = new Set();
+const getShotWorkshop = () => {
+  if (!shotWorkshop) shotWorkshop = createShotWorkshop({
+    dataRoot, assetRoot, cacheRoot, tempRoot, projectRoot, resourcesPath: process.resourcesPath,
+    mediaDirectory: (kind, projectId) => path.join(assetRoot, mediaKindDirectory(kind, projectId)),
+    emit(payload) {
+      for (const sender of shotWorkshopOwners) {
+        if (!sender.isDestroyed() && isTrustedRendererUrl(sender.getURL())) {
+          sender.send('lianhua:shot-workshop:event', payload);
+        }
+      }
+    },
+  });
+  return shotWorkshop;
+};
+
+const registerShotWorkshop = () => {
+  const register = (action, handler) => handleTrustedIpc('lianhua:shot-workshop:' + action, handler);
+  register('load', async (event, projectId) => {
+    if (!shotWorkshopOwners.has(event.sender)) {
+      shotWorkshopOwners.add(event.sender);
+      event.sender.once('destroyed', () => shotWorkshopOwners.delete(event.sender));
+    }
+    const workshop = getShotWorkshop();
+    const python = await detectorStatus();
+    const state = workshop.load(projectId);
+    return python.available ? state : { ...state, dependencyWarning: python.message };
+  });
+  register('choose-source', async (event, projectId, relink) => {
+    const fixedPath = qaPath('LIANHUA_QA_SHOT_INPUT');
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      title: relink ? '重新定位原片' : '选择要拆镜的原片',
+      properties: ['openFile'],
+      filters: [{ name: '视频', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v', 'mts', 'm2ts', 'ts', 'mpg', 'mpeg'] }],
+    };
+    const choice = fixedPath ? { filePaths: [fixedPath] }
+      : await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options));
+    return choice.canceled || !choice.filePaths[0] ? null
+      : getShotWorkshop().importFile(projectId, choice.filePaths[0], relink === true);
+  });
+  register('detect', (_event, projectId, settings) => getShotWorkshop().detect(projectId, settings));
+  register('update', (_event, projectId, revision, edit) => getShotWorkshop().update(projectId, revision, edit));
+  register('thumbnail', (_event, projectId, revision, shotId) => getShotWorkshop().thumbnail(projectId, revision, shotId));
+  register('proxy', (_event, projectId) => getShotWorkshop().proxy(projectId));
+  register('export', (_event, projectId, settings) => getShotWorkshop().export(projectId, settings));
+  register('cancel', (_event, projectId, jobId) => getShotWorkshop().cancel(projectId, jobId));
+  register('clear-cache', (_event, projectId) => getShotWorkshop().clearCache(projectId));
+  register('open-export', async (_event, projectId, exportId, mode) => {
+    const file = getShotWorkshop().exportPath(projectId, exportId);
+    if (mode === 'folder') {
+      shell.showItemInFolder(file);
+      return true;
+    }
+    if (mode !== 'file') throw new Error('无效的成品打开方式。');
+    const failure = await shell.openPath(file);
+    if (failure) throw new Error('无法打开成品，请在所在文件夹中检查。');
+    return true;
+  });
+  register('save-export', async (event, projectId, exportId) => {
+    const workshop = getShotWorkshop();
+    const file = workshop.exportPath(projectId, exportId);
+    const asset = workshop.load(projectId).exports.find(item => item.id === exportId);
+    const options = {
+      title: '另存镜头工坊成品', defaultPath: asset.fileName,
+      filters: [{ name: 'MP4 视频', extensions: ['mp4'] }],
+    };
+    const fixedPath = qaPath('LIANHUA_QA_SHOT_SAVE');
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const choice = fixedPath ? { filePath: fixedPath }
+      : await (parent ? dialog.showSaveDialog(parent, options) : dialog.showSaveDialog(options));
+    if (choice.canceled || !choice.filePath) return false;
+    try {
+      await fs.promises.copyFile(file, choice.filePath, fs.constants.COPYFILE_EXCL);
+      return true;
+    } catch (error) {
+      if (error.code === 'EEXIST') throw new Error('已有同名文件，请选择新文件名。');
+      if (error.code === 'ENOSPC') throw new Error('目标磁盘空间不足。');
+      throw new Error('成品无法另存，请检查目标目录的写入权限。');
+    }
+  });
+};
+
 app.whenReady().then(() => {
   handleTrustedIpc('lianhua:get-image-thumbnail', (event, payload) => getImageThumbnails(event).get(payload, event.sender.id));
   handleTrustedIpc('lianhua:get-video-thumbnail', (event, payload) => getVideoThumbnails(event).get(payload, event.sender.id));
@@ -1982,7 +2068,11 @@ app.whenReady().then(() => {
   handleTrustedIpc('lianhua:extract-workbench-frames', (event, payload) => getVideoWorkbench().extractFrames(payload, event.sender.id, workbenchProgressTarget(event)));
   handleTrustedIpc('lianhua:render-workbench-timeline', (event, payload) => getVideoWorkbench().renderTimeline(payload, event.sender.id, workbenchProgressTarget(event)));
   handleTrustedIpc('lianhua:cancel-workbench-job', (event, jobId) => getVideoWorkbench().cancel(jobId, event.sender.id));
-  protocol.handle('lianhua-asset', createAssetProtocolHandler({ assetPathFromRelative }));
+  registerShotWorkshop();
+  protocol.handle('lianhua-asset', createAssetProtocolHandler({
+    assetPathFromRelative: relative => relative.startsWith('__shot/')
+      ? getShotWorkshop().resolveAsset(relative) : assetPathFromRelative(relative),
+  }));
 
   handleTrustedIpc('lianhua:open-file', async (_event, filters) => {
     const result = await dialog.showOpenDialog({
@@ -2508,11 +2598,11 @@ app.on('before-quit', (event) => {
     for (const win of windows) win.close();
     return;
   }
-  if (!statePersistence && !rhtvManager && !rhWebManager) return;
+  if (!statePersistence && !rhtvManager && !rhWebManager && !shotWorkshop) return;
   event.preventDefault();
   if (stateQuitInProgress) return;
   stateQuitInProgress = true;
-  void Promise.all([statePersistence?.close(), rhtvManager?.close(), rhWebManager?.close()]).then(() => {
+  void Promise.all([statePersistence?.close(), rhtvManager?.close(), rhWebManager?.close(), shotWorkshop?.close()]).then(() => {
     stateQuitFlushed = true;
     app.quit();
   }, async (error) => {

@@ -154,6 +154,7 @@ interface Window {
     deleteVideoTaskCheckpoint: (taskId: string) => Promise<boolean>;
     downloadGeneratedMedia: (payload: import('./videoGenerationTypes').GeneratedMediaDownloadRequest) => Promise<import('./videoGenerationTypes').GeneratedMediaDownloadResult>;
     videoWorkbenchStatus: () => Promise<import('./videoWorkbenchTypes').VideoWorkbenchStatus>;
+    shotWorkshop?: import('./shotWorkshopTypes').ShotWorkshopBridge;
     probeWorkbenchVideo: (source: import('./videoWorkbenchTypes').WorkbenchMediaSource) => Promise<import('./videoWorkbenchTypes').WorkbenchVideoProbe>;
     extractWorkbenchFrames: (payload: import('./videoWorkbenchTypes').WorkbenchFrameRequest) => Promise<import('./videoWorkbenchTypes').WorkbenchFrameResult>;
     renderWorkbenchTimeline: (payload: import('./videoWorkbenchTypes').WorkbenchRenderRequest) => Promise<import('./videoWorkbenchTypes').WorkbenchRenderResult>;

@@ -53,6 +53,7 @@ export type ViewKey =
   | 'storyboard'
   | 'image'
   | 'video-workbench'
+  | 'shot-workshop'
   | 'assets'
   | 'jobs'
   | 'rules'

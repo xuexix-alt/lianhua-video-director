@@ -26,8 +26,10 @@ import { normalizeCharacterDossier, dossierUsesStory, characterDossierFormForReq
 import {
   Children,
   Fragment,
+  Suspense,
   cloneElement,
   isValidElement,
+  lazy,
   useEffect,
   useCallback,
   useId,
@@ -375,6 +377,7 @@ import lotusIcon from "../build/icon.png";
 import packageInfo from "../package.json";
 
 const GITHUB_PROJECT_URL = "https://github.com/zhouyuanfeng102-design/lianhua-video-director";
+const ShotWorkshop = lazy(() => import("./components/ShotWorkshop"));
 import { assetPreviewUrl, createFrameAsset, probeAudioFile, probeVideoFile } from "./media";
 import { imageTaskGenerationMode, imageTaskGenerationModeLabel } from "./imageTaskGenerationMode";
 import { AssetImagePreview } from "./components/AssetImagePreview";
@@ -1225,6 +1228,12 @@ const navItems: Array<{
     group: "视觉资产",
   },
   {
+    key: "shot-workshop",
+    label: "镜头工坊",
+    icon: <Film size={17} />,
+    group: "视觉资产",
+  },
+  {
     key: "assets",
     label: "资产库",
     icon: <Library size={17} />,
@@ -1278,6 +1287,10 @@ const viewTitles: Record<ViewKey, { title: string; subtitle: string }> = {
   "video-workbench": {
     title: "视频工作台",
     subtitle: "裁剪拼接视频、提取连续性参考帧，让长剧情分段自然衔接",
+  },
+  "shot-workshop": {
+    title: "镜头工坊",
+    subtitle: "从长片拆出镜头，选片、修剪并合并导出",
   },
   assets: {
     title: "资产库",
@@ -10683,6 +10696,23 @@ export default function App() {
         return <VideoWorkbenchView key={state.project.id} project={state.project} controller={videoWorkbenchController}
           onOpenVideoDirector={openVideoDirector}
           onOpenAssets={(kind) => { setVideoAssetStoryboardFilter(""); setAssetLibrarySection(kind); setView("assets"); }} />;
+      case "shot-workshop": {
+        const projectId = state.project.id;
+        return <Suspense fallback={<p role="status">正在加载镜头工坊…</p>}><ShotWorkshop key={projectId} projectId={projectId} onAddAsset={(item) => {
+          const asset: ReferenceAsset = {
+            id: item.assetId, name: item.fileName.replace(/\.mp4$/iu, ""), fileName: item.fileName,
+            type: "video", role: "motion", mediaType: "video", referenceRole: "motion", source: "derived",
+            relativePath: item.relativePath, url: item.previewUrl, mimeType: "video/mp4", sizeBytes: item.bytes,
+            managed: true, width: item.width, height: item.height, durationSec: item.durationUs / 1_000_000,
+            createdAt: item.createdAt, updatedAt: item.createdAt, tags: ["镜头工坊", "剪辑成片"],
+          };
+          setBackgroundState((current) => applyOwnedProjectUpdate(current, projectId, (project) => (
+            project.assets.some((existing) => existing.id === asset.id) ? project
+              : { ...project, assets: [asset, ...project.assets] }
+          )));
+          notify("成品已加入当前项目的资产库。");
+        }} /></Suspense>;
+      }
       case "assets":
         return <AssetsView {...appContext} />;
       case "jobs":
