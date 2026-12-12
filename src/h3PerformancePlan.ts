@@ -182,6 +182,48 @@ const sentence = (text: string, language: 'zh' | 'en'): string => {
   return !body || /[.!?。！？：:;；]$/u.test(body) ? body : `${body}${language === 'en' ? '.' : '。'}`;
 };
 
+export interface H3SpeechTooLongDetails {
+  shotIndex: number;
+  eventId: string;
+  charCount: number;
+  windowSec: number;
+  estimatedSec: number;
+}
+
+export class H3SpeechTooLongError extends Error {
+  readonly code = 'H3_SPEECH_TOO_LONG' as const;
+  constructor(readonly details: H3SpeechTooLongDetails) {
+    super('H3_SPEECH_TOO_LONG: 第' + details.shotIndex + '镜 eventId=' + details.eventId
+      + ' 的对白为' + details.charCount + '字，估算需要' + details.estimatedSec.toFixed(2)
+      + '秒，实际窗口' + details.windowSec.toFixed(2) + '秒（允许0.05秒容差）。');
+    this.name = 'H3SpeechTooLongError';
+  }
+}
+
+export const countH3SpeechCharacters = (text: string): number => {
+  const han = text.match(/\p{Script=Han}/gu)?.length || 0;
+  const latinWords = text.match(/[A-Za-z]+(?:['’][A-Za-z]+)*/gu)?.length || 0;
+  const numbers = text.match(/\d+(?:[.,]\d+)?/gu)?.length || 0;
+  return han + latinWords + numbers;
+};
+
+/** Hard feasibility estimate only; this is not a recommended delivery speed. */
+export const estimateSpeechSec = (text: string): number => 0.18 + countH3SpeechCharacters(text) / 5.5 + 0.28;
+
+const assertH3SpeechWindows = (plan: H3PerformancePlan): void => {
+  for (const shot of plan.shots) for (const event of shot.events) {
+    if (event.kind !== 'speech' || event.startSec === undefined || event.endSec === undefined) continue;
+    if (!/^(?:Chinese|zh|zh-cn|中文|汉语)$/iu.test(event.language) && !/\p{Script=Han}/u.test(event.text)) continue;
+    const charCount = countH3SpeechCharacters(event.text);
+    if (!charCount) continue;
+    const windowSec = Math.max(0, event.endSec - event.startSec);
+    const estimatedSec = estimateSpeechSec(event.text);
+    if (estimatedSec > windowSec + 0.05) {
+      throw new H3SpeechTooLongError({ shotIndex: shot.shotIndex, eventId: event.eventId, charCount, windowSec, estimatedSec });
+    }
+  }
+};
+
 /** Identity anchors are metadata locators, not repeated scene prose. Keep the
  * first authored occurrence and remove later exact copies emitted by a model
  * or carried in an older definitions block. */
@@ -243,8 +285,9 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
   let soundscape = plan.overallSoundscape;
   for (const line of spokenLines) if (line.length >= 2) soundscape = soundscape.split(line).join('');
   soundscape = soundscape.replace(/<d>[\s\S]*?<\/d>/gu, '').replace(/台词\s*[:：]\s*无|Dialogue:\s*none/giu, '').replace(/[ \t]{2,}/gu, ' ').trim();
-  plan.overallSoundscape = soundscape || (input.audioMode === 'none' ? 'N/A'
+  const normalizedSoundscape = soundscape || (input.audioMode === 'none' ? 'N/A'
     : en ? H3_EXISTING_SOUND_SUMMARY_EN : H3_EXISTING_SOUND_SUMMARY_ZH);
+  plan.overallSoundscape = /^N\/A$/iu.test(normalizedSoundscape) ? 'N/A' : sentence(normalizedSoundscape, language);
   plan.nonDiegeticMusic = musicLine(plan.nonDiegeticMusic);
   const fullReference = input.mode === 'full-reference';
   const speakerTokens = h3PerformanceSpeakerTokens(plan);
@@ -307,8 +350,9 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
     }).join(', ');
     const audio = input.characterAudio?.get(entry.characterId) || [];
     const audioText = offscreenPresence && audio.length ? `${en ? ', referenced from ' : '，声音参考为'}${audio.map((number) => `<Audio ${number}>`).join(', ')}` : '';
-    const voiceOnly = offscreenPresence
-      ? sentence(`${subjects.has(entry.characterId) ? `${subjects.get(entry.characterId)} ${en ? 'is the voice of' : '是'}` : (en ? 'Voice identity:' : '声音身份：')} ${entry.name}${audioText}${en ? ', remaining outside the frame' : '，留在画面外'}`, language)
+    const voiceOnly = offscreenPresence && speakerToken
+      ? sentence((en ? 'Voice identity: ' : '声音身份: ') + entry.name + ' ' + speakerToken + audioText
+        + (en ? ', remaining outside the frame' : '，留在画面外'), language)
       : '';
     const referenceAnchor = voiceOnly || (fullReference && subjects.has(entry.characterId)
       ? sentence(`${subjects.get(entry.characterId)} ${en ? 'is' : '是'} ${entry.name}${pictureText ? `${en ? ', visually referenced from ' : '，视觉参考为'}${pictureText}` : ''}${description ? `${en ? ': ' : '：'}${description}` : ''}`, language)
@@ -316,6 +360,45 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
     return { ...identity, ...(subjects.has(entry.characterId) ? { subjectToken: subjects.get(entry.characterId)! } : {}),
       ...(speakerToken ? { speakerToken } : {}), referenceAnchor };
   });
+  const canonicalSubjectTokens = new Set([...subjects.values()]);
+  const subjectAliases = new Map<string, string>();
+  const acceptedSubjectDefinitions: string[] = [];
+  for (const line of (input.subjectDefinitions || '').split(/\r?\n/u).map((item) => item.trim()).filter(Boolean)) {
+    if (!/^<(?:Subject|Picture|Video|Audio)\s+\d+>(?=\s|[:：]|$)/u.test(line)) continue;
+    const subjectMatch = line.match(/^<Subject\s+(\d+)>/u);
+    if (subjectMatch) {
+      const token = '<Subject ' + subjectMatch[1] + '>';
+      const matching = renderedCharacters.filter((entry) => !offscreenOnly(entry.characterId)
+        && subjects.has(entry.characterId) && entry.name
+        && line.slice(subjectMatch[0].length).includes(entry.name));
+      if (matching.length > 1) {
+        throw new Error('H3_SUBJECT_ALIAS_AMBIGUOUS: ' + token + ' 同时匹配多个已绑定人物，拒绝猜测归属。');
+      }
+      if (matching.length === 1) {
+        const canonical = subjects.get(matching[0].characterId)!;
+        if (token !== canonical) {
+          const previous = subjectAliases.get(token);
+          if (previous && previous !== canonical) {
+            throw new Error('H3_SUBJECT_ALIAS_CONFLICT: ' + token + ' 同时指向 ' + previous + ' 与 ' + canonical + '。');
+          }
+          subjectAliases.set(token, canonical);
+        }
+        continue;
+      }
+      if (canonicalSubjectTokens.has(token)) continue;
+    }
+    if (!acceptedSubjectDefinitions.includes(line)) acceptedSubjectDefinitions.push(line);
+  }
+  const replaceSubjectAliases = (value: string): string => {
+    let result = value;
+    for (const [alias, canonical] of subjectAliases) result = result.split(alias).join(canonical);
+    return result;
+  };
+  for (const shot of plan.shots) {
+    shot.visualDescription = replaceSubjectAliases(shot.visualDescription);
+    shot.events = shot.events.map((event) => event.kind === 'visual'
+      ? { ...event, description: replaceSubjectAliases(event.description) } : event);
+  }
   const events: H3IdentityEventBinding[] = [];
 
   type Shot = H3PerformancePlan['shots'][number];
@@ -366,11 +449,13 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
     return output;
   };
   const voicePreface = (ids: readonly string[]): string => {
-    const voices = unique(ids).map((id) => descriptions.get(id)?.voiceDescription?.trim()).filter((value): value is string => Boolean(value));
+    const voices = unique(ids).map((id) => descriptions.get(id)?.voiceDescription?.trim()
+      .replace(/[。．.!！?？;；,，\s]+$/u, '')).filter((value): value is string => Boolean(value));
     const audio = unique(ids).flatMap((id) => input.characterAudio?.get(id) || []);
-    const voice = voices.length ? (en ? `, ${voices.join(' and ')}` : `，${voices.join('、')}`) : '';
-    const heard = audio.length ? (en ? `, with the voice referenced from ${audio.map((number) => `<Audio ${number}>`).join(', ')}` : `，声音参考为${audio.map((number) => `<Audio ${number}>`).join('、')}`) : '';
-    return `${voice}${heard}`;
+    const voice = voices.join(en ? ' and ' : '、');
+    const heard = audio.length ? (en ? 'with the voice referenced from ' + audio.map((number) => '<Audio ' + number + '>').join(', ')
+      : '声音参考为' + audio.map((number) => '<Audio ' + number + '>').join('、')) : '';
+    return [voice, heard].filter(Boolean).join(en ? ', ' : '，');
   };
   const joinSpoken = (parts: string[]): string => parts.reduce((acc, part, index) => {
     if (!index) return part;
@@ -431,8 +516,8 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
     if (event.kind === 'speech') {
       const dialogue = `<d>[${dialogueLanguageTag(event.language)}] ${event.continuesFromPreviousShot ? '<scenetrans>' : ''}${event.text}${event.continuesInNextShot ? '<scenetrans>' : ''}</d>`;
       const preface = voicePreface(event.speakerCharacterIds);
-      const comma = preface ? (en ? ',' : '，') : '';
-      output.push(`${time(event)}${speakers}${preface}${comma}${en ? ` ${verb}: ` : `${verb}：`}${dialogue}`);
+      const prefaceText = preface ? (en ? ', ' + preface + ',' : '，' + preface + '，') : '';
+      output.push(time(event) + speakers + prefaceText + (en ? ' ' + verb + ': ' : verb + '：') + dialogue);
     } else {
       const position = event.channel === 'on-screen' ? (en ? 'on-screen' : '画内') : (en ? 'off-screen' : '画外');
       const vocal = authored(event.vocalDescription || '');
@@ -472,8 +557,21 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
   const voiceOnlyDefinitions = (plan.characters || []).filter((entry) => !entries.has(entry.characterId) && speakerTokens.has(entry.characterId))
     .map((entry) => {
       const audio = input.characterAudio?.get(entry.characterId) || [];
-      return sentence(`${en ? 'Voice identity' : '声音身份'}: ${name(entry.characterId)}${audio.length ? `${en ? ', referenced from ' : '，声音参考为'}${audio.map((number) => `<Audio ${number}>`).join(', ')}` : ''}`, language);
+      const token = speakerTokens.get(entry.characterId)!;
+      const audioText = audio.length ? (en ? ', referenced from ' : '，声音参考为') + audio.map((number) => '<Audio ' + number + '>').join(', ') : '';
+      return sentence((en ? 'Voice identity: ' : '声音身份: ') + name(entry.characterId) + ' ' + token + audioText
+        + (en ? ', remaining outside the frame' : '，留在画面外'), language);
     });
+  const voiceIdentityLines = unique([
+    ...renderedCharacters.filter((entry) => offscreenOnly(entry.characterId) && entry.speakerToken && entry.referenceAnchor)
+      .map((entry) => entry.referenceAnchor),
+    ...voiceOnlyDefinitions,
+  ]);
+  const missingVoiceIdentity = (plan.characters || []).filter((entry) => offscreenOnly(entry.characterId) && speakerTokens.has(entry.characterId))
+    .filter((entry) => !voiceIdentityLines.some((line) => line.includes(speakerTokens.get(entry.characterId)!)));
+  if (missingVoiceIdentity.length) {
+    throw new Error('H3_VOICE_IDENTITY_MISSING: 画外发声角色缺少带声源编号的声音身份行：' + missingVoiceIdentity.map((entry) => name(entry.characterId)).join('、'));
+  }
   const preamble = authored(plan.preamble?.trim() || '');
   const identityShotIndex = new Map<string, number>();
   if (!fullReference) {
@@ -507,6 +605,7 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
       });
     }
   });
+  assertH3SpeechWindows(plan);
   const clipEnd = Number.isFinite(input.durationSec) && (input.durationSec || 0) > 0 ? Number(input.durationSec) : undefined;
   if (clipEnd) {
     const timedEvents = plan.shots.flatMap((shot) => shot.events.filter((event) =>
@@ -533,6 +632,7 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
       }
     }
   }
+  assertH3SpeechWindows(plan);
   plan.shots.forEach((shot, index) => {
     const windowStart = shot.startSec;
     const windowEnd = plan.shots[index + 1]?.startSec;
@@ -561,9 +661,9 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
     const marker = `[Shot ${shot.shotIndex}]${index ? ` At ${cutTime(shot.startSec)}` : ''}`;
     const visual = quoteVisibleText(shot.visualDescription);
     const identitiesHere = fullReference ? '' : renderedCharacters
-      .filter((entry) => identityShotIndex.get(entry.characterId) === index)
-      .map((entry) => entry.referenceAnchor).join('\n');
-    const openingExtras = !fullReference && !index ? [...voiceOnlyDefinitions, preamble].filter(Boolean).join('\n') : '';
+      .filter((entry) => !offscreenOnly(entry.characterId) && identityShotIndex.get(entry.characterId) === index)
+      .map((entry) => entry.referenceAnchor).filter(Boolean).join('\n');
+    const openingExtras = !index ? [...voiceIdentityLines, ...(!fullReference && preamble ? [preamble] : [])].filter(Boolean).join('\n') : '';
     const offscreenInShot = unique((input.participation?.characters || []).filter((entry) =>
       entry.shotIndex === shot.shotIndex && entry.presence === 'offscreen' && !visible(shot, entry.characterId))
       .map((entry) => entry.name));
@@ -573,8 +673,10 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
     return [marker, identitiesHere, openingExtras, visual ? sentence(authored(visual), language) : '', offscreenPosition,
       ...shot.events.map((event) => renderEvent(event, shot))].filter(Boolean).join('\n');
   });
-  const definitions = [...renderedCharacters.map((entry) => entry.referenceAnchor), ...voiceOnlyDefinitions];
-  if (input.subjectDefinitions?.trim()) definitions.push(input.subjectDefinitions.trim());
+  const definitions = [
+    ...renderedCharacters.filter((entry) => !offscreenOnly(entry.characterId) && entry.referenceAnchor).map((entry) => entry.referenceAnchor),
+    ...acceptedSubjectDefinitions,
+  ];
   const compositionRoles: Record<string, string> = {
     'first-frame': en ? 'opening composition reference' : '开场构图参考',
     'last-frame': en ? 'ending composition reference' : '结尾构图参考',
@@ -607,11 +709,12 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
   }
   const body = renderH3SceneReferenceShots(normalizeH3DialogueLanguageTags([fullReference ? preamble : '', ...shots]
     .filter(Boolean).join('\n\n')), fullReference ? definitions.join('\n') : '', input.pictureUses, en);
-  const summary = (input.summary ?? plan.summary)?.trim() || (en ? 'The authored scene unfolds in the following shots.' : '按下列镜头展开已确认的场景表演。');
+  const summary = replaceSubjectAliases((input.summary ?? plan.summary)?.trim()
+    || (en ? 'The authored scene unfolds in the following shots.' : '按下列镜头展开已确认的场景表演。'));
   const partRetention = (input.pictureUses || []).flatMap((use) => use.text && !h3TraitPictureLines(use.role, en)
     ? [`<Picture ${use.number}>: ${use.text}`] : []);
-  const retainedSubjects = scopeH3CharacterReferences((input.retentionAnalysis ?? plan.retentionAnalysis)?.trim() || (en
-    ? 'Keep the referenced identities and the authored scene relationships.' : '保留参考身份与已确认的场景关系。'),
+  const retainedSubjects = scopeH3CharacterReferences(replaceSubjectAliases((input.retentionAnalysis ?? plan.retentionAnalysis)?.trim() || (en
+    ? 'Keep the referenced identities and the authored scene relationships.' : '保留参考身份与已确认的场景关系。')),
     renderedCharacters.filter((entry) => input.characterPictures?.get(entry.characterId)?.length), input.participation, language);
   const retention = renderH3SceneReferenceRetention([retainedSubjects,
   ...partRetention, ...traitRetention].filter(Boolean).join('\n'), definitions.join('\n'), input.pictureUses, en);
@@ -631,6 +734,7 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
   const prompt = deduplicateIdentityAnchors(renderH3DeliverySections({ body, subjectDefinitions: definitions.join('\n'),
     summary: /^\[reference generation[^\]]*\]/u.test(summary) ? summary : `[reference generation] ${summary}`,
     retentionAnalysis: retention, overallSoundscape: plan.overallSoundscape, nonDiegeticMusic: plan.nonDiegeticMusic,
-  }, { mode: fullReference ? 'full-reference' : 'integrated', language }), renderedCharacters.map((entry) => entry.referenceAnchor));
+  }, { mode: fullReference ? 'full-reference' : 'integrated', language }),
+    [...renderedCharacters.map((entry) => entry.referenceAnchor), ...voiceIdentityLines]);
   return { prompt: alignment ? `${alignment}\n\n${prompt}` : prompt, body, plan, speakerTokens, characters: renderedCharacters, events };
 };

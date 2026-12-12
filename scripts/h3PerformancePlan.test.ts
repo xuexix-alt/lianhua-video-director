@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { h3PerformanceSpeakerTokens, normalizeH3DialogueLanguageTags, normalizeH3PerformancePlan, parseH3PerformancePlan, renderH3PerformancePlan } from '../src/h3PerformancePlan';
+import { estimateSpeechSec, H3SpeechTooLongError, h3PerformanceSpeakerTokens, normalizeH3DialogueLanguageTags, normalizeH3PerformancePlan, parseH3PerformancePlan, renderH3PerformancePlan } from '../src/h3PerformancePlan';
 import { H3_EXISTING_SOUND_SUMMARY_ZH } from '../src/h3DeliverySections';
 import { H3_IDENTITY_BINDINGS_RULE, H3_PERFORMANCE_DELIVERY_RULE } from '../src/h3IdentityBindings';
 import { DIALOGUE_PERFORMANCE_TIMING_RULE } from '../src/audioPromptPolicy';
@@ -190,8 +190,9 @@ test('explicit voiceover, internal voice, non-verbal voice and simultaneous spee
     ] }], overallSoundscape: 'N/A', nonDiegeticMusic: 'N/A' };
   const rendered = renderH3PerformancePlan({ plan, characters, language: 'en', mode: 'full-reference',
     characterAudio: new Map([['narrator', [4]]]) });
-  assert.match(rendered.prompt, /Voice identity: 叙述者, referenced from <Audio 4>/u);
-  assert.doesNotMatch(rendered.prompt, /Voice identity: 叙述者 \(S1\)/u);
+  assert.match(rendered.prompt, /Voice identity: 叙述者 \(S1\), referenced from <Audio 4>, remaining outside the frame\./u);
+  assert.doesNotMatch(rendered.prompt.split('subject_definitions:')[1]?.split('summary:')[0] || '', /Voice identity/u);
+  assert.equal(rendered.prompt.match(/Voice identity: 叙述者 \(S1\)/gu)?.length, 1);
   assert.match(rendered.prompt, /叙述者 \(S1\), the established narration voice, with the voice referenced from <Audio 4>, says in an off-screen voiceover/u);
   assert.equal(rendered.prompt.match(/says in an off-screen voiceover/gu)?.length, 1);
   assert.match(rendered.prompt, /亚乌拉 \(S3\) says: <d>\[Chinese\] 原来如此。<\/d>/u);
@@ -670,6 +671,72 @@ test('identity stays on the shot where the person is visible, and a location pla
   assert.match(referenced.prompt, /<Subject \d+> is the prop, referenced from <Picture 3>/u);
   assert.match(referenced.prompt, /A mark that fills its reference picture remains only the drawing of that mark/u);
   assert.doesNotMatch(referenced.prompt, /environment layout and lighting reference/u);
+});
+
+test('35 Chinese characters cannot be compressed into a 1.3-second speech window', () => {
+  const text = '一'.repeat(35);
+  assert.equal(estimateSpeechSec(text), 0.18 + 35 / 5.5 + 0.28);
+  const plan: H3PerformancePlan = {
+    version: 1, timeBase: 'clip', descriptionLanguage: 'zh',
+    shots: [{ shotIndex: 3, startSec: 0, visualDescription: '车厢内。', events: [
+      { eventId: 'system-line', kind: 'speech', dialogueId: 'd-long', speakerCharacterIds: ['system'],
+        channel: 'off-screen', language: 'Chinese', text, startSec: 0, endSec: 7 },
+    ] }],
+    overallSoundscape: '车厢安静。', nonDiegeticMusic: 'N/A',
+  };
+  assert.throws(() => renderH3PerformancePlan({ plan, characters: [], language: 'zh', durationSec: 1.3 }),
+    (error: unknown) => error instanceof H3SpeechTooLongError
+      && error.code === 'H3_SPEECH_TOO_LONG'
+      && error.details.shotIndex === 3
+      && error.details.eventId === 'system-line'
+      && error.details.charCount === 35
+      && Math.abs(error.details.windowSec - 1.3) < 0.001
+      && error.details.estimatedSec > 6.8);
+});
+
+test('reference subject aliases are canonicalized and non-label definitions are filtered', () => {
+  const plan: H3PerformancePlan = {
+    version: 1, timeBase: 'clip', descriptionLanguage: 'zh',
+    characters: [
+      { characterId: 'hero', name: '无名主角', presence: 'visible', visualDescription: '人类成年男性通勤者，穿日常通勤装。' },
+      { characterId: 'bag', name: '背双肩包的男人', presence: 'visible', visualDescription: '成年男性，背黑色双肩包。' },
+      { characterId: 'woman', name: '戴耳机的女性', presence: 'visible', visualDescription: '成年女性，佩戴耳机。' },
+      { characterId: 'system', name: '系统女声', presence: 'offscreen', visualDescription: '', voiceDescription: '标准中文女声。' },
+    ],
+    shots: [{ shotIndex: 1, startSec: 0,
+      visualDescription: '<Subject 1> 无名主角右手抓住立柱，左手托住手机。',
+      events: [{ eventId: 'line', kind: 'speech', dialogueId: 'line', speakerCharacterIds: ['system'],
+        channel: 'off-screen', language: 'Chinese', text: '系统提示。', startSec: 1, endSec: 4 }],
+    }],
+    overallSoundscape: '车厢嗡响。', nonDiegeticMusic: 'N/A',
+  };
+  const rendered = renderH3PerformancePlan({
+    plan, language: 'zh', mode: 'full-reference',
+    characters: [
+      { characterId: 'hero', name: '无名主角', subjectToken: '<Subject 4>', referenceAnchor: '旧主角' },
+      { characterId: 'bag', name: '背双肩包的男人', subjectToken: '<Subject 5>', referenceAnchor: '旧男人' },
+      { characterId: 'woman', name: '戴耳机的女性', subjectToken: '<Subject 6>', referenceAnchor: '旧女性' },
+    ],
+    characterPictures: new Map([['hero', [3]], ['bag', [4]], ['woman', [1]]]),
+    subjectDefinitions: [
+      '<Subject 1> 是 无名主角，视觉参考为 <Picture 3>。',
+      '<Subject 2> 是 背双肩包的男人，视觉参考为 <Picture 4>。',
+      '<Subject 3> 是 戴耳机的女性，视觉参考为 <Picture 1>。',
+      '声音身份: 系统女声。',
+      '声音身份: 系统女声。',
+      'Identity: 系统女声，画外声源。',
+      '画面风格：电影写实。',
+      '<Subject 7> 是这处空间，视觉参考为 <Picture 5>。',
+    ].join('\n'),
+    pictureStyle: '电影写实，冷白手机屏光与地铁暖色调。',
+  });
+  assert.match(rendered.prompt, /<Subject 4> 无名主角右手抓住立柱/u);
+  assert.match(rendered.prompt, /<Subject 4> 是 无名主角[^\\n]*<Picture 3>/u);
+  assert.doesNotMatch(rendered.prompt, /<Subject 1>|<Subject 2>|<Subject 3>/u);
+  assert.equal(rendered.prompt.match(/声音身份: 系统女声 \(S1\)/gu)?.length, 1);
+  assert.doesNotMatch(rendered.prompt.split('subject_definitions:')[1]?.split('summary:')[0] || '', /声音身份|Identity:|画面风格/u);
+  assert.equal(rendered.prompt.match(/画面风格：/gu)?.length, 1);
+  assert.match(rendered.prompt, /<Subject 7> 是这处空间/u);
 });
 
 console.log(`h3PerformancePlan: ${groups} groups passed`);

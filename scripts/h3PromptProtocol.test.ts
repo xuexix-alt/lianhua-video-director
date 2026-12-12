@@ -5,6 +5,7 @@ import { SPOKEN_CUE_CONTENT_RULE } from '../src/videoInteractionRules';
 import { VIDEO_WARDROBE_SCOPE_RULE } from '../src/videoConversionRules';
 import {
   H3_DIALOGUE_FORMAT_RULE,
+  H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
   H3_FINAL_BODY_FORMAT_RULE,
   h3DescriptionLanguageRule,
   omitCopiedEnglishExamples,
@@ -93,6 +94,62 @@ const integratedSingleLine = [
   'overall_soundscape: N/A',
   'non_diegetic_music: N/A',
 ].join('\n');
+
+assert.match(H3_EXECUTABLE_SHOT_LANGUAGE_RULE, /不是小说续写/u);
+assert.match(H3_EXECUTABLE_SHOT_LANGUAGE_RULE, /人物自身左手、右手/u);
+assert.match(H3_EXECUTABLE_SHOT_LANGUAGE_RULE, /手被裁切、遮挡或无法从资料判断/u);
+
+const invalidDefinitions = fullReferenceWithStylePreamble.replace(
+  '<Subject 1> is the baker from <Picture 1>.',
+  '声音身份: 系统女声 (S1)。',
+);
+assert.match(getH3PromptProtocolIssue(invalidDefinitions) || '', /subject_definitions 存在非标签行/u);
+
+const unnumberedVoice = fullReferenceWithStylePreamble.replace(
+  '[Shot 1] <Subject 1> opens the wooden shutters while the street is quiet.',
+  '[Shot 1]\n声音身份: 系统女声，留在画面外。\n<Subject 1> opens the wooden shutters.',
+);
+assert.match(getH3PromptProtocolIssue(unnumberedVoice) || '', /声音身份缺少当前声源编号/u);
+
+const conflictingVoiceIds = fullReferenceWithStylePreamble.replace(
+  '[Shot 1] <Subject 1> opens the wooden shutters while the street is quiet.',
+  '[Shot 1]\n声音身份: 系统女声 (S1)，留在画面外。\nVoice identity: Narrator (S1), off-screen.\n<Subject 1> opens the wooden shutters.',
+);
+assert.match(getH3PromptProtocolIssue(conflictingVoiceIds) || '', /被多个声音身份占用/u);
+
+const duplicatedVoice = fullReferenceWithStylePreamble.replace(
+  '[Shot 1] <Subject 1> opens the wooden shutters while the street is quiet.',
+  '[Shot 1] 声音身份: 系统女声 (S1)，留在画面外。\n声音身份: 系统女声 (S1)，留在画面外。 <Subject 1> opens the wooden shutters.',
+);
+assert.match(getH3PromptProtocolIssue(duplicatedVoice) || '', /声音身份行重复出现2次/u);
+
+const brokenSoundscape = integratedSingleLine.replace('overall_soundscape: N/A', 'overall_soundscape: 车厢嗡响');
+assert.match(getH3PromptProtocolIssue(brokenSoundscape) || '', /overall_soundscape 缺少句末标点/u);
+
+const speakerInSoundscape = integratedSingleLine.replace('overall_soundscape: N/A', 'overall_soundscape: 系统女声作为画外近耳声源念出提示。');
+assert.match(getH3PromptProtocolIssue(speakerInSoundscape) || '', /说话人\/声源身份/u);
+
+const speechInSoundscape = integratedSingleLine.replace(
+  'overall_soundscape: N/A',
+  'overall_soundscape: <d>[Chinese] 你好。</d>。',
+);
+assert.match(getH3PromptProtocolIssue(speechInSoundscape) || '', /混入对白正文/u);
+
+const emptyRetentionShell = fullReferenceWithStylePreamble
+  .replace('<Subject 1> is the baker from <Picture 1>.', '<Subject 1> 是 无名主角，视觉参考为 <Picture 3>。')
+  .replace('<Subject 1> appears in [Shot 1] and [Shot 2]: fully_preserved.',
+    '<Subject 1>（出现在 [Shot 1]、[Shot 2]）: fully_preserved - 无名主角.');
+assert.match(getH3PromptProtocolIssue(emptyRetentionShell) || '', /缺少具体保留内容/u);
+
+let acceptedInvalidCalls = 0;
+await assert.rejects(repairH3PromptProtocolWithAi({
+  candidatePrompt: invalidDefinitions,
+  formatReferencePrompt: fullReferenceWithStylePreamble,
+  language: '中文',
+  acceptAiAuthoredContent: true,
+  request: async () => { acceptedInvalidCalls += 1; return invalidDefinitions; },
+}), /H3内容校验未通过：/u);
+assert.equal(acceptedInvalidCalls, 0, 'acceptAiAuthoredContent must not bypass the new content gate');
 
 const dialogueLiteralPrompt = [
   'integrated_multimodal_description:',
