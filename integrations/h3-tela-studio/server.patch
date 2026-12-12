@@ -1,0 +1,133 @@
+diff --git a/webui/server.py b/webui/server.py
+--- a/webui/server.py
++++ b/webui/server.py
+@@ -25,6 +25,7 @@ from pathlib import Path
+ sys.path.insert(0, str(Path(__file__).resolve().parent))   # 自带的精简版 Python 不会自动把脚本目录加进来
+ import updater
+ import tela_errors
++from lianhua_video_api import VideoApi
+ 
+ ROOT = Path(__file__).resolve().parent            # .../H3-tela/webui
+ TELA_HOME = ROOT.parent                           # .../H3-tela
+@@ -2233,15 +2234,15 @@ def worker():
+             log(("已取消 " if job.get("cancel") else "失败 ") + f"{job['id'][:6]} · {e}")
+         job["finished_at"] = time.time()
+         job["stage"] = ""
+-        with QUEUE_LOCK:
+-            CURRENT["job"] = None
+         rec = {k: job.get(k) for k in ("id", "tab", "status", "error", "error_raw", "form", "profile", "request", "trim", "cut", "expand", "prompt_sent",
+                                        "request_sent", "out", "out_meta", "poster", "result", "chain", "copy", "blur", "blur_stats",
+                                        "created_at", "started_at", "render_started", "finished_at", "fix_of",
+-                                       "inpaint", "refmods", "autofix")}
++                                       "inpaint", "refmods", "autofix", "lianhua_api")}
+         rec["star"] = False
+-        with HIST_LOCK:
+-            HISTORY.insert(0, rec)
++        with QUEUE_LOCK:
++            with HIST_LOCK:
++                HISTORY.insert(0, rec)
++            CURRENT["job"] = None
+         save_history()
+         if job.get("autofix") and job["status"] == "done":
+             try:
+@@ -2275,6 +2276,31 @@ def job_brief(job):
+ 
+ # ---------------------------------------------------------------- HTTP
+ 
++def find_video_job(job_id):
++    with QUEUE_LOCK:
++        current = CURRENT["job"]
++        if current and current["id"] == job_id:
++            return dict(current)
++        queued = next((job for job in QUEUE if job["id"] == job_id), None)
++        if queued:
++            return dict(queued)
++        with HIST_LOCK:
++            found = next((job for job in HISTORY if job["id"] == job_id), None)
++            return dict(found) if found else None
++
++
++_LIANHUA_API = VideoApi(scan_models, find_video_job, INPUTS, OUTPUTS, os.getenv("TELA_LIANHUA_API_KEY", ""))
++
++
++def remember_cancelled_api_jobs(jobs):
++    records = [dict(job, status="cancelled", error="任务已取消。", finished_at=time.time())
++               for job in jobs if job.get("lianhua_api")]
++    if records:
++        with HIST_LOCK:
++            HISTORY[0:0] = records
++        save_history()
++
++
+ def safe_file(path_str):
+     try:
+         p = Path(path_str).resolve()
+@@ -2363,6 +2389,8 @@ class Handler(BaseHTTPRequestHandler):
+     def do_GET(self):
+         u = urllib.parse.urlparse(self.path)
+         path, q = u.path, urllib.parse.parse_qs(u.query)
++        if path.startswith("/v1/"):
++            return _LIANHUA_API.get(self, path)
+         if path in ("/", "/index.html"):
+             return self.send_file(STATIC / "index.html")
+         if path.startswith("/static/"):
+@@ -2453,6 +2481,8 @@ class Handler(BaseHTTPRequestHandler):
+     # --------------------------------------------------------- POST
+     def do_POST(self):
+         path = urllib.parse.urlparse(self.path).path
++        if path.startswith("/v1/"):
++            return _LIANHUA_API.post(self, path, self._enqueue_video_job, self._cancel_video_job)
+         h = getattr(self, "post_" + path.strip("/").replace("/", "_"), None)
+         if not h:
+             return self.send_json({"ok": False, "error": "not found"}, 404)
+@@ -2618,7 +2648,9 @@ class Handler(BaseHTTPRequestHandler):
+         return self.send_json(TELA.post("/free", {}, timeout=60))
+ 
+     def post_api_jobs(self):
+-        body = self.read_json()
++        return self._enqueue_video_job(self.read_json())
++
++    def _enqueue_video_job(self, body, *, lianhua_api=False):
+         tab, req, prof = body.get("tab"), body.get("request") or {}, body.get("profile") or {}
+         if tab not in ("ref", "fl", "t2v", "img"):
+             return self.send_json({"ok": False, "error": "未知页面"}, 400)
+@@ -2637,11 +2669,15 @@ class Handler(BaseHTTPRequestHandler):
+                "autofix": bool(body.get("autofix")),
+                "refmods": [x for x in (body.get("refmods") or []) if isinstance(x, dict) and x.get("name")][:8],
+                "blur": body.get("blur") if str(body.get("blur") or "") in ("auto", "1", "2", "3", "4", "5") else None}
++        if lianhua_api:
++            job["lianhua_api"] = True
+         with QUEUE_LOCK:
+             QUEUE.append(job)
+             QUEUE_LOCK.notify()
+             n = len(QUEUE) + (1 if CURRENT["job"] else 0)
+         log(f"收到任务 {job['id'][:6]}" + (f"，排在第 {n} 个" if n > 1 else ""))
++        if lianhua_api:
++            return self.send_json({"id": job["id"], "status": "queued"}, 202)
+         return self.send_json({"ok": True, "id": job["id"]})
+ 
+     def post_api_blur_preview(self):
+@@ -2742,11 +2778,14 @@ class Handler(BaseHTTPRequestHandler):
+         return self.send_json({"ok": True, "refmod": rm, "refmods": list_refmods()})
+ 
+     def post_api_jobs_cancel(self):
+-        jid = self.read_json().get("id")
++        return self._cancel_video_job(self.read_json().get("id"))
++
++    def _cancel_video_job(self, jid):
+         with QUEUE_LOCK:
+             for j in QUEUE:
+                 if j["id"] == jid:
+                     QUEUE.remove(j)
++                    remember_cancelled_api_jobs([j])
+                     return self.send_json({"ok": True})
+         cur = CURRENT["job"]
+         if cur and cur["id"] == jid:
+@@ -2759,6 +2798,7 @@ class Handler(BaseHTTPRequestHandler):
+         """停掉全部：排队的都撤掉，正在跑的取消。"""
+         with QUEUE_LOCK:
+             n = len(QUEUE)
++            remember_cancelled_api_jobs(QUEUE)
+             QUEUE.clear()
+         cur = CURRENT["job"]
+         if cur:
