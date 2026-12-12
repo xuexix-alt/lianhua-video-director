@@ -141,7 +141,8 @@ import type {
   VideoGenerationTask,
   Workflow,
 } from "./types";
-import { chapterIdForVideoLaunch } from "./videoDirectorDraft";
+import { chapterIdForVideoLaunch, videoPromptChoices, applyVideoPromptChoice, emptyVideoDraft } from "./videoDirectorDraft";
+import { prepareVideoH3ReferenceDraft } from "./videoH3ReferenceBinding";
 import { videoPromptExecutionForStoryboard } from "./videoPromptExecutionSelection";
 import { buildSelectedSequencePromptText } from "./sequencePromptExport";
 import { VideoDirectorView, VideoTaskCard, videoTaskReuseAvailable, type VideoDirectorLaunchRequest } from "./components/VideoDirectorView";
@@ -380,6 +381,8 @@ import lotusIcon from "../build/icon.png";
 import packageInfo from "../package.json";
 
 const GITHUB_PROJECT_URL = "https://github.com/zhouyuanfeng102-design/lianhua-video-director";
+import {sceneBindings,telaDuration} from './directorReferences';
+import DirectorWorkspace from './components/DirectorWorkspace';
 const TelaPanel = lazy(() => import("./components/TelaPanel"));
 const VideoRemix = lazy(() => import("./components/VideoRemix"));
 const ShotWorkshop = lazy(() => import("./components/ShotWorkshop"));
@@ -7542,10 +7545,11 @@ export default function App() {
       const reason = "本章参考资料已更新，请先重新解析相关剧情，再生成视频提示词。";
       reportOverrideFailure(reason); notify(reason, "error"); setView("story"); return undefined;
     }
-    const chapterStoryReferenceAssetIds = storyReferenceVideoAssetIds(state.project, mergeReferenceAssetIds(
+    const boundSceneIds = sceneBindings(state.project,[...sourceScenesForGeneration,sceneForGeneration]);
+    const chapterStoryReferenceAssetIds = mergeReferenceAssetIds(boundSceneIds,storyReferenceVideoAssetIds(state.project, mergeReferenceAssetIds(
       sourceScenesForGeneration.flatMap((scene) => scene.storyReferenceAssetIds || []),
       sceneForGeneration.storyReferenceAssetIds || [],
-    ));
+    )));
     // Capture the replacement target before any AI work. Even before the
     // first Chinese checkpoint, a user edit or deletion must win over a
     // late response from this request.
@@ -7611,7 +7615,7 @@ export default function App() {
       title: readProjectStoryDraft(chapterScopeProject(stateRef.current.project, requestChapterId)).storyName,
       scenes: sourceSceneIds.map((id) => stateRef.current.project.scenes.find((scene) => scene.id === id))
         .filter((scene): scene is Scene => Boolean(scene)),
-      selectedAssetIds: requestReferenceIds, extraRequirement,
+      selectedAssetIds: mergeReferenceAssetIds(requestReferenceIds,sceneBindings(stateRef.current.project,[...sourceScenesForGeneration,sceneForGeneration])), extraRequirement,
     });
     const requestSourceIdentity = currentRequestSourceIdentity();
     const requestApiIdentity = storyboardRequestApiIdentity(state.settings.textApi);
@@ -10220,8 +10224,15 @@ export default function App() {
     const first=draft.references.some(r=>r.role==='first-frame');
     const video=clip || draft.videoReferences?.[0]?.assetId || '';
     openTela({mode:first&&!video&&draft.references.length<=2?'frame':'ref',prompt:draft.prompt,
-      seconds:seconds || Number(draft.parameters.duration || draft.parameters.seconds)||6,clip:video,
+      seconds:telaDuration(draft,state.project,seconds),clip:video,
       images:draft.references.map(r=>r.assetId)});
+  };
+  const sendBoardToTela=(board:Storyboard,language:'zh'|'en')=>{
+    const project=stateRef.current.project;
+    const choice=videoPromptChoices(project,board.chapterId,'h3',new Set([board.id])).find(c=>c.language===language);
+    if(!choice){notify('当前语言的 H3 稿不可用或来源已变化，请重新核对。','error');return;}
+    const draft=applyVideoPromptChoice(emptyVideoDraft(stateRef.current.settings),choice,project,true);
+    sendTela(prepareVideoH3ReferenceDraft(project,draft,{backend:draft.backend,tela:true}).draft,choice.durationSec);
   };
   const [videoLaunchRequest, setVideoLaunchRequest] = useState<VideoDirectorLaunchRequest>();
   const [assetLibrarySection, setAssetLibrarySection] = useState<"image" | "video" | "audio">("image");
@@ -10359,7 +10370,7 @@ export default function App() {
     setView("assets");
   };
   const appContext = {
-    openTela,
+    openTela,sendBoardToTela,
     promptDirectorReads,
     directorStoryboard,
     selectDirectorMode,
@@ -10740,7 +10751,7 @@ export default function App() {
           onOpenVideoDirector={openVideoDirector}
           onOpenAssets={(kind) => { setVideoAssetStoryboardFilter(""); setAssetLibrarySection(kind); setView("assets"); }} />;
       case "tela":
-        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel key={state.project.id} project={state.project}
+        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel key={state.project.id} project={state.project} config={state.settings.textApi}
           input={telaInput?.project===state.project.id?telaInput.input:undefined} consumed={()=>setTelaInput(undefined)}
           update={updateProject} navigate={setView}/></Suspense>;
       case "video-remix":
@@ -10983,6 +10994,11 @@ export default function App() {
             <Badge tone="pink">{state.project.name}</Badge>
           </div>
           <div className="top-actions">
+            <DirectorWorkspace key={JSON.stringify([state.project.id,currentChapterId])}
+              project={editorProject} view={view} story={storyInput} requirement={extraRequirement}
+              board={activeStoryboard?.id||""} busy={Boolean(busy||storyExpansionBusy||planningBusy||sequenceBatchRunning)}
+              current={()=>({project:chapterScopeProject(stateRef.current.project),story:storyDraftRef.current.storyInput})}
+              onStory={appContext.adoptChapterRewrite} onAppend={setExtraRequirement}/>
             {!mobileLayout&&<button className="studio-tool" title="推荐流程" aria-label="推荐流程" aria-expanded={guide} onClick={()=>setGuide(!guide)}><CircleHelp size={16}/></button>}
             <Button small variant="ghost" icon={<RotateCcw size={15} />} disabled={!undoStack.current.length} onClick={undo} title="撤销（Ctrl+Z）" />
             <Button small variant="ghost" icon={<RefreshCw size={15} />} disabled={!redoStack.current.length} onClick={redo} title="重做（Ctrl+Y）" />
@@ -11708,6 +11724,7 @@ type BackgroundStateDispatch = (
 ) => void;
 
 interface AppContext {
+  sendBoardToTela?:(board:Storyboard,language:'zh'|'en')=>void;
   openTela?: (input:Partial<import("./telaPlan").TelaForm>)=>void;
   promptDirectorReads: PromptDirectorReadCache;
   directorStoryboard: Storyboard | undefined;
@@ -14385,6 +14402,7 @@ function DirectorView(ctx: AppContext) {
   const [directorLookAutofillBusy, setDirectorLookAutofillBusy] = useState(false);
   const [directorLookUploading, setDirectorLookUploading] = useState(false);
   const directorLookUploadRevisionRef = useRef(0);
+  const linkedSceneImages = useMemo(()=>sceneBindings(state.project,state.project.scenes),[state.project]);
   const directorLookRequirement = state.project.directorLookRequirement || "";
   const directorLookChapterId = activeChapter(state.project)?.id;
   const directorLookReferenceAssetId = state.project.directorLookReferenceAssetId;
@@ -15955,6 +15973,11 @@ function DirectorView(ctx: AppContext) {
                 <h2>
                   <FileText size={14} /> 剧情与输入
                 </h2>
+                {linkedSceneImages.length>0&&<details><summary>本章已关联 {linkedSceneImages.length} 张参考图 · 按场景带入</summary>
+                  {linkedSceneImages.map(id=>{const a=state.project.assets.find(x=>x.id===id)!;
+                    const o=assetReferenceEntityOwners(state.project,a)[0];
+                    return <div className="row" key={id}><span>{o?.entity.name} · {a.name}</span></div>;})}
+                  <small>生成时按当前场景采用，已保存的旧稿保持原样。</small></details>}
                 <p>
                   {directorWorkflow === "grid"
                     ? `${directorScene?.title || activeScene?.title || "剧情"} · ${directorScene?.summary || activeScene?.summary || "九宫格剧情片段"}`
@@ -16763,6 +16786,8 @@ function DirectorView(ctx: AppContext) {
                     {directorPane === "result" && directorResultStoryboard && (directorPromptFormat === "h3" ? validOfficialPrompt
                       : directorPromptFormat === "ordinary" ? directorResultStoryboard.finalPrompt : seedanceOutputFresh) &&
                       <Button small icon={<Film size={14} />} onClick={() => ctx.openVideoDirector({ storyboardId: directorResultStoryboard.id, language: promptLanguage, promptFormat: directorPromptFormat })}>送到视频导演台</Button>}
+                    {window.lianhuaDesktop?.tela&&directorPane==='result'&&directorResultStoryboard&&directorPromptFormat==='h3'&&validOfficialPrompt&&
+                      <Button small onClick={()=>ctx.sendBoardToTela?.(directorResultStoryboard,promptLanguage==='en'&&validEnglishPrompt?'en':'zh')}>直送 Tela · {directorResultStoryboard.durationSec} 秒</Button>}
                   </div>
                 )}
               </div>

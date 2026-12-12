@@ -8,6 +8,7 @@ import { nestedValue } from './videoTasks';
 import { buildStandardVideoMultipart, decodeVideoBinaryBody, genericVideoStatusEndpoint, isLaoliVideoApi, isLaoliVideoBuiltinProtocol, laoliVideoUsesInlineImages, uploadLaoliVideoImage, type buildStandardVideoApiBody } from './genericVideoApi';
 import { buildV6kVideoApiRequest, isV6kVideoBuiltinProtocol } from './v6kVideoApi';
 import { buildReelBoxVideoApiBody, buildReelBoxVideoApiRequest, isReelBoxVideoApi, reelBoxVideoStatusUrl } from './reelBoxVideoApi';
+import { MotionUploadCache, cloudViewPath, motionRange, uploadedVideoPrompt } from './comfyVideoUpload';
 import { formatVideoHttpError } from './videoHttpError';
 import { formatVideoImageSize, videoImageDataSize } from './videoReferenceCompression';
 import { hasObsoleteVideoFileMapping, videoApiFileQueryEndpoint } from './videoApiLegacyConfig';
@@ -331,6 +332,7 @@ const batchTaskSucceeded = (task: VideoGenerationTask): boolean => (
 
 /** Lifetime belongs to the App root. Only explicit starts and proven pre-POST preparations may submit. */
 export class VideoGenerationEngine {
+  private motionUploads = new MotionUploadCache();
   private options: VideoGenerationEngineOptions;
   private disposed = false;
   private credentials = new Map<string, string>();
@@ -1540,7 +1542,15 @@ export class VideoGenerationEngine {
       const source: FrozenVideoMotionReference = { ...reference, name: asset.name, fileName: asset.fileName, relativePath: asset.relativePath, checksum: asset.checksum,
         dataUrl: asset.dataUrl, url: /^https?:\/\//iu.test(asset.url || '') ? asset.url : undefined, mimeType: asset.mimeType,
         durationSec: asset.durationSec, freezeState: asset.freezeState || 'pending', frozenAt: asset.frozenAt };
-      videos.push((await this.freezeMotion(taskId, source)).video);
+      // Imported desktop videos already have an immutable content-addressed copy.
+      // Keep the original path/checksum in the task. Native processing verifies it
+      // before reading, without round-tripping the full movie through Base64.
+      const managed = draft.backend === 'comfyui' && this.options.desktop?.prepareVideoUpload
+        && source.checksum && /^[a-f0-9]{64}$/iu.test(source.checksum)
+        && source.relativePath?.replace(/\\/gu, '/').split('/').pop()?.toLowerCase().startsWith(source.checksum.toLowerCase()+'.');
+      if (managed) {
+        videos.push({...source, dataUrl:undefined, url:undefined, freezeState:'frozen', frozenAt:source.frozenAt ?? Date.now()});
+      } else videos.push((await this.freezeMotion(taskId, source)).video);
     }
     return videos;
   }
@@ -2392,15 +2402,61 @@ export class VideoGenerationEngine {
         this.ensureActive(task);
         const receipt = task.videoJob!.preparation!.uploadedVideos?.[index];
         if (receipt && !reelBox) { videoValues.push(receipt); continue; }
-        const frozen = await this.freezeMotion(taskId, originalVideo);
+        const frozen = draft.backend === 'comfyui' && originalVideo.freezeState === 'frozen'
+          ? {video:originalVideo,dataUrl:''} : await this.freezeMotion(taskId, originalVideo);
         this.ensureActive(task);
         let uploadedValue = frozen.dataUrl;
+        let uploadNote = '';
         const fileName = frozen.video.fileName || `reference-video-${index + 1}.mp4`;
         if (draft.backend === 'comfyui') {
-          const result = await this.request(task, { url: join(comfy!.baseUrl, '/upload/image'), method: 'POST', headers,
-            multipart: { fields: { overwrite: 'false', type: 'input' }, files: [{ fieldName: 'image', fileName: `${taskId}_video_${index}_${fileName}`, dataUrl: frozen.dataUrl }] } });
-          if (!record(result) || typeof result.name !== 'string') throw new Error('ComfyUI 视频上传未返回文件名。');
-          uploadedValue = `${result.subfolder ? `${result.subfolder}/` : ''}${result.name}`;
+          const current = task;
+          const video = frozen.video;
+          const base = comfy!.baseUrl;
+          const scope = [current.videoJob!.snapshot.projectId, base, JSON.stringify(headers)];
+          this.patch(current, {}, {message:'正在准备参考视频 '+(index+1)+'，检查云端文件…'});
+          const received = await this.motionUploads.resolve(video, scope, async file => {
+            try {
+              await this.request(current,{url:join(base,cloudViewPath(file)),method:'HEAD',headers});
+              return true;
+            } catch (cause) {
+              this.ensureActive(current);
+              if (cause instanceof HttpError && cause.status === 404) return false;
+              throw cause;
+            }
+          }, async () => {
+            this.ensureActive(current);
+            const range = motionRange(video);
+            const prepare = this.options.desktop?.prepareVideoUpload;
+            let processed = null;
+            if (video.uploadMode !== 'original' && prepare && video.relativePath &&
+                (range.seconds !== undefined || /\.(mp4|mov|mkv|webm)$/i.test(video.relativePath))) {
+              this.patch(current, {}, {message:range.seconds !== undefined
+                ? '正在截取参考片 · '+range.start+' 秒起，时长 '+range.seconds+' 秒'
+                : '正在准备完整参考片 · 超过 90 MiB 时本地压缩'});
+              const requestId = id('motion_prepare');
+              const requests = this.requestIds.get(taskId) || new Set<string>();
+              requests.add(requestId); this.requestIds.set(taskId, requests);
+              try {
+                processed = await prepare({requestId,assetId:video.assetId,relativePath:video.relativePath,expectedChecksum:video.checksum,...range});
+              } finally { requests.delete(requestId); }
+            } else if (range.seconds !== undefined) {
+              throw Error('按镜头截取需要新版莲华桌面端。请重新启动或选择完整视频。');
+            }
+            this.ensureActive(current);
+            const dataUrl = processed?.dataUrl || frozen.dataUrl || await this.motionData(taskId, video);
+            this.ensureActive(current);
+            this.patch(current, {}, {message:'正在上传参考片'+(processed?' · '+(processed.sizeBytes/1048576).toFixed(2)+' MiB':'')});
+            const name = processed ? 'reference.mp4' : fileName;
+            const result = await this.request(current, { url: join(base, '/upload/image'), method:'POST', headers,
+              multipart:{fields:{overwrite:'false',type:'input'},files:[{fieldName:'image',fileName:`${taskId}_video_${index}_${name}`,dataUrl}]} });
+            if (!record(result) || typeof result.name !== 'string') throw new Error('ComfyUI 视频上传未返回文件名。');
+            const file = `${result.subfolder ? `${result.subfolder}/` : ''}${result.name}`;
+            const note = processed ? `已处理 ${processed.durationSec.toFixed(2)} 秒 · ${(processed.sizeBytes/1048576).toFixed(2)} MiB` : '已上传原片';
+            return {file,note};
+          });
+          this.ensureActive(task);
+          uploadedValue = received.file;
+          uploadNote = ' · '+received.note;
         } else if (!reelBox && (config?.provider === 'runninghub' || config?.videoUploadEndpoint)) {
           const runningHub = config.provider === 'runninghub';
           const url = runningHub ? new URL('/openapi/v2/media/upload/binary', videoApiSubmitEndpoint(config)).toString() : config.videoUploadEndpoint!;
@@ -2413,10 +2469,10 @@ export class VideoGenerationEngine {
         const videos = [...(task.videoJob!.snapshot.videos || [])]; videos[index] = frozen.video;
         const uploadedVideos = [...(task.videoJob!.preparation!.uploadedVideos || [])]; uploadedVideos[index] = uploadedValue === frozen.dataUrl ? null : uploadedValue;
         task = await this.checkpoint({ ...task, videoJob: { ...task.videoJob!, snapshot: { ...task.videoJob!.snapshot, videos },
-          preparation: { ...task.videoJob!.preparation!, uploadedVideos }, message: `已传入参考视频 ${index + 1}/${videos.length}` } });
+          preparation: { ...task.videoJob!.preparation!, uploadedVideos }, message: `已传入参考视频 ${index + 1}/${videos.length}${uploadNote}` } });
       }
       const body = draft.backend === 'api' ? buildVideoApiBody(config!, draft, imageValues, audioValues, videoValues) : {
-        prompt: bindComfyVideoWorkflow(workflow!, draft.prompt, imageValues, draft.parameters, draft.references, videoValues, draft.videoReferences, audioValues, draft.audioReferences), client_id: task.videoJob!.snapshot.clientId,
+        prompt: bindComfyVideoWorkflow(workflow!, uploadedVideoPrompt(draft.prompt, draft.videoReferences), imageValues, draft.parameters, draft.references, videoValues, draft.videoReferences, audioValues, draft.audioReferences), client_id: task.videoJob!.snapshot.clientId,
       };
       if (config?.provider === 'rhtv_web' || config?.provider === 'rh_web') body.client_id = task.videoJob!.snapshot.clientId;
       if (draft.backend === 'api') {
@@ -2460,7 +2516,10 @@ export class VideoGenerationEngine {
       const mapped = draft.backend === 'api' ? parseVideoApiResult(result, config!) : {
         remoteTaskId: record(result) && result.prompt_id ? String(result.prompt_id) : '', status: 'submitted' as const, stage: 'queued' as const, resultUrl: undefined, message: '已进入 ComfyUI 队列', fileId: undefined, downloadError: undefined,
       };
-      if (draft.backend === 'comfyui' && record(result) && (result.error || (record(result.node_errors) && Object.keys(result.node_errors).length))) throw new HttpError(400, `ComfyUI 拒绝工作流：${JSON.stringify(result.error || result.node_errors)}`);
+      if (draft.backend === 'comfyui' && record(result) && (result.error || (record(result.node_errors) && Object.keys(result.node_errors).length))) throw new HttpError(400, formatVideoHttpError(400, result, {
+        knownSecrets: Object.values(submitRequest.headers || {}).flatMap(value => [value, value.replace(/^Bearer\s+/iu, '')]),
+        sensitiveTexts: [draft.prompt],
+      }));
       if (!mapped.remoteTaskId && !mapped.resultUrl && !(mapped.status === 'succeeded' && (mapped.fileId || mapped.downloadError)) && mapped.status !== 'failed') {
         task = await this.checkpoint({ ...task, status: 'unknown', response: redactVideoSecrets(result), error: '接口已响应但没有可用任务 ID；请核对映射，不会再次提交。', videoJob: { ...task.videoJob!, stage: 'submission-unknown', message: '提交结果待确认，不会自动重新生成' } });
         return taskId;

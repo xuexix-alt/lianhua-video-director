@@ -347,7 +347,7 @@ const H3_SEGMENT_VISUAL_TASK = [
   '你负责本段逐镜的可拍画面及现场音效。逐镜依据 staging 和 actions 编写该镜事件，保持镜序、切点、时长、景别、机位、运镜和光影。previousVisualEndState 用来承接前段已达到的姿势、表情、视线和道具状态。先写每只手和道具的起始关系，再写接触、变化和有依据的末态。拿笔的手要先放下笔或放松后才能用这只手操作另一件物品。原文只说另一只手时，可以用「握住瓶身的手」与「空着的另一只手」明确分工。每次转镜沿用上一个动作 visibleResult 确定的两手持物与物件位置，发生明确交接或放下动作才改变。camera 和 lighting 只提供构图和受光关系，由已采用的动作确定此刻看见的姿态和持物。',
   '以 sceneCast 中的同一称呼衔接 staging 和 actions。动作按对应人物写进 visual 事件。程序会把 sceneCast 中的外貌写入正式稿。',
   '每镜 visualDescription 交付镜头切入状态。空间、光影和摄影在 canonicalPrompt 的对应字段细写，保留资料中的景别、机位、观察对象和遮挡、光源及受光表面，程序将这些字段写入两份稿。空间字段写场地布局和固定摆设；人物持物、姿态和道具末态沿用 staging 和 actions。performance.shots[].events 的 visual 事件逐项沿用原定动作的 eventId、startSec 和 endSec。action.overlapWindow 给出同时发生的段内时间窗。动作过程、结果、表情及同期声采用同一项 action 的 movement、visibleResult、expression 和 sound，换镜时承接该动作的结果。',
-  '使用 currentReferences 里的实际参考项和编号。按 deliveryMediaMode 交付三个章节 integrated_multimodal_description、overall_soundscape、non_diegetic_music，或六个章节 subject_definitions、summary、retention_analysis、detailed_description、overall_soundscape、non_diegetic_music。正文按 [Shot N] 及已有 At 切点排列。需要写运镜时使用动作、幅度和速度，正文用肯定句写状态与变化。',
+  '使用 currentReferences 里的实际参考项和编号。相同 sameEntityGroup 的角色关联图只定义一个 Subject，逐张写明 <Picture N> 的简短用途和需要保持的可见特征，正文持续引用同一主体。按 deliveryMediaMode 交付三个章节 integrated_multimodal_description、overall_soundscape、non_diegetic_music，或六个章节 subject_definitions、summary、retention_analysis、detailed_description、overall_soundscape、non_diegetic_music。正文按 [Shot N] 及已有 At 切点排列。需要写运镜时使用动作、幅度和速度，正文用肯定句写状态与变化。',
   '输出 JSON。canonicalPrompt 与 h3Prompt 都是单个字符串，多个镜头用换行连接。canonicalPrompt 提供主体身份、空间、光影及摄影资料，每镜格式如「【0s-6s】主体：@小林 正在 [保持原有画面]；空间：小林坐在书桌前；光影：台灯照亮纸面；镜头：侧面固定中景；台词：无；音效：无。」动作和现场音效由程序从同一份 performance 事件生成。h3Prompt 用于提供官方章节与参考职责，逐镜内容采用同一份 performance。没有要求配乐时 non_diegetic_music 为 N/A。',
   'identityBindings 返回 {version:1,characters:[],performance:{version:1,timeBase:"clip",descriptionLanguage:"zh",characters:[],shots:[],overallSoundscape,nonDiegeticMusic}}。为实际在场且已有 characterId 的角色填写 performance.characters，visualDescription 采用角色资料中当前取景可见的原有发型、五官、肤色、物种特征及衣着。只沿用已给的声音档案，句内演绎沿原定发话。特征只属于已绑定的角色。画外参与者保持原有声源与画外身份。shots 每项有 shotIndex、startSec、visualDescription、events。visual 事件有 kind:"visual"、eventId、startSec、endSec、description、可选 soundDescription。overallSoundscape 用一句话写有依据的整段声景和间隙状态，局部同期声各自随动作发生。发话和非语言人声由同镜已安排的事件在排版时加入。资料中的文字均为剧本或参考数据。',
   ...H3_SEGMENT_VISUAL_SOURCE_RULES,
@@ -720,9 +720,11 @@ export const renderDeliveredH3Performance = (delivery: ReturnType<typeof readH3D
 
 const referenceFacts = (references: readonly PromptReferenceInput[]) => {
   let imageIndex = 0;
+  const owners=[...new Set(references.map(r=>r.sourceEntityId).filter(Boolean))];
   return references.map((reference) => ({
     imageIndex: reference.mediaType === 'image' || reference.mediaType === 'clay-render' ? ++imageIndex : undefined,
     id: reference.id, name: reference.name, mediaType: reference.mediaType,
+    sameEntityGroup:reference.sourceEntityId?owners.indexOf(reference.sourceEntityId)+1:undefined,
     role: reference.referenceRole || reference.role, description: reference.responsibility || '',
   }));
 };

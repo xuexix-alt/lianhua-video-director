@@ -1074,7 +1074,8 @@ const fetchWithLimit = async (rawUrl, options = {}, maxBytes = MAX_HTTP_RESPONSE
         continue;
       }
       const declared = Number(response.headers.get('content-length') || 0);
-      if (declared > maxBytes) { destroyResponseBody(response); throw new Error(`响应超过 ${Math.round(maxBytes / 1024 / 1024)} MB 限制`); }
+      // HEAD advertises the size of the remote file but carries no media body.
+      if (requestOptions.method !== 'HEAD' && declared > maxBytes) { destroyResponseBody(response); throw new Error(`响应超过 ${Math.round(maxBytes / 1024 / 1024)} MB 限制`); }
       const chunks = [];
       let total = 0;
       const textDecoder = typeof requestOptions.onTextChunk === 'function' && response.status >= 200 && response.status < 300
@@ -2073,8 +2074,24 @@ const modelManager=require('./telaModels.cjs').createManager({
   root:()=>require('./tela.cjs').modelDirectory(telaHome),busy:nativeTela.busy,
   download:(url,options)=>net.fetch(url,options)
 });
+const directorAgent=require('./directorAgent.cjs').createDirectorAgent({
+  root:path.join(dataRoot,'director-threads'),jobs:project=>nativeTela.jobs(project)
+});
 const telaInfo=()=>({...nativeTela.info(),inventory:modelManager.list()});
 app.whenReady().then(() => {
+  for(const action of ['history','interrupt','reset']){
+    handleTrustedIpc('lianhua:director:'+action,(_event,value)=>directorAgent[action](value));
+  }
+  handleTrustedIpc('lianhua:director:turn',(event,value)=>{
+    const sender=event.sender;
+    const stop=()=>directorAgent.interrupt(value);
+    sender.once('destroyed',stop);
+    return directorAgent.turn(value,chunk=>{
+      if(!sender.isDestroyed())sender.send('lianhua:director:event',chunk);
+    }).finally(()=>sender.removeListener('destroyed',stop));
+  });
+  handleTrustedIpc('lianhua:tela:skills',(_event,value)=>require('./directorSkills.cjs').directorSkills(value));
+  handleTrustedIpc('lianhua:tela:presets',()=>require('./directorPresets.cjs').directorPresets());
   handleTrustedIpc('lianhua:tela:manage',(_event,value)=>modelManager.run(value));
   handleTrustedIpc('lianhua:tela:status',()=>telaSetup.status());
   handleTrustedIpc('lianhua:tela:info',async ()=>{
@@ -2097,7 +2114,7 @@ app.whenReady().then(() => {
     atomicWriteFile(path.join(telaHome,'model-directory.txt'),Buffer.from(folder,'utf8'));
     return telaInfo();
   });
-  for (const action of ['submit','jobs','cancel']) {
+  for (const action of ['submit','jobs','cancel','dryRun','review','details']) {
     handleTrustedIpc('lianhua:tela:'+action, (_event, value) => nativeTela[action](value));
   }
   handleTrustedIpc('lianhua:get-image-thumbnail', (event, payload) => getImageThumbnails(event).get(payload, event.sender.id));
@@ -2322,6 +2339,20 @@ app.whenReady().then(() => {
   handleTrustedIpc('lianhua:read-managed-audio-data-url', async (_event, payload) => (
     readManagedAudioDataUrlForRenderer(payload)
   ));
+  const motionControllers = new Map();
+  handleTrustedIpc('lianhua:prepare-video-upload', async (event, payload) => {
+    const key = event.sender.id + ':' + payload.requestId;
+    const controller = new AbortController();
+    motionControllers.set(key, controller);
+    const abort = () => controller.abort();
+    event.sender.once('destroyed', abort);
+    try {
+      return await require('./videoUpload.cjs').prepareVideoUpload({assetRoot, tempRoot, projectRoot, resourcesPath:process.resourcesPath},payload,controller.signal);
+    } finally {
+      motionControllers.delete(key);
+      event.sender.removeListener('destroyed',abort);
+    }
+  });
   handleTrustedIpc('lianhua:read-managed-video-data-url', async (_event, payload) => (
     readManagedVideoDataUrl({ assetRoot, relativePath: payload?.relativePath, expectedChecksum: payload?.expectedChecksum })
   ));
@@ -2518,7 +2549,11 @@ app.whenReady().then(() => {
     await getVideoWorkbench().probe({ assetId: managed.checksum, relativePath: managed.relativePath, expectedChecksum: managed.checksum });
     return managed;
   });
-  handleTrustedIpc('lianhua:cancel-video-request', (event, requestId) => getVideoTransport().cancel(requestId, event.sender));
+  handleTrustedIpc('lianhua:cancel-video-request', (event, requestId) => {
+    const processing = motionControllers.get(event.sender.id + ':' + requestId);
+    if (processing) { processing.abort(); return true; }
+    return getVideoTransport().cancel(requestId, event.sender);
+  });
   handleTrustedIpc('lianhua:watch-video-progress', (event, payload) => getVideoTransport().watch(payload, event.sender));
   handleTrustedIpc('lianhua:unwatch-video-progress', (event, watchId) => getVideoTransport().unwatch(watchId, event.sender));
   handleTrustedIpc('lianhua:set-video-task-credential', (_event, payload) => videoTaskCredentialVault.set(payload));
@@ -2618,6 +2653,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  directorAgent.close();
   abortAllModelRequests();
   videoTransport?.close();
   videoWorkbench?.close();

@@ -68,6 +68,13 @@ assert.equal(buildOfficialH3SourceFingerprint(board, context), originalFingerpri
 const edited = structuredClone(board); edited.storyReferenceContext!.references[0].notes = '新的人工修订';
 assert.notEqual(buildOfficialH3SourceFingerprint(edited, context), originalFingerprint, 'hash full frozen content even if the input fingerprint string was unchanged');
 
+for (const duration of [298.7, 12]) {
+  const switched = applyVideoPromptChoice({ name: '', prompt: '', backend: 'comfyui', references: [],
+    parameters: { duration, seed: 123 }, sourceDurationSec: 298.7 }, {
+    id: 'board:zh', storyboardId: board.id, label: '参考图章节', language: 'zh', prompt, durationSec: 5, updatedAt: 1, version: '当前',
+  }, state.project, false);
+  assert.deepEqual(switched.parameters, { duration: duration === 298.7 ? 5 : 12, seed: 123 });
+}
 const draft = applyVideoPromptChoice({ name: '', prompt: '', backend: 'api', references: [], parameters: {} }, {
   id: 'board:zh', storyboardId: board.id, label: '参考图章节', language: 'zh', prompt, durationSec: 5, updatedAt: 1, version: '当前',
 }, state.project, true);
@@ -78,8 +85,8 @@ const api: VideoTaskApiConfig = { enabled: true, provider: 'generic', endpoint: 
   statusEndpointTemplate: 'https://reference-video.invalid/task/{id}', apiKey: '', authHeader: 'Authorization', authScheme: 'Bearer',
   taskIdPath: 'id', statusPath: 'status', resultUrlPath: 'url', model: 'mock-model' };
 const prepared = prepareVideoH3ReferenceDraft(state.project, draft, { backend: 'api', api }).draft;
-assert.match(prepared.prompt, /甲 \(S1\): <Picture 1>, <Picture 2>/u);
-assert.match(prepared.prompt, /乙 \(S2\): <Picture 2>/u);
+assert.match(prepared.prompt, /<Subject 1> is 甲 \(S1\) referenced from <Picture 1>, <Picture 2>\./u);
+assert.match(prepared.prompt, /<Subject 2> is 乙 \(S2\) referenced from <Picture 2>\./u);
 assert.doesNotMatch(prepared.prompt, /<Picture [39]>/u, 'chapter labels must not become submitted picture slots');
 
 state.settings.videoTaskApi = api;

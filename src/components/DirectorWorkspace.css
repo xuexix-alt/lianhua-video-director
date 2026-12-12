@@ -1,0 +1,26 @@
+.studio-tool.dw-trigger{display:flex;gap:5px;width:auto;align-items:center;justify-content:center;padding:0 8px;white-space:nowrap;color:#098887;font-weight:600}
+@media(max-width:1380px){.dw-trigger span{display:none}}
+.dw{width:min(880px,94vw);padding:0;border:1px solid var(--border,#aebbbc);border-radius:16px;background:var(--panel,#fff);color:var(--text);box-shadow:0 24px 100px #09182940;font-size:14px;line-height:1.55;margin:auto}
+.dw::backdrop{background:#09182b66;backdrop-filter:blur(3px)}
+.dw header,.dw nav,.dw-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dw header{padding:16px 20px;font-size:16px}
+.dw header span,.dw p,.dw small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.dw header span{flex:1}
+.dw nav{padding:0 20px 14px;border-bottom:1px solid #80979b38}
+.dw button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:7px 12px;background:var(--panel-3,#edf3f6);color:inherit;border:0;border-radius:8px;font:inherit;font-weight:550}
+.dw button:hover{box-shadow:inset 0 0 0 1px #199c99}
+.dw button:disabled{opacity:.5;cursor:default}
+.dw button[aria-pressed=true],.dw .dw-primary{background:#087675;color:white}
+.dw-body{display:grid;grid-template-columns:36% 1fr;min-height:415px;max-height:68vh;overflow:auto}
+.dw-body section{min-width:0;padding:20px;overflow:auto}
+.dw-body section:first-child{background:#769caa0c;border-right:1px solid #80979b38}
+.dw fieldset{display:grid;gap:9px;padding:0;border:none;min-width:0;margin:16px 0}
+.dw label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.dw input[type=checkbox]{width:15px;height:15px;accent-color:#087675}
+.dw select,.dw textarea{font:inherit;background:var(--panel,#fff);border:1px solid #80979b65;color:inherit;border-radius:8px;padding:9px;width:100%;min-width:0}
+.dw textarea{margin:12px 0 0;min-height:108px;resize:vertical}
+.dw summary{cursor:pointer;margin:8px 0;overflow-wrap:anywhere}
+.dw pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;background:#8299ac12;border-radius:8px;padding:12px;margin:6px 0}
+.dw .dw-after{background:#0ca69512;border-left:3px solid #0ca695}
+.dw-buttons{margin:14px 0}
+@media(max-width:680px){.dw-body{display:block}.dw-body section{padding:14px}.dw nav{gap:4px;padding:0 8px 8px}.dw button{padding:6px 8px}}

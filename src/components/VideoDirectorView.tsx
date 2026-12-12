@@ -1863,7 +1863,8 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
   const sourceKind = videoDraftSource(draft);
   const singleComfy = generationMode === 'single' && sourceKind === 'comfyui';
   const comfyParameterFields = useComfyVideoParameterFields(singleComfy ? activeWorkflow : undefined,
-    singleComfy && !reusedConnection ? settings.comfyuiVideo : undefined);
+    singleComfy && (!reusedConnection || reusedConnection.comfyui?.baseUrl === settings.comfyuiVideo?.baseUrl)
+      ? settings.comfyuiVideo : undefined);
   // Read capabilities independently of task overrides so invalid/unmapped values never hide their editing controls.
   const apiState = useMemo(() => videoConfiguredApiState(settings, { ...draft, parameters: {} }, reusedConnection?.api), [settings, draft, reusedConnection]);
   const activeApi = apiState.api;
@@ -1936,10 +1937,18 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
   const presentationApi = useMemo(() => videoConfiguredApiState(settings, { ...draft, parameters: parsedParameters.value }, reusedConnection?.api).api || activeApi,
     [settings, draft, parsedParameters.value, reusedConnection, activeApi]);
   const patchDraft = (patch: Partial<VideoGenerationDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  const choosePrompt = (current: VideoGenerationDraft, choice: Parameters<typeof applyVideoPromptChoice>[1], refs: boolean) => {
+    const next = applyVideoPromptChoice(current, choice, project, refs);
+    if (!parsedParameters.issue && next.parameters.duration !== current.parameters.duration) {
+      const changed = changeVideoParameterText(parameterText, 'duration', String(next.parameters.duration), 'number');
+      if (!changed.issue) setParameterText(changed.text);
+    }
+    setDraft(next);
+  };
   const selectDraftSource = (format: VideoPromptFormat, language: 'zh' | 'en') => {
     const choice = videoPromptChoices(project, chapterId, format).find((entry) => entry.storyboardId === draft.source?.storyboardId && entry.language === language);
     if (!choice) { setError(`该段尚无当前${videoPromptFormatLabel(format)}${language === 'zh' ? '中文' : '英文'}稿，请在提示词导演台生成后再选择。现有正文已保留。`); return; }
-    setDraft(applyVideoPromptChoice({ ...draft, references: [], referenceSlotRoles: undefined }, choice, project, true));
+    choosePrompt({ ...draft, references: [], referenceSlotRoles: undefined }, choice, true);
     setPromptFormat(format); setError(''); setNotice(`已带入${videoPromptFormatLabel(format)}${language === 'zh' ? '中文' : '英文'}正文与源稿参考图，请核对后生成视频。`);
   };
   const switchParameterConnection = (patch: Partial<VideoGenerationDraft>) => {
@@ -1951,7 +1960,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
       parameterDrafts.current.set(currentKey, parameterText);
       nextText = parameterDrafts.current.get(nextKey) ?? '{}';
     }
-    setDraft({ ...next, parameters: readVideoParameterText(nextText).value });
+    setDraft({ ...next, parameters: readVideoParameterText(nextText).value, sourceDurationSec: undefined });
     setParameterText(nextText); setError(''); setNotice('');
   };
   useEffect(() => {
@@ -2028,7 +2037,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
   const updateParameter = (key: string, text: string, kind?: VideoParameterValueKind) => {
     const next = changeVideoParameterText(parameterText, key, text, kind);
     if (next.issue) { setError(next.issue); return; }
-    patchDraft({ parameters: next.value }); setParameterText(next.text); setError('');
+    patchDraft({ parameters: next.value, ...(key === 'duration' ? { sourceDurationSec: undefined } : {}) }); setParameterText(next.text); setError('');
   };
   const singleTail = useOneClickVideoTail({
     project, tools: tailFrameTools,
@@ -2074,6 +2083,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
   const pickedChoice = choices.find((choice) => choice.id === pickedPromptId) || savedPickedPreview;
   const visibleImages = images.filter((asset) => (imageFilter === 'all' || asset.type === imageFilter) && `${asset.name} ${asset.fileName || ''} ${asset.tags.join(' ')}`.toLocaleLowerCase('zh-CN').includes(imageQuery.trim().toLocaleLowerCase('zh-CN')));
   const parameterKeys = availableVideoParameterKeys(sourceKind, activeApi, activeWorkflow);
+  const boardDuration = project.storyboards.find(board => board.id === draft.source?.storyboardId)?.durationSec;
   const slotMismatch = draft.backend === 'comfyui' && activeWorkflow && videoReferenceSlotSpan(draft.references) > activeWorkflow.mapping.images.length;
 
   const generationModeTabs = <div className="vd-mode-tabs vd-generation-mode" role="tablist" aria-label="视频生成模式">
@@ -2127,7 +2137,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
     />}
     {generationMode === 'single' && <MaybeDetails enabled={phoneLayout}><div id="vd-single-generation-panel" role="tabpanel" className="vd-layout"><div className="vd-stack">
       <section className="card vd-prompt-card"><div className="card-title"><h2>1. 本次视频提示词</h2>
-        {onTela && <button type="button" className="btn small" onClick={()=>onTela(draft)}>送到 Tela</button>}<button className="btn small" type="button" onClick={() => { const format = defaultVideoPromptFormat(project); setPromptFormat(format); setPicker('prompt'); setPickedPromptId(draft.source?.storyboardId && draft.source.promptFormat === format ? videoPromptChoiceKey(draft.source.storyboardId, draft.source.language || 'zh', format) : ''); }}>从提示词导演台选择</button></div>
+        {onTela && <button type="button" className="btn small" onClick={()=>onTela(prepareVideoH3ReferenceDraft(project,draft,{backend:draft.backend,tela:true}).draft)}>送到 Tela</button>}<button className="btn small" type="button" onClick={() => { const format = defaultVideoPromptFormat(project); setPromptFormat(format); setPicker('prompt'); setPickedPromptId(draft.source?.storyboardId && draft.source.promptFormat === format ? videoPromptChoiceKey(draft.source.storyboardId, draft.source.language || 'zh', format) : ''); }}>从提示词导演台选择</button></div>
         <label className="field"><span>视频名称</span><input value={draft.name} onChange={(event) => patchDraft({ name: event.target.value })} placeholder="为本次生成的视频命名" /></label>
         {draft.source ? <div className="vd-source"><span>来源：{draft.source.label || '提示词导演台'} · {videoPromptFormatLabel(draft.source.promptFormat)} · {draft.source.language === 'en' ? '已有英文描述' : '中文提示词'}</span>{onOpenPrompt && draft.source.storyboardId && <button className="btn small ghost" type="button" onClick={() => onOpenPrompt(draft.source!.storyboardId!, draft.source)}>查看原稿</button>}<button className="btn small ghost" type="button" onClick={() => patchDraft({ source: undefined, h3ReferenceBinding: undefined, seedanceReferenceBinding: undefined })}>解除来源关联</button></div> : <p className="field-hint">也可以直接粘贴或手动输入提示词，无需先创建分镜。</p>}
         {draft.source?.storyboardId && <div className="vd-toolbar"><label className="field"><span>本次提示词格式</span><select aria-label="本次提示词格式" value={draft.source.promptFormat || 'legacy'} disabled={submitting || batchSubmitting} onChange={(event) => selectDraftSource(event.target.value as VideoPromptFormat, draft.source?.language || 'zh')}>{!draft.source.promptFormat && <option value="legacy" disabled>历史稿（保留正文）</option>}<option value="h3">H3</option><option value="seedance">Seedance</option><option value="ordinary">普通稿</option></select></label><label className="field"><span>本次稿件语言</span><select aria-label="本次稿件语言" value={draft.source.language || 'zh'} disabled={submitting || batchSubmitting || !draft.source.promptFormat} onChange={(event) => selectDraftSource(draft.source?.promptFormat || defaultVideoPromptFormat(project, draft.source?.storyboardId), event.target.value as 'zh' | 'en')}><option value="zh">中文</option><option value="en">英文描述</option></select></label></div>}
@@ -2163,6 +2173,12 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
         <RunningHubAutoPromptNotice api={activeApi} />
         <H3ActionNotice prompts={[draft.prompt]} />
         {sourceKind === 'api' && (!activeApi?.provider || activeApi.provider === 'generic') && <VideoApiParameterReader settings={settings} profileId={draft.apiProfileId} frozen={Boolean(reusedConnection?.api)} onChange={onVideoApiParametersChange} />}
+        {singleComfy && comfyParameterFields.duration && !!boardDuration && boardDuration > 0 &&
+          Number(parsedParameters.value.duration ?? comfyParameterFields.duration.originalValue) !== boardDuration &&
+          <div className="vd-source">分镜时长 {boardDuration} 秒 · 当前输出 {String(parsedParameters.value.duration ?? comfyParameterFields.duration.originalValue)} 秒
+            <button type="button" className="btn small" disabled={submitting || batchSubmitting || !!parsedParameters.issue}
+              onClick={() => updateParameter('duration', String(boardDuration), 'number')}>使用分镜时长</button>
+          </div>}
         <VideoOutputParameters scope="single" source={sourceKind} parameterText={parameterText} availableKeys={parameterKeys} {...videoOutputParameterPresentation(presentationApi, parsedParameters.value, comfyParameterFields)} pageParameters={sourceKind === 'runninghub-web' ? runningHubWebPageParameters(activeApi?.rhWebFields, activeApi?.rhWebInstance, settings.runningHubWeb?.apps.find((item) => item.id === draft.runningHubWebAppId)?.estimate) : []} requiresMapping={sourceKind !== 'api' || activeApi?.provider === 'runninghub'} disabled={submitting || batchSubmitting} onChange={updateParameter} onOpenSettings={onOpenSettings} />
         <details className="vd-details">
           <summary>可选参数覆盖（不填保持原值）</summary>
@@ -2191,7 +2207,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
         <div className="vd-toolbar"><label className="field vd-grow"><span>搜索剧情、场景或段号</span><input type="search" value={promptQuery} onChange={(event) => setPromptQuery(event.target.value)} placeholder="名称、段号、提示词内容" /></label><label className="field"><span>描述语言</span><select aria-label="描述语言" value={promptLanguage} onChange={(event) => setPromptLanguage(event.target.value as 'all' | 'zh' | 'en')}><option value="all">全部已有稿件</option><option value="zh">中文</option><option value="en">英文描述</option></select></label></div>
       </div>
       <div className="vd-prompt-picker"><div className="vd-choice-list">{visibleChoices.length ? visibleChoices.map((choice) => <button type="button" className={`vd-choice ${pickedPromptId === choice.id ? 'selected' : ''}`} aria-pressed={pickedPromptId === choice.id} key={choice.id} onClick={() => setPickedPromptId(choice.id)}><strong>{choice.label}</strong><span>{choice.segmentIndex ? `长剧情 · 第 ${choice.segmentIndex} 段` : '单段'} · {choice.durationSec} 秒 · {choice.language === 'zh' ? '中文' : '英文描述'}</span><small>{choice.version} · {new Date(choice.updatedAt).toLocaleString('zh-CN')}</small></button>) : <div className="vd-empty">当前章节没有符合条件的已有提示词。</div>}</div><div className="vd-choice-preview">{pickedChoice ? <><h3>{pickedChoice.label}{pickedChoice.segmentIndex ? ` · 第 ${pickedChoice.segmentIndex} 段` : ''}</h3><>{savedPickedPreview ? <SavedReferencePromptPreview key={savedPickedPreview.id} preview={savedPickedPreview} onOpenPrompt={onOpenPrompt ? (id, source) => { setPicker(undefined); onOpenPrompt(id, source); } : undefined} /> : <pre className="vd-prompt-preview">{pickedChoice.prompt}</pre>}</></> : <div className="vd-empty">选择一项预览完整提示词。</div>}</div></div>
-      <div className="vd-modal-footer"><label className="check-row"><input type="checkbox" checked={includeReferences} onChange={(event) => setIncludeReferences(event.target.checked)} />一并带入该提示词已有的图片参考（保留当前选图）</label><button className="btn primary" type="button" disabled={!pickedChoice || Boolean(savedPickedPreview)} onClick={() => { if (pickedChoice && !savedPickedPreview) { setDraft((current) => applyVideoPromptChoice(includeReferences ? { ...current, reuseTaskId: undefined } : current, pickedChoice, project, includeReferences)); setNotice('已复制所选单段提示词；一并带入的图片使用当前资产。原稿和对白未改动，也没有提交生成。'); setPicker(undefined); } }}>使用这段提示词</button></div>
+      <div className="vd-modal-footer"><label className="check-row"><input type="checkbox" checked={includeReferences} onChange={(event) => setIncludeReferences(event.target.checked)} />一并带入该提示词已有的图片参考（保留当前选图）</label><button className="btn primary" type="button" disabled={!pickedChoice || Boolean(savedPickedPreview)} onClick={() => { if (pickedChoice && !savedPickedPreview) { choosePrompt(includeReferences ? { ...draft, reuseTaskId: undefined } : draft, pickedChoice, includeReferences); setNotice('已复制所选单段提示词；一并带入的图片使用当前资产。原稿和对白未改动，也没有提交生成。'); setPicker(undefined); } }}>使用这段提示词</button></div>
     </VideoPickerDialog>}
     {picker === 'images' && <VideoPickerDialog title="从图片资产库选择生成参考图" className="vd-reference-picker-dialog" onClose={() => setPicker(undefined)} headerContent={pickedCharacterHint && <VideoSegmentCharacterHint hint={pickedCharacterHint} states={pickedCharacterStates} promptFormat={pickedImageDraft.source?.promptFormat} />}>
       {draft.backend === 'api' && (!pickedImageApi?.provider || pickedImageApi.provider === 'generic') && <>

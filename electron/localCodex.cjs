@@ -269,4 +269,4 @@ async function requestLocalCodex(request, {
   }
 }
 
-module.exports = { requestLocalCodex };
+module.exports = { requestLocalCodex, installedCodex, launchCodex };

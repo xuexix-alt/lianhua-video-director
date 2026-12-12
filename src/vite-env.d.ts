@@ -3,6 +3,7 @@
 interface Window {
   lianhuaDesktop?: {
     tela?: import('./telaPlan').TelaBridge;
+    directorAgent?: import('./directorAgent').DirectorAgentBridge;
     requestLocalCodex?: (payload: import('./localCodex').LocalCodexRequest) => Promise<import('./localCodex').LocalCodexResult>;
     requestLocalAntigravity?: (payload: import('./localAntigravity').LocalAntigravityRequest) => Promise<import('./localAntigravity').LocalAntigravityResult>;
     onModelResponseChunk?: (callback: (payload: { requestId: string; chunk: string }) => void) => () => void;
@@ -78,6 +79,7 @@ interface Window {
     }) => Promise<import('./storage').ManagedMediaResult>;
     storeGeneratedAudio: (payload: { dataUrl: string; fileName?: string }) => Promise<import('./storage').ManagedMediaResult>;
     storeVideoReferenceVideo: (payload: { dataUrl: string; fileName?: string }) => Promise<import('./storage').ManagedMediaResult>;
+    prepareVideoUpload?: import('./videoGenerationTypes').VideoGenerationDesktop['prepareVideoUpload'];
     readManagedVideoDataUrl: (payload: { relativePath: string; expectedChecksum?: string }) => Promise<{ dataUrl: string; mimeType: string; sizeBytes: number; checksum: string }>;
     storeVideoReferenceImage?: (payload: { dataUrl: string; fileName?: string }) => Promise<import('./storage').ManagedMediaResult>;
     readManagedAudioDataUrl: (payload: { relativePath: string; expectedChecksum?: string }) => Promise<{

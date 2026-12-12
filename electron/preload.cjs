@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('lianhuaDesktop', {
-  tela: Object.fromEntries(['info','submit','jobs','cancel','status','offline','models','manage'].map(name=>[name,value=>ipcRenderer.invoke('lianhua:tela:'+name,value)])),
+  tela: Object.fromEntries(['info','submit','jobs','cancel','status','offline','models','manage','presets','skills','dryRun','review','details'].map(name=>[name,value=>ipcRenderer.invoke('lianhua:tela:'+name,value)])),
   openFile: (filters) => ipcRenderer.invoke('lianhua:open-file', filters),
   readFile: (filePath) => ipcRenderer.invoke('lianhua:read-file', filePath),
   saveFile: (payload) => ipcRenderer.invoke('lianhua:save-file', payload),
@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('lianhuaDesktop', {
   readVideoReferenceImage: (payload) => ipcRenderer.invoke('lianhua:read-video-reference-image', payload),
   storeVideoReferenceImage: (payload) => ipcRenderer.invoke('lianhua:store-video-reference-image', payload),
   readManagedAudioDataUrl: (payload) => ipcRenderer.invoke('lianhua:read-managed-audio-data-url', payload),
+  prepareVideoUpload: (payload) => ipcRenderer.invoke('lianhua:prepare-video-upload', payload),
   readManagedVideoDataUrl: (payload) => ipcRenderer.invoke('lianhua:read-managed-video-data-url', payload),
   storeVideoReferenceVideo: (payload) => ipcRenderer.invoke('lianhua:store-video-reference-video', payload),
   relinkMedia: (asset) => ipcRenderer.invoke('lianhua:relink-media', asset),
@@ -105,6 +106,14 @@ contextBridge.exposeInMainWorld('lianhuaDesktop', {
   },
   openExternal: (url) => ipcRenderer.invoke('lianhua:open-external', url),
   request: (payload) => ipcRenderer.invoke('lianhua:http-request', payload),
+  directorAgent: {
+    ...Object.fromEntries(['turn','interrupt','history','reset'].map(name=>[name,value=>ipcRenderer.invoke('lianhua:director:'+name,value)])),
+    subscribe(callback){
+      const listener=(_event,data)=>callback(data);
+      ipcRenderer.on('lianhua:director:event',listener);
+      return ()=>ipcRenderer.removeListener('lianhua:director:event',listener);
+    },
+  },
   requestLocalCodex: (payload) => ipcRenderer.invoke('lianhua:local-codex', payload),
   requestLocalAntigravity: (payload) => ipcRenderer.invoke('lianhua:local-antigravity', payload),
   onModelResponseChunk: (callback) => {

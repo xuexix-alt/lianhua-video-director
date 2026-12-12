@@ -1,3 +1,8 @@
+.motion-upload{display:grid;gap:8px;grid-column:1/-1;padding:10px 12px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;min-width:0}
+.motion-upload .motion-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.motion-times label{display:grid;gap:5px;font-size:12px}
+.motion-upload :is(select,input:not([type=checkbox])){min-width:0;width:100%;min-height:30px}
+.motion-upload .field-hint{line-height:1.6}
 /* Desktop editing workspace. Keep media colors and project settings independent. */
 :root[data-color-theme=studio][data-color-mode=dark]{
   --bg:#0e1013;--panel:#181b20;--panel-2:#20242a;--panel-3:#292e36;

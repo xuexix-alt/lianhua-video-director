@@ -80,12 +80,12 @@ export function VideoOutputParameters({ scope, source, parameterText, availableK
       : workflowHint;
     const controlTitle = `${hasValue(key) ? value : defaultLabel} ${controlHint}`;
     const numericValue = value.trim() === '' ? undefined : Number(value);
-    const numericControl = upstreamParameters && control?.kind === 'number';
-    const numericInput = (numericControl || source === 'comfyui' && control?.kind === 'number') && (numericValue === undefined || Number.isFinite(numericValue));
+    const numericControl = (upstreamParameters || source === 'comfyui') && control?.kind === 'number';
+    const numericInput = numericControl && (numericValue === undefined || Number.isFinite(numericValue));
     const invalidNumber = hasValue(key) && numericControl && !Number.isFinite(numericValue);
     const outsideRange = hasValue(key) && numericControl && numericValue !== undefined && Number.isFinite(numericValue)
       && (control?.min !== undefined && numericValue < control.min || control?.max !== undefined && numericValue > control.max);
-    const invalidStep = hasValue(key) && numericControl && numericValue !== undefined && Number.isFinite(numericValue) && control?.step !== undefined && control.step > 0
+    const invalidStep = upstreamParameters && hasValue(key) && numericControl && numericValue !== undefined && Number.isFinite(numericValue) && control?.step !== undefined && control.step > 0
       && Math.abs((numericValue - (control.min ?? 0)) / control.step - Math.round((numericValue - (control.min ?? 0)) / control.step)) > 1e-8;
     const constraintIssue = fixedUpstreamChoices && hasValue(key) && selectedOption === undefined ? '已保存值不在上游允许选项中；请选择支持的值或清除覆盖。'
       : invalidNumber ? '已保存值不是有效数字；请按上游范围修改或清除覆盖。'

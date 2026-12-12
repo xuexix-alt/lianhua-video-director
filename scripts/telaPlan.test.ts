@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {telaDefaults,telaWindows,telaPlan} from '../src/telaPlan';
+import {alignTelaSize,telaSizes,telaDefaults,telaWindows,telaPlan} from '../src/telaPlan';
 const {renderArgs}=createRequire(import.meta.url)('../electron/tela.cjs');
 const info={home:'local',encoders:['encoder'],models:['model'],pika:'pika.safetensors',turbo:'turbo.safetensors'};
 const form={...telaDefaults(),checkpoint:'model',encoder:'encoder',seconds:10};
@@ -37,4 +37,20 @@ test('LoRA recipes, image isolation and long clip CFG',()=>{
   assert.ok(fl.includes('--last-frame')&&fl.includes('6/3'));
   const image=args({mode:'image'});
   assert.ok(!image.includes('--frames')&&!image.includes('--window-frames')&&!image.includes('--audio'));
+});
+
+test('Tela aligns old saved sizes and rejects invalid requests before queueing',()=>{
+  for(const [old,size] of Object.entries({'768x432':'768x448','432x768':'448x768','1280x720':'1280x736','720x1280':'736x1280'})){
+    assert.equal(alignTelaSize(old),size);
+    assert.ok(telaSizes.includes(size));
+  }
+  for(const size of [...telaSizes,telaDefaults().size]){
+    assert.equal(alignTelaSize(size),size);
+    const args=renderArgs(info,{form:{...form,size},frames:73},[],'tmp');
+    assert.equal(args[args.indexOf('--size')+1],size);
+  }
+  const {createTela}=createRequire(import.meta.url)('../electron/tela.cjs');
+  const api=createTela({home:'unused-test-home'});
+  for(const size of ['768x432','0x32','-32x64','bogus'])assert.throws(()=>api.submit({form:{size}}),/32/);
+  assert.equal(api.jobs(undefined).length,0);
 });

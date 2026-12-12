@@ -190,9 +190,11 @@ export const buildOfficialH3References = (
   const frozen = !isNsfwPrivateProfileAsset(asset) ? frozenStoryReferenceMetadata(board, asset.id) : undefined;
   return ({
   ...asset,
-  ...(frozen ? { storyReferenceSubjects: frozen.subjects } : {}),
+  ...(frozen ? { storyReferenceSubjects: frozen.subjects } : asset.referenceEntityBinding&&!isNsfwPrivateProfileAsset(asset)
+    ? { sourceEntityId:asset.referenceEntityBinding.entityId } : {}),
   mediaType: asset.mediaType || 'image',
-  referenceRole: asset.referenceRole
+  referenceRole: (!frozen&&!isNsfwPrivateProfileAsset(asset)&&asset.referenceEntityBinding
+    ? asset.referenceEntityBinding.kind==='location'?'scene':asset.referenceEntityBinding.kind : undefined) || asset.referenceRole
     || (asset.role === 'character'
       ? 'character'
       : asset.role === 'scene'
@@ -205,7 +207,9 @@ export const buildOfficialH3References = (
   // the current dynamic clothing state always remains authoritative.
   responsibility: isNsfwPrivateProfileAsset(asset)
     ? nsfwPrivateReferenceResponsibility(asset)
-    : frozen?.responsibility || asset.visualAnchor || asset.prompt || undefined,
+    : frozen?.responsibility || asset.visualAnchor || (asset.referenceEntityBinding
+      ? ({character:'facial features, hairstyle and wardrobe',location:'layout, depth and lighting',prop:'shape, material and color'})[asset.referenceEntityBinding.kind]
+      : asset.prompt || undefined),
   });
 });
 

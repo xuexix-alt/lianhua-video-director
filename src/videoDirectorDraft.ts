@@ -412,9 +412,12 @@ export const applyVideoPromptChoice = (
   const board = project.storyboards.find((item) => item.id === choice.storyboardId);
   if (!board) return draft;
   const label = `${choice.label}${choice.segmentIndex ? ` · 第 ${choice.segmentIndex} 段` : ''}`;
+  const followDuration = draft.backend === 'comfyui' && draft.sourceDurationSec !== undefined
+    && draft.parameters.duration === draft.sourceDurationSec && board.durationSec > 0;
   const next: VideoGenerationDraft = {
     ...prepareStoryboardFrames(draft, board, includeReferences, project.assets), name: label, prompt: choice.prompt, reuseTaskId: undefined, h3ReferenceBinding: undefined, seedanceReferenceBinding: undefined,
     h3MediaMode: undefined, h3MediaModeUpdate: undefined,
+    ...(followDuration ? { parameters: { ...draft.parameters, duration: board.durationSec }, sourceDurationSec: board.durationSec } : {}),
     source: {
       chapterId: chapterIdForStoryboard(project, board),
       storyboardId: board.id, sequencePlanId: board.sequencePlanId, segmentId: board.segmentId,

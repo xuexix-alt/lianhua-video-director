@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { formatVideoHttpError } from '../src/videoHttpError';
 
+const nodeMessage = formatVideoHttpError(400, { error: { message: 'Prompt outputs failed validation' },
+  node_errors: { '351': { class_type: 'FeiHouEasyH3Setup', errors: [{
+    type: 'value_bigger_than_max', message: 'Value 298.7 bigger than max of 30.0', details: 'seconds',
+    extra_info: { input_name: 'seconds', received_value: 298.7 }
+  }, { message: 'invalid opaque-credential-42', extra_info: { received_value: 'private prompt' } }] } }
+}, { knownSecrets: ['opaque-credential-42'] });
+assert.match(nodeMessage, /351.*FeiHouEasyH3Setup.*seconds.*298\.7.*上限30/);
+assert.doesNotMatch(nodeMessage, /private prompt|opaque-credential-42/);
 const html = formatVideoHttpError(413, `<!DOCTYPE html><html><head><title>413 Request Entity Too Large</title>
   <style>.secret-style { content: 'hidden-style-value'; }</style></head>
   <body><h1>请求体过大</h1><script>const secret = 'hidden-script-value';</script>

@@ -56,6 +56,7 @@ export interface VideoGenerationDesktop {
   readManagedImageDataUrl: (payload: { relativePath: string; expectedChecksum?: string }) => Promise<{ dataUrl: string }>;
   readVideoReferenceImage?: (payload: { relativePath: string; expectedChecksum?: string }) => Promise<{ dataUrl: string; mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; sizeBytes: number; checksum: string }>;
   readManagedAudioDataUrl?: (payload: { relativePath: string; expectedChecksum?: string }) => Promise<{ dataUrl: string }>;
+  prepareVideoUpload?: (payload: {requestId:string;assetId:string;relativePath:string;expectedChecksum?:string;start?:number;seconds?:number}) => Promise<{dataUrl:string;sizeBytes:number;durationSec:number} | null>;
   readManagedVideoDataUrl?: (payload: { relativePath: string; expectedChecksum?: string }) => Promise<{ dataUrl: string }>;
   storeVideoReferenceVideo?: (payload: { dataUrl: string; fileName?: string }) => Promise<ManagedMediaResult>;
   storeGeneratedImage?: (payload: { dataUrl: string; fileName?: string }) => Promise<ManagedMediaResult>;
@@ -120,6 +121,8 @@ export interface VideoImageReference {
   transportImage?: VideoTransportImage;
 }
 export interface VideoGenerationDraft {
+  /** Duration supplied by the source edit, until the user overrides it. */
+  sourceDurationSec?: number;
   name: string;
   prompt: string;
   /** Explicitly identifies a standalone workbench task, independent of storyboards. */

@@ -74,6 +74,31 @@ export const formatVideoHttpError = (
     if (!messages.includes(safe)) messages.push(safe);
   }
 
+  // Do not echo raw node inputs, prompts or the server's full list of files.
+  const nodes = property(payload, 'node_errors');
+  if (nodes && typeof nodes === 'object') {
+    for (const id of Object.keys(nodes).slice(0, 6)) {
+      const node = property(nodes, id);
+      const errors = property(node, 'errors');
+      if (!Array.isArray(errors)) continue;
+      for (let index = 0; index < Math.min(errors.length, 2); index++) {
+        const item = property(errors, String(index));
+        const extra = property(item, 'extra_info');
+        const name = scalar(property(extra, 'input_name'));
+        const type = scalar(property(item, 'type'));
+        const received = property(extra, 'received_value');
+        const summary = readableText(scalar(property(item, 'message')) || type).slice(0, 180);
+        const details = scalar(property(item, 'details'));
+        const limit = (summary + " " + details).match(/(?:max|min)(?:imum)?(?: value)?(?: of|:| =)?\s*(-?[0-9.]+)/i)?.[1];
+        const numeric = typeof received === 'number' && Number.isFinite(received);
+        const reason = type === 'value_bigger_than_max' ? '超过上限' : type === 'value_smaller_than_min' ? '低于下限' : '';
+        const explanation = reason ? (numeric ? received + ' ' : '') + reason + (limit || '') + ' · ' + summary : summary;
+        const label = [id, scalar(property(node, 'class_type')), name].filter(Boolean).join(' · ');
+        messages.push(getSafeErrorDiagnostics('节点 ' + label + '：' + explanation, options).message);
+      }
+    }
+  }
+
   const codes: string[] = [];
   for (const [label, value] of [
     ['error.code', property(error, 'code')],
@@ -93,7 +118,7 @@ export const formatVideoHttpError = (
       const mime = contentType && /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/iu.test(contentType) ? `，${contentType}` : '';
       lines.push(`本次请求大小：${(options.requestBytes / 1024 / 1024).toFixed(2)} MiB${mime}。`);
     }
-    lines.push('服务端拒绝了过大的请求体。请压缩参考图片，或按接口支持的方式使用图片 URL／文件上传；具体大小上限请向服务商确认。');
+    lines.push('服务端拒绝了过大的请求体。参考视频可选择智能截取、完整视频压缩或云端已有素材。请压缩参考图片，或按接口支持的方式使用图片 URL／文件上传。');
   }
   if (codes.length) lines.push(`错误码：${codes.join('；')}`);
   lines.push(messages.length ? `服务端说明：${messages.join('\n')}` : '服务端未提供可读的错误说明。');

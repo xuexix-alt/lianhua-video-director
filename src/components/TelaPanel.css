@@ -24,3 +24,16 @@
 .tl-model b{color:#ba6618}
 .tl-center .tl-confirm{border:1px solid currentColor;overflow-wrap:anywhere}
 @media(max-width:900px){.tela-page.tl-center article.tl-model{grid-template-columns:minmax(0,1fr)}.tl-model>div+div{justify-items:start}}
+
+.tl-retake-inner{display:grid;gap:10px;padding:12px 0}
+.tela-page .tl-retake textarea{min-height:78px}
+
+.tela-page .tl-approval{color:inherit;background:var(--panel);border:1px solid var(--line);padding:0;border-radius:16px;width:min(620px,94vw);max-height:90vh;margin:auto;box-shadow:0 20px 70px #061a3440}
+.tl-approval::backdrop{background:#08162975;backdrop-filter:blur(3px)}
+.tl-approval-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:22px}
+.tl-approval-body .tl-tabs{justify-content:flex-end}
+.tl-approval-body p{margin:0}
+.tl-contract{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));padding:12px;border-radius:10px;background:var(--panel-2);gap:12px}
+.tl-contract b{font-size:14px;font-variant-numeric:tabular-nums}
+.tl-review{padding:10px;border:1px solid #148d8a44;border-radius:9px;background:#138a8808}.tl-review pre{max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.tl-review summary{cursor:pointer}.tl-review label{margin:8px 0}.tl-review small{display:block;margin:6px 0}
+.tl-overlaps{position:relative;height:6px;background:#81929d26;border-radius:4px;overflow:hidden;margin:4px 0 10px}.tl-overlaps span{position:absolute;inset-block:0;background:#dd8c35c9;border-radius:2px}

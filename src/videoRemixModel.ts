@@ -2,7 +2,7 @@ import { storyRecord, storyText, storyArray } from './storyDirector/model';
 export interface RemixShot { from?: number; seconds: number; action: string; camera: string; sound: string; added: boolean }
 export interface RemixPlan {
   videoId: string;
-  cast: { source: string; imageId: string }[];
+  cast: { source: string; imageId: string; identity?:string; use?:string }[];
   brief: string;
   shots: RemixShot[];
   music: string;
@@ -22,7 +22,7 @@ export function readShots(input: unknown): RemixShot[] {
 export function readPlans(input: unknown): RemixPlan[] {
   return storyArray(input).map(storyRecord).filter(p => storyText(p.videoId)).map(p => ({
     videoId: storyText(p.videoId), brief: storyText(p.brief), music: storyText(p.music),
-    cast: storyArray(p.cast).map(storyRecord).map(c => ({source: storyText(c.source), imageId: storyText(c.imageId)})),
+    cast: storyArray(p.cast).map(storyRecord).map(c => ({source: storyText(c.source), imageId: storyText(c.imageId), ...(storyText(c.identity)?{identity:storyText(c.identity)}:{}), ...(storyText(c.use)?{use:storyText(c.use)}:{})})),
     shots: readShots(p.shots),
   }));
 }

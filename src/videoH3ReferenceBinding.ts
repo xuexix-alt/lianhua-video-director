@@ -60,6 +60,7 @@ export interface PreparedVideoH3ReferenceDraft {
 }
 
 export type VideoH3ReferenceContext = Omit<VideoReferenceUsageContext, 'api'> & {
+  tela?: boolean;
   /** Batch reservation for the actual last frame, before its pixels exist. */
   previousTailIndex?: number;
   api?: VideoReferenceUsageContext['api'] & Pick<VideoTaskApiConfig, 'runningHubMappedFields' | 'runningHubH3ReferenceImages' | 'requestTemplate' | 'rhtvMode'>
@@ -160,6 +161,7 @@ export const videoH3BindingForPrompt = (
 export const videoH3PictureNumbers = (
   references: readonly VideoImageReference[], context: VideoH3ReferenceContext,
 ): { numbers?: number[]; warning?: string } => {
+  if(context.tela)return {numbers:references.map((_,i)=>i+1)};
   const slots = references.map(videoReferenceSlotIndex);
   if (slots.some((slot) => !Number.isSafeInteger(slot) || slot < 0) || new Set(slots).size !== slots.length) {
     return { warning: '参考图槽号无效，未猜测 H3 图片编号；请核对实际输入槽。' };
