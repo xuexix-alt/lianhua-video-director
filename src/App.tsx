@@ -13,6 +13,8 @@ import { retryCustomImageTask, retryCustomImageSave, type CustomImageGenerationC
 import { useAssetViewportLayout } from "./useAssetViewportLayout";
 import { calculateAppViewportFit } from "./appViewportFit";
 import { MobileAppNavigation, useMobileAppLayout } from "./components/MobileAppNavigation";
+import StoryDirectorWorkspace from "./components/StoryDirectorWorkspace";
+import { chapterChanges, chapterExtraction, currentChapterAdaptation, developmentDocuments, storySourcesCurrent } from "./storyDirector/model";
 import { appColorModes, appColorThemes, normalizeAppColorMode, normalizeAppColorTheme, resolveAppColorMode } from "./appTheme";
 ﻿import { activeChapter, chapterScenes, chapterBoards, chapterPlans, chapterScopeProject, chapterWorkspace, withChapterWorkspace, withChapterSelection, migrateProjectChapters, appendChapters, addChapter, archiveChapter, reorderChapters, chapterIdForTask, chapterIdForAsset } from "./chapters";
 import { ChapterManager } from "./components/ChapterManager";
@@ -184,6 +186,7 @@ import { assessTechniqueEvidence } from "./superDirector/techniqueEvidence";
 import { TECHNIQUES } from "./superDirector/knowledge";
 import { appendDirectorExecutionTrace, appendDirectorLiveText, currentDirectorExecutionTrace, startDirectorExecutionTrace, summarizeDirectorTraceShots, type DirectorExecutionTrace, type DirectorTraceEvent, type DirectorTracePhase, type DirectorTraceStatus } from "./superDirector/executionTrace";
 import { storyboardH3DeliveryWarnings } from "./h3DeliveryWarnings";
+import { Cpu as StudioCpu, Repeat2 as StudioRemix, Scan as StudioFrame, PanelLeft, Aperture, CircleHelp, ArrowUpRight, Clapperboard as StudioSlate, Layers as StudioLayers } from "lucide-react";
 import { AutoFitSidebarNav } from "./components/AutoFitSidebarNav";
 import { AssetVideoThumbnail } from "./components/AssetVideoThumbnail";
 import { AssetVideoPlayerDialog } from "./components/AssetVideoPlayerDialog";
@@ -377,6 +380,8 @@ import lotusIcon from "../build/icon.png";
 import packageInfo from "../package.json";
 
 const GITHUB_PROJECT_URL = "https://github.com/zhouyuanfeng102-design/lianhua-video-director";
+const TelaPanel = lazy(() => import("./components/TelaPanel"));
+const VideoRemix = lazy(() => import("./components/VideoRemix"));
 const ShotWorkshop = lazy(() => import("./components/ShotWorkshop"));
 import { assetPreviewUrl, createFrameAsset, probeAudioFile, probeVideoFile } from "./media";
 import { imageTaskGenerationMode, imageTaskGenerationModeLabel } from "./imageTaskGenerationMode";
@@ -1198,6 +1203,12 @@ const navItems: Array<{
     group: "创作工作区",
   },
   {
+    key: "tela", label: "Tela 本地生成", icon: <StudioCpu size={17} />, group: "视觉资产",
+  },
+  {
+    key: "video-remix", label: "视频改编", icon: <StudioRemix size={17} />, group: "创作工作区",
+  },
+  {
     key: "director",
     label: "提示词导演台",
     icon: <Clapperboard size={17} />,
@@ -1230,7 +1241,7 @@ const navItems: Array<{
   {
     key: "shot-workshop",
     label: "镜头工坊",
-    icon: <Film size={17} />,
+    icon: <StudioFrame size={17} />,
     group: "视觉资产",
   },
   {
@@ -1288,6 +1299,8 @@ const viewTitles: Record<ViewKey, { title: string; subtitle: string }> = {
     title: "视频工作台",
     subtitle: "裁剪拼接视频、提取连续性参考帧，让长剧情分段自然衔接",
   },
+  tela: { title: "Tela 本地生成", subtitle: "独立 H3 引擎 · 多参考视频、长镜头接续与生图" },
+  "video-remix": { title: "视频改编", subtitle: "沿用参考片的动作和镜头，换上项目角色，扩写新分镜" },
   "shot-workshop": {
     title: "镜头工坊",
     subtitle: "从长片拆出镜头，选片、修剪并合并导出",
@@ -2137,7 +2150,12 @@ export default function App() {
   const colorMode = normalizeAppColorMode(state.settings.theme);
   const colorTheme = normalizeAppColorTheme(state.settings.themeColor);
   const [systemDarkMode, setSystemDarkMode] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const effectiveColorMode = resolveAppColorMode(colorMode, systemDarkMode);
+  const [cinema,setCinema]=useState(()=>localStorage.getItem("lh-studio")!=="off");
+  const [rail,setRail]=useState(()=>localStorage.getItem("lh-rail")==="on");
+  const [guide,setGuide]=useState(false);
+  const studio=cinema&&!mobileLayout;
+  const changeCinema=(on:boolean)=>{localStorage.setItem("lh-studio",on?"on":"off");setCinema(on);};
+  const effectiveColorMode = studio ? "dark" : resolveAppColorMode(colorMode, systemDarkMode);
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const updateSystemMode = () => setSystemDarkMode(mediaQuery.matches);
@@ -2147,8 +2165,8 @@ export default function App() {
   }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.colorMode = effectiveColorMode;
-    document.documentElement.dataset.colorTheme = colorTheme;
-  }, [effectiveColorMode, colorTheme]);
+    document.documentElement.dataset.colorTheme = studio?"studio":colorTheme;
+  }, [effectiveColorMode, colorTheme,studio]);
   const [uiFontScaleDraft, setUiFontScaleDraft] = useState(
     () => String(state.settings.uiFontScalePercent),
   );
@@ -6963,7 +6981,7 @@ export default function App() {
     finally { comicCropLocksRef.current.delete(lockKey); }
   };
 
-  const handleExpandStory = async (requestMode: StoryPreparationMode, options?: { regenerate?: boolean; paragraphId?: string }) => {
+  const handleExpandStory = async (requestMode: StoryPreparationMode, options?: { regenerate?: boolean; paragraphId?: string; useAdaptation?: boolean }) => {
     if (comicGenerationRef.current) return;
     if (storyExpansionAbortRef.current || busy) return;
     const requestedTargetLength = requestMode === "expand"
@@ -6998,6 +7016,8 @@ export default function App() {
     try { referenceContext = buildStoryReferenceContext(expansionState.project); }
     catch (error) { notify(error instanceof Error ? error.message : "请先完成参考图识别。", "error"); return; }
     const requestReferenceFingerprint = storyReferenceFingerprint(expansionState.project);
+    const adaptation = requestMode === "expand" && options?.useAdaptation
+      ? currentChapterAdaptation(expansionState.project) : undefined;
     if (!canUseStoryAnalysisApi(expansionState.settings.textApi)) {
       notify(
         `${requestMode === "expand" ? "AI扩写" : "AI画面描述转化"}需要文本 API，请先启用文本模型并填写 API 地址和模型名称。`,
@@ -7048,6 +7068,7 @@ export default function App() {
       )) || current.storyExpansionPresets.find((item) => item.enabled);
       return storyPreparationModeRef.current === requestMode
         && storyReferenceFingerprint(current.project) === requestReferenceFingerprint
+        && (!adaptation || JSON.stringify(currentChapterAdaptation(current.project)) === JSON.stringify(adaptation))
         && sourceContentHash(JSON.stringify(current.settings.textApi)) === requestApiFingerprint
         && sourceContentHash(JSON.stringify(currentPreset || null)) === requestPresetFingerprint
         && (requestMode !== "optimize" || (sourceContentHash(JSON.stringify(current.project.characters)) === requestCharacterFingerprint
@@ -7074,7 +7095,7 @@ export default function App() {
       const preparationContext = {
         characters: expansionState.project.characters.filter((character) => !character.dossier?.archivedIntoCharacterId),
         locations: expansionState.project.locations, props: expansionState.project.props,
-        referenceContext, detailMode: requestDetailMode,
+        referenceContext, adaptation, detailMode: requestDetailMode,
         onProgress: (stage: "understanding" | "visualizing" | "rewriting", completed?: number, total?: number) => {
           if (requestController.signal.aborted) return;
           if (storyExpansionOperationRef.current !== requestOperation || requestEpoch !== workspaceEpochRef.current
@@ -7268,6 +7289,7 @@ export default function App() {
       const visualConversion = matchingStoryVisualConversion(originalProject, chapterId, sourceStory);
       let rawAnalysis = await requestStoryAnalysis(textApiForProject(analysisState.settings.textApi, originalProject, { chapterId }), sourceStory, requestController.signal, {
         entityCatalog: catalog, chapterId, referenceContext,
+        nsfwEnabled: originalProject.storyAnalysisNsfwEnabled === true,
         visualConversion,
         onProgress: (completed, total) => { if (isAnalysisCurrent()) notify(`正在解析“${sourceStoryName}”：${completed}/${total} 部分，原文将完整处理。`); },
       });
@@ -10189,6 +10211,18 @@ export default function App() {
     event.target.value = "";
   };
 
+  const [telaInput,setTelaInput] = useState<{project:string; input:Partial<import('./telaPlan').TelaForm>}>();
+  const openTela = (input:Partial<import('./telaPlan').TelaForm>)=>{
+    setTelaInput({project:state.project.id,input});
+    setView("tela");
+  };
+  const sendTela = (draft:import('./videoGenerationTypes').VideoGenerationDraft, seconds?:number, clip?:string)=>{
+    const first=draft.references.some(r=>r.role==='first-frame');
+    const video=clip || draft.videoReferences?.[0]?.assetId || '';
+    openTela({mode:first&&!video&&draft.references.length<=2?'frame':'ref',prompt:draft.prompt,
+      seconds:seconds || Number(draft.parameters.duration || draft.parameters.seconds)||6,clip:video,
+      images:draft.references.map(r=>r.assetId)});
+  };
   const [videoLaunchRequest, setVideoLaunchRequest] = useState<VideoDirectorLaunchRequest>();
   const [assetLibrarySection, setAssetLibrarySection] = useState<"image" | "video" | "audio">("image");
   const [videoAssetStoryboardFilter, setVideoAssetStoryboardFilter] = useState("");
@@ -10325,6 +10359,7 @@ export default function App() {
     setView("assets");
   };
   const appContext = {
+    openTela,
     promptDirectorReads,
     directorStoryboard,
     selectDirectorMode,
@@ -10376,6 +10411,14 @@ export default function App() {
     storyName,
     setStoryName,
     handleSaveStory,
+    adoptChapterRewrite: (text: string) => {
+      const before = storyDraftRef.current.storyInput;
+      const owner = stateRef.current.project;
+      setStoryPreparationUndo({ projectId: owner.id, chapterId: activeChapter(owner)?.id || "", before, after: text });
+      setStoryInput(text);
+      invalidateSequenceEstimate();
+      notify("已更新正文编辑稿。可还原，确认后再保存原文或解析并补全。");
+    },
     handleExpandStory,
     storyExpansionTargetLengthText,
     setStoryExpansionTargetLengthText,
@@ -10629,7 +10672,7 @@ export default function App() {
   const renderView = () => {
     switch (view) {
       case "story":
-        return <StoryView {...chapterContext} />;
+        return <StoryView {...chapterContext} fullProject={state.project} />;
       case "director":
         return <DirectorView {...chapterContext} />;
       case "video":
@@ -10639,7 +10682,7 @@ export default function App() {
             const settings = applyVideoApiParameterCapabilities(current.settings, profileId, expected, capabilities);
             return settings === current.settings ? current : { ...current, settings };
           })}
-          controller={videoController} launchRequest={videoLaunchRequest}
+          controller={videoController} launchRequest={videoLaunchRequest} onTela={window.lianhuaDesktop?.tela ? draft=>sendTela(draft) : undefined}
           customVideoDraft={state.project.customVideoDraft}
           onCustomVideoDraftChange={(draft) => setVideoDraftState((current) => {
             const owner = current.project.id === state.project.id ? current.project : current.projects.find((project) => project.id === state.project.id);
@@ -10696,6 +10739,13 @@ export default function App() {
         return <VideoWorkbenchView key={state.project.id} project={state.project} controller={videoWorkbenchController}
           onOpenVideoDirector={openVideoDirector}
           onOpenAssets={(kind) => { setVideoAssetStoryboardFilter(""); setAssetLibrarySection(kind); setView("assets"); }} />;
+      case "tela":
+        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel key={state.project.id} project={state.project}
+          input={telaInput?.project===state.project.id?telaInput.input:undefined} consumed={()=>setTelaInput(undefined)}
+          update={updateProject} navigate={setView}/></Suspense>;
+      case "video-remix":
+        return <Suspense fallback={<p>加载视频改编…</p>}><VideoRemix key={state.project.id} project={state.project} settings={state.settings}
+          update={updateProject} navigate={setView} onTela={window.lianhuaDesktop?.tela?sendTela:undefined} send={remix => openVideoDirector({ remix })} /></Suspense>;
       case "shot-workshop": {
         const projectId = state.project.id;
         return <Suspense fallback={<p role="status">正在加载镜头工坊…</p>}><ShotWorkshop key={projectId} projectId={projectId} onAddAsset={(item) => {
@@ -10790,14 +10840,14 @@ export default function App() {
     >
       {(savingBeforeClose || restoringSnapshot) && <div className="save-close-overlay" role="status" aria-live="polite"><div><strong>{restoringSnapshot ? "正在恢复项目…" : "正在保存并关闭…"}</strong><p>{restoringSnapshot ? "正在保存恢复前的状态并读取恢复点，请稍候。" : "正在保存最新修改，请稍候。不会取消服务器上的生成任务。"}</p></div></div>}
       {!savingBeforeClose && !restoringSnapshot && (projectLoadingId || (!desktopStateReady && !desktopLoadError)) && <div className="save-close-overlay project-loading-overlay" role="status" aria-live="polite"><div><strong>{projectLoadingId ? "正在打开项目…" : "正在打开项目库…"}</strong><p>请稍候，项目内容准备好后即可继续编辑。</p></div></div>}
-      <aside className="sidebar">
+      <aside className="sidebar" data-rail={!mobileLayout&&rail?"on":"off"}>
         <div className="brand">
           <div className="brand-mark">
-            <img src={lotusIcon} alt="金色莲花" />
+            {studio?<Aperture size={27} strokeWidth={1.8}/>:<img src={lotusIcon} alt="金色莲花" />}
           </div>
           <div>
             <div className="brand-title">莲华视频导演台</div>
-            <div className="brand-subtitle">LIANHUA VIDEO DIRECTOR</div>
+            <div className="brand-subtitle">{studio?"LIANHUA STUDIO":"LIANHUA VIDEO DIRECTOR"}</div>
           </div>
         </div>
         <AutoFitSidebarNav>
@@ -10810,6 +10860,7 @@ export default function App() {
                   .map((item) => (
                     <button
                       key={item.key}
+                      aria-label={item.label} title={item.label} aria-current={view===item.key?"page":undefined}
                       className={`nav-item nav-${item.key} ${view === item.key ? "active" : ""}`}
                       onClick={() => {
                         if (item.key === "video") {
@@ -10842,10 +10893,10 @@ export default function App() {
               aria-controls="update-log-dialog"
               aria-expanded={updateLogOpen}
               onClick={() => setUpdateLogOpen(true)}
-              title={`查看 v${packageInfo.version} 与近期版本更新`}
+              title={`查看 v${packageInfo.version} 与近期版本更新及项目地址`}
             >
               <BookOpen size={16} />
-              <span>更新日志及项目地址</span>
+              <span>{studio?"更新日志":"更新日志及项目地址"}</span>
               <span className="update-log-version">v{packageInfo.version}</span>
             </button>
             <div className={`runtime-error-log-slot ${runtimeErrorLog.length ? "has-errors" : ""}`}>
@@ -10917,11 +10968,12 @@ export default function App() {
         </div>
       </aside>
       <main className={`main${view === "director" ? " main-director-compact" : ""}`}>
-        <p className="workflow-hint" role="note" aria-label="推荐使用流程">
+        <p hidden={!mobileLayout&&!guide} className="workflow-hint" role="note" aria-label="推荐使用流程">
           <strong>推荐流程：</strong>
-          API 设置 → 剧情解析（提取人物、场景、物品）→ 图像工作台（完善人物资料、生成参考图）→ 提示词导演台（生成视频提示词）→ 视频导演台（生成视频）
+          {view === "video-remix" ? "参考视频 → 替换角色 → 拆镜与扩写 → 核对分镜 → 视频导演台 → 生成任务" : "API 设置 → 剧情解析（提取人物、场景、物品）→ 图像工作台（完善人物资料、生成参考图）→ 提示词导演台（生成视频提示词）→ 视频导演台（生成视频）"}
         </p>
         <header className="topbar">
+          {!mobileLayout&&<button className="studio-tool" title={rail?"展开导航":"收起导航"} aria-label={rail?"展开导航":"收起导航"} onClick={()=>{localStorage.setItem("lh-rail",rail?"off":"on");setRail(!rail);}}><PanelLeft size={17}/></button>}
           <div className="crumb">
             <div>
               <h1>{viewTitles[view].title}</h1>
@@ -10931,6 +10983,7 @@ export default function App() {
             <Badge tone="pink">{state.project.name}</Badge>
           </div>
           <div className="top-actions">
+            {!mobileLayout&&<button className="studio-tool" title="推荐流程" aria-label="推荐流程" aria-expanded={guide} onClick={()=>setGuide(!guide)}><CircleHelp size={16}/></button>}
             <Button small variant="ghost" icon={<RotateCcw size={15} />} disabled={!undoStack.current.length} onClick={undo} title="撤销（Ctrl+Z）" />
             <Button small variant="ghost" icon={<RefreshCw size={15} />} disabled={!redoStack.current.length} onClick={redo} title="重做（Ctrl+Y）" />
             <button
@@ -11158,12 +11211,13 @@ export default function App() {
                 <section className="ui-appearance-section" role="group" aria-label="显示模式">
                   <strong>显示模式</strong>
                   <div className="ui-color-mode-options">
+                    {!mobileLayout&&<button className="btn small" aria-pressed={studio} onClick={()=>changeCinema(true)}>剪辑室</button>}
                     {appColorModes.map((mode) => <button
                       key={mode.id}
                       type="button"
                       className="btn small"
-                      aria-pressed={colorMode === mode.id}
-                      onClick={() => setState((current) => ({ ...current, settings: { ...current.settings, theme: mode.id } }))}
+                      aria-pressed={!studio&&colorMode === mode.id}
+                      onClick={() => {if(!mobileLayout)changeCinema(false);setState((current) => ({ ...current, settings: { ...current.settings, theme: mode.id } }));}}
                     >{mode.name}</button>)}
                   </div>
                 </section>
@@ -11176,7 +11230,7 @@ export default function App() {
                       type="button"
                       className="ui-theme-choice"
                       aria-label={`${theme.name}主题`}
-                      aria-pressed={colorTheme === theme.id}
+                      aria-pressed={!studio&&colorTheme === theme.id}
                       style={{
                         '--theme-preview-bg': effectiveColorMode === 'dark' ? '#171b23' : theme.background,
                         '--theme-preview-panel': effectiveColorMode === 'dark' ? '#252b35' : '#ffffff',
@@ -11184,11 +11238,11 @@ export default function App() {
                           ? 'linear-gradient(90deg, #c84f86 0% 25%, #3f72b5 25% 50%, #287e57 50% 75%, #6f63cf 75% 100%)'
                           : theme.accent,
                       } as CSSProperties}
-                      onClick={() => setState((current) => ({ ...current, settings: { ...current.settings, themeColor: theme.id } }))}
+                      onClick={() => {if(!mobileLayout)changeCinema(false);setState((current) => ({ ...current, settings: { ...current.settings, themeColor: theme.id } }));}}
                     >
                       <span className="ui-theme-swatch" aria-hidden="true"><i /><i /><i /></span>
                       <span>{theme.name}</span>
-                      {colorTheme === theme.id && <Check size={13} aria-hidden="true" />}
+                      {!studio&&colorTheme === theme.id && <Check size={13} aria-hidden="true" />}
                     </button>)}
                   </div>
                 </section>
@@ -11654,6 +11708,7 @@ type BackgroundStateDispatch = (
 ) => void;
 
 interface AppContext {
+  openTela?: (input:Partial<import("./telaPlan").TelaForm>)=>void;
   promptDirectorReads: PromptDirectorReadCache;
   directorStoryboard: Storyboard | undefined;
   selectDirectorMode: (mode: ProductionMode) => void;
@@ -11716,7 +11771,8 @@ interface AppContext {
   storyName: string;
   setStoryName: React.Dispatch<React.SetStateAction<string>>;
   handleSaveStory: () => Promise<void>;
-  handleExpandStory: (mode: StoryPreparationMode) => Promise<void>;
+  adoptChapterRewrite: (text: string) => void;
+  handleExpandStory: (mode: StoryPreparationMode, options?: { useAdaptation?: boolean }) => Promise<void>;
   storyExpansionTargetLengthText: string;
   setStoryExpansionTargetLengthText: React.Dispatch<React.SetStateAction<string>>;
   storyPreparationMode: StoryPreparationMode;
@@ -11933,12 +11989,9 @@ function DashboardView(ctx: AppContext) {
   return (
     <div className="grid dashboard-view page-dashboard">
       <div className="hero dashboard-hero">
-        <div className="eyebrow">LIANHUA VIDEO DIRECTOR</div>
-        <h2>从故事到分镜，从分镜到视频提示词。</h2>
-        <p>
-          把一句话、小说章节或参考图，整理成可直接复制的结构化视频时间轴。时长可以自定义，分镜数量可以交给
-          AI，也可以由你精确指定。
-        </p>
+        <div className="eyebrow"><Aperture size={15}/> 当前项目</div>
+        <h2 title={project.name}>{project.name}</h2>
+        <p>{project.scenes.length ? "继续编排场景，或从参考视频开始新的创作。" : "导入剧情或参考视频，开始制作第一组分镜。"}</p>
         <div className="hero-actions dashboard-hero-actions">
           <Button
             small
@@ -11963,6 +12016,14 @@ function DashboardView(ctx: AppContext) {
             新建项目
           </Button>
         </div>
+      </div>
+      <div className="studio-start">
+        {([
+          ["story","剧情解析","提取角色与场景",<FileText size={20}/>],
+          ["video-remix","视频改编","替换角色与扩写分镜",<StudioSlate size={20}/>],
+          ["tela","本地生成","用 Tela 生成图像和视频",<Film size={20}/>],
+          ["assets","资产库","查看项目素材",<StudioLayers size={20}/>]
+        ] as const).map(([key,title,desc,icon])=><button key={key} onClick={()=>setView(key)}>{icon}<span><strong>{title}</strong><small>{desc}</small></span><ArrowUpRight size={15}/></button>)}
       </div>
       <div className="grid grid-4 dashboard-stats">
         <Card className="stat-card">
@@ -12051,7 +12112,7 @@ function DashboardView(ctx: AppContext) {
   );
 }
 
-function StoryView(ctx: AppContext) {
+function StoryView(ctx: AppContext & { fullProject: Project }) {
   const {
     state,
     setView,
@@ -12099,7 +12160,7 @@ function StoryView(ctx: AppContext) {
   } = ctx;
   const [editingSceneId, setEditingSceneId] = useState<string>("");
   const [sceneDraft, setSceneDraft] = useState("");
-  const [storyPane, setStoryPane] = useState<"input" | "entities" | "scenes">(
+  const [storyPane, setStoryPane] = useState<"input" | "entities" | "scenes" | "development">(
     "input",
   );
   const [editingEntity, setEditingEntity] = useState<{
@@ -12114,6 +12175,27 @@ function StoryView(ctx: AppContext) {
   const project = state.project;
   const entityImageCounts = useMemo(() => assetReferenceEntityImageCounts(project), [project]);
   const storyChapterId = activeChapter(project)?.id || "";
+  const [developmentPage, setDevelopmentPage] = useState<"source" | "diagnosis" | "rewrite">("source");
+  const development = ctx.fullProject.storyDevelopment;
+  const sourceVersion = chapterExtraction(development, storyChapterId);
+  const recentDiagnosis = sourceVersion && development?.diagnoses.slice().reverse().find(item => item.sourceRevisionId === sourceVersion.id);
+  const changeCount = chapterChanges(storyChapterId, sourceVersion, recentDiagnosis).length;
+  const rewriteHistory = development?.rewrites?.filter(row => row.chapterId === storyChapterId) ?? [];
+  const adopted = rewriteHistory.some(row => row.text === storyInput);
+  const oldSource = useMemo(() => sourceVersion && !storySourcesCurrent(sourceVersion.sources, developmentDocuments(ctx.fullProject)),
+    [sourceVersion, ctx.fullProject.sourceDocuments, ctx.fullProject.chapterWorkspaces, ctx.fullProject.storyDraft, storyChapterId]);
+  const [excludedRevision, setExcludedRevision] = useState("");
+  const revisionKey = JSON.stringify([project.id, storyChapterId, sourceVersion?.id, recentDiagnosis?.id]);
+  const canAdaptExpansion = changeCount > 0 && !oldSource && !adopted;
+  const [rewriteSceneId, setRewriteSceneId] = useState("");
+  const openDevelopment = (page: "source" | "diagnosis" | "rewrite", sceneId = "") => {
+    setRewriteSceneId(sceneId);
+    setDevelopmentPage(page);
+    setStoryPane("development");
+  };
+  const developmentLabel = adopted ? "已采用改写稿" : changeCount
+    ? (oldSource ? "旧版改动待核对" : "已确认改动") + " · " + changeCount
+    : rewriteHistory.length ? "改写记录 · " + rewriteHistory.length : "改写正文";
   const storyInputMode = chapterWorkspace(project, storyChapterId).storyInputMode || "text";
   const storyIsComicMode = storyInputMode === "image" && chapterWorkspace(project, storyChapterId).storyImageSourceMode === "comic";
   const editScene = project.scenes.find(
@@ -12209,17 +12291,48 @@ function StoryView(ctx: AppContext) {
       ),
     }));
     setEditingSceneId("");
-    notify("场景内容已更新。");
+    notify("场景已保存。要同步到章节，请在改写正文中选用该场景。");
   };
+  const analysisNsfwEnabled = project.storyAnalysisNsfwEnabled === true;
+  const setAnalysisNsfwEnabled = (enabled: boolean) =>
+    updateProject((current) => ({ ...current, storyAnalysisNsfwEnabled: enabled }));
+  if (storyPane === "development") {
+    return <StoryDirectorWorkspace key={JSON.stringify([ctx.fullProject.id, storyChapterId])} project={ctx.fullProject} compact={ctx.phoneLayout}
+      initialPage={developmentPage} scenes={project.scenes} initialSceneId={rewriteSceneId}
+      onAdopt={(text) => { ctx.adoptChapterRewrite(text); setStoryPane("input"); }}
+      textApi={textApiForProject(state.settings.textApi, ctx.fullProject)}
+      readWorkspace={() => ({
+        project: ctx.getCurrentState().project,
+        epoch: ctx.getCurrentWorkspaceIdentity().workspaceEpoch,
+        chapterId: ctx.getCurrentWorkspaceIdentity().chapterId,
+      })}
+      updateDevelopment={(update) => ctx.setState((current) => {
+        const storyDevelopment = update(current.project);
+        return storyDevelopment ? { ...current, project: { ...current.project, storyDevelopment, updatedAt: Date.now() } } : current;
+      })}
+      onError={ctx.reportRuntimeError}
+      onClose={() => setStoryPane("input")}
+    />;
+  }
   if (ctx.phoneLayout && storyPane === "input") {
-    return <PhoneStoryStep storyInput={storyInput} setStoryInput={setStoryInput} busy={busy} storyExpansionBusy={storyExpansionBusy} onAnalyze={() => { void handleAnalyzeStory(); }} onSave={() => { void handleSaveStory(); }} onOptimize={() => { void handleExpandStory("optimize"); }} canRestore={canRestoreStoryPreparation} onRestore={handleRestoreStoryPreparation} onClear={() => { setStoryInput(""); invalidateSequenceEstimate(); }} onEntities={() => setStoryPane("entities")} onScenes={() => setStoryPane("scenes")} />;
+    return <PhoneStoryStep
+      storyInput={storyInput} setStoryInput={setStoryInput} busy={busy} storyExpansionBusy={storyExpansionBusy}
+      analysisNsfwEnabled={analysisNsfwEnabled} onAnalysisNsfwChange={setAnalysisNsfwEnabled}
+      onAnalyze={() => { void handleAnalyzeStory(); }} onSave={() => { void handleSaveStory(); }}
+      onOptimize={() => { void handleExpandStory("optimize"); }}
+      canRestore={canRestoreStoryPreparation} onRestore={handleRestoreStoryPreparation}
+      onClear={() => { setStoryInput(""); invalidateSequenceEstimate(); }}
+      onEntities={() => setStoryPane("entities")} onScenes={() => setStoryPane("scenes")}
+      onDevelopment={() => openDevelopment(recentDiagnosis ? "diagnosis" : "source")}
+      onRewrite={() => openDevelopment("rewrite")} rewriteLabel={developmentLabel}
+    />;
   }
   return (
     <div className="grid story-view one-screen-view">
       <SectionHeading
         eyebrow="STORY INPUT"
         title="剧情解析"
-        description="输入原文、实体资料与场景管理分区显示，当前页面完整落在一屏内。"
+        description="先改写并采用正文，再解析人物、地点、道具和场景。"
         action={
           <div className="page-switcher">
             <button
@@ -12228,6 +12341,8 @@ function StoryView(ctx: AppContext) {
             >
               原文与解析
             </button>
+            <button className="segment" type="button" disabled={busy || storyExpansionBusy || comicGenerating}
+              onClick={() => openDevelopment(recentDiagnosis ? "diagnosis" : "source")}>故事开发</button>
             <button
               className={`segment ${storyPane === "entities" ? "active cyan" : ""}`}
               onClick={() => setStoryPane("entities")}
@@ -12256,9 +12371,14 @@ function StoryView(ctx: AppContext) {
               <div className="row-between">
                 <div className="row">
                   <BookOpen size={18} color="var(--pink)" />
+                  <button className="btn small ghost" onClick={() => setView("video-remix")}><Film size={14} />视频改编</button>
                   <StoryInputModeSwitch value={storyInputMode} onChange={handleStoryInputModeChange} disabled={busy || storyExpansionBusy || comicGenerating} />
                 </div>
                 <div className="row story-source-header-actions">
+                  <button type="button" className="btn small rewrite-entry" disabled={busy || storyExpansionBusy || comicGenerating}
+                    onClick={() => openDevelopment("rewrite")} title="选择改动、对照全文，确认后采用到本章">
+                    <WandSparkles size={14} />{developmentLabel === "改写正文" ? developmentLabel : "改写正文 · " + developmentLabel}
+                  </button>
                   {hasStoryVisualConversionSource && (
                     <Button small variant="ghost" onClick={openStoryVisualConversionSource}>查看转化来源</Button>
                   )}
@@ -12321,10 +12441,15 @@ function StoryView(ctx: AppContext) {
             </Field>
             <div className="row-between story-input-footer">
               <span className="faint compact-note">
-                {storyInput.length} 字符 ·{" "}
-                {storyInputMode === "image" ? "全文与完整参考图资料交由 AI 处理" : "全文交由 AI 处理"}
+                {storyInput.length} 字 · {storyInput !== activeChapter(project)?.content ? "编辑稿 · 尚未保存为原文" : "与原文一致"}
+                {storyInputMode === "image" && " · 解析使用已启用的参考图资料"}
               </span>
               <div className="row story-input-actions">
+                {canAdaptExpansion && <label className="check-row" title="仅用于本次 AI 扩写。逐条选择请点上方改写正文。">
+                  <input type="checkbox" checked={excludedRevision !== revisionKey} disabled={busy || storyExpansionBusy}
+                    onChange={event => setExcludedRevision(event.target.checked ? "" : revisionKey)} />
+                  扩写带入 {changeCount} 项改动
+                </label>}
                 <label className="story-expansion-length-control" title="仅用于 AI 扩写的近似篇幅目标，AI 可自然浮动">
                   <span>扩写约</span>
                   <input
@@ -12350,7 +12475,7 @@ function StoryView(ctx: AppContext) {
                   title="AI扩写"
                   icon={<Sparkles size={14} />}
                   disabled={!storyInput.trim() || busy || storyExpansionBusy}
-                  onClick={() => void handleExpandStory("expand")}
+                  onClick={() => void handleExpandStory("expand", { useAdaptation: canAdaptExpansion && excludedRevision !== revisionKey })}
                 >
                   {storyExpansionBusy && storyPreparationMode === "expand" ? "扩写中…" : "AI扩写"}
                 </Button>
@@ -12379,6 +12504,11 @@ function StoryView(ctx: AppContext) {
                 >
                   清空
                 </Button>
+                <label className="check-row" title="为当前项目的剧情解析启用 NSFW 规则">
+                  <input type="checkbox" checked={analysisNsfwEnabled} disabled={busy}
+                    onChange={(event) => setAnalysisNsfwEnabled(event.target.checked)} />
+                  <span>NSFW 解析</span>
+                </label>
                 <Button
                   small
                   variant="primary"
@@ -12469,7 +12599,10 @@ function StoryView(ctx: AppContext) {
               </div>
             </div>
             <div className="hint-box compact-hint">
-              “解析并补全”将完整原文交给文本 AI 识别人名、称呼关系和场景，再完善资料；未配置或请求失败不会使用本地猜测替代。“AI画面描述转化”结合全文理解人物、动作因果与侧面描写，转成连贯画面并保留原对白；先对照确认，采用后可查看转化来源。
+              <strong>本章工作顺序</strong>
+              <p>改情节 · 在故事开发里确认建议，生成改写稿并采用。</p>
+              <p>做分场 · 解析并补全会读取当前正文，更新人物、地点和场景。</p>
+              <p>转画面 · 保留情节和原对白，先预览再采用。</p>
             </div>
           </Card>
         </div>
@@ -12558,7 +12691,7 @@ function StoryView(ctx: AppContext) {
           <div className="card-title">
             <div>
               <h2>场景列表</h2>
-              <p>每页最多 6 个场景，翻页不会改变当前选择</p>
+              <p>编辑只更新场景。使用“带入改写”可将修改合并回本章正文。</p>
             </div>
             <div className="row">
               <Badge tone="green">{project.scenes.length} 个场景</Badge>
@@ -12595,6 +12728,8 @@ function StoryView(ctx: AppContext) {
                       {scene.summary || scene.content}
                     </div>
                     <div className="story-scene-actions">
+                      <Button small variant="ghost" disabled={busy || storyExpansionBusy || comicGenerating}
+                        onClick={() => openDevelopment("rewrite", scene.id)}>带入改写</Button>
                       <Button
                         small
                         icon={<Clapperboard size={13} />}
@@ -12649,7 +12784,7 @@ function StoryView(ctx: AppContext) {
                 关闭
               </Button>
             </div>
-            <Field label="场景原文">
+            <Field label="场景内容" hint="保存场景不会覆盖章节正文。选择带入改写后，可先对照新旧正文。">
               <textarea
                 value={sceneDraft}
                 onChange={(event) => setSceneDraft(event.target.value)}
@@ -12669,6 +12804,10 @@ function StoryView(ctx: AppContext) {
                 onClick={saveSceneDraft}
               >
                 保存场景
+              </Button>
+              <Button disabled={busy || storyExpansionBusy || comicGenerating || !sceneDraft.trim()}
+                onClick={() => { saveSceneDraft(); openDevelopment("rewrite", editScene.id); }}>
+                保存并带入改写
               </Button>
             </div>
           </div>
@@ -21603,6 +21742,7 @@ function ImageWorkbenchView(ctx: AppContext) {
         description="生成角色、场景、物品、分镜图片，或自由描述自定义生图。"
         action={
           <div className="row">
+            {window.lianhuaDesktop?.tela && <Button onClick={()=>ctx.openTela?.({mode:'image',prompt,images:useReferenceImage?selectedReferenceAssetIds:[],clip:'',size:'768x768'})}>Tela 生图</Button>}
             <Badge tone={imageWorkbenchApi.enabled && !imageApiSelection.issue ? "green" : "amber"}>
               {imageApiSelection.issue ? "生图 API 配置不可用" : imageWorkbenchApi.enabled
                 ? "图像 API 已启用"
@@ -27179,7 +27319,7 @@ function SettingsView(ctx: AppContext) {
   const localProviderNote = (provider: AppState["settings"]["textApi"]["provider"]) => provider === "local_antigravity"
     ? <div className="hint-box">使用本机 Antigravity 的 Google 登录。请安装 agy 并用 <code>agy acp --login</code> 登录。模型留空使用默认模型。</div>
     : codexConnectionNote;
-  const canListImageModels = localImage || (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
+  const canListImageModels = localCodexImage || (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
   const testConnection = async () => {
     setTesting(true);
     try {
@@ -27194,7 +27334,7 @@ function SettingsView(ctx: AppContext) {
   const handleFetchModels = async (target: "text" | "vision" | "image") => {
     if (modelFetchInFlightRef.current) return;
     const currentSettings = ctx.getCurrentState().settings;
-    if (target === "image" && currentSettings.imageApi.backend !== "openai" && !isLocalImageBackend(currentSettings.imageApi.backend)) {
+    if (target === "image" && currentSettings.imageApi.backend !== "openai" && currentSettings.imageApi.backend !== "local_codex") {
       notify(
         "当前图像后端不提供 OpenAI 模型列表，请直接填写模型或工作流名称。",
       );
@@ -27206,8 +27346,7 @@ function SettingsView(ctx: AppContext) {
         : target === "vision"
           ? currentSettings.visionApi
           : {
-              provider: currentSettings.imageApi.backend === "local_codex" ? "local_codex" as const
-                : currentSettings.imageApi.backend === "local_antigravity" ? "local_antigravity" as const : "openai_compatible" as const,
+              provider: currentSettings.imageApi.backend === "local_codex" ? "local_codex" as const : "openai_compatible" as const,
               baseUrl: currentSettings.imageApi.baseUrl,
               apiKey: currentSettings.imageApi.apiKey,
             };
@@ -27754,7 +27893,9 @@ function SettingsView(ctx: AppContext) {
                     <option value="novelai">NovelAI</option>
                   </select>
                 </Field>
-                {localImage ? localProviderNote(antigravityImage ? "local_antigravity" : "local_codex") : <>
+                {antigravityImage
+                  ? <div className="hint-box">通过 Google 登录使用 Antigravity 内置生图工具。请安装 agy 并用 <code>agy acp --login</code> 登录。</div>
+                  : localCodexImage ? codexConnectionNote : <>
                 <Field label={settings.imageApi.backend === "comfyui" ? "ComfyUI API 根地址" : settings.imageApi.backend === "runninghub" ? "RunningHub API 根地址" : "API 地址"}>
                   <input
                     value={settings.imageApi.baseUrl}
@@ -27777,7 +27918,7 @@ function SettingsView(ctx: AppContext) {
               </section>
               <section className="image-api-section image-api-generation" aria-labelledby="image-api-generation-heading">
                 <h3 id="image-api-generation-heading">模型与输出</h3>
-                {settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label={localCodexImage ? "负责调用生图的 Codex 模型" : antigravityImage ? "负责调用生图的 Antigravity 模型" : "模型 / 工作流"}>
+                {!antigravityImage && settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label={localCodexImage ? "负责调用生图的 Codex 模型" : "模型 / 工作流"}>
                   <div className="model-control">
                     <input
                       value={settings.imageApi.model}
@@ -27787,7 +27928,6 @@ function SettingsView(ctx: AppContext) {
                       placeholder={
                         localCodexImage ? "留空使用 Codex 默认模型" : settings.imageApi.backend === "sd_webui"
                           ? "SD WebUI 可留空"
-                          : antigravityImage ? "留空使用 Antigravity 默认模型"
                           : "可手动输入或获取列表"
                       }
                     />

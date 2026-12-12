@@ -72,9 +72,9 @@ Windows 桌面版可以在「API 设置」的图片、文本和视觉面板分�
 
 ### 本机 Antigravity
 
-在桌面版「API 设置」的图片、文本或视觉面板选择「本机 Antigravity」。安装 [Google Antigravity CLI](https://antigravity.google/docs/getting-started/)，用 `agy acp --login` 完成 Google 登录。选择「获取模型」读取当前账号可用的模型，留空使用默认模型。
+在桌面版「API 设置」的图片、文本或视觉面板选择「本机 Antigravity」。安装 [Google Antigravity CLI](https://antigravity.google/docs/getting-started/)，用 `agy acp --login` 完成 Google 登录。文本和视觉可通过「获取模型」读取当前账号可用的模型，留空使用默认模型。
 
-三类请求都走 [Google 官方 ACP](https://antigravity.google/docs/cli/acp/)。图片调用账号的内置生图工具，每个任务可选最多 3 张参考图。界面所选尺寸映射为画面比例，资产记录生图工具实际返回的像素。
+三类请求都走 [Google 官方 ACP](https://antigravity.google/docs/cli/acp/)。图片使用账号的内置生图工具，由 Antigravity 选择生成模型。每个任务可选最多 3 张参考图。界面所选尺寸映射为画面比例，资产记录生图工具实际返回的像素。
 
 ## 文档与项目结构
 

@@ -3521,7 +3521,7 @@ test('story analysis scopes temporary items at source and preserves explicit emp
     'temporary props remain available as story props rather than disappearing globally');
 });
 
-test('story analysis injects the complete NSFW rules once only for NSFW source data', async () => {
+test('story analysis keeps the shared NSFW prefix when explicitly enabled', async () => {
   const cases = [
     {
       label: 'NSFW',
@@ -3551,7 +3551,7 @@ test('story analysis injects the complete NSFW rules once only for NSFW source d
       }));
     });
 
-    await requestStoryAnalysis(textConfig, item.story);
+    await requestStoryAnalysis(textConfig, item.story, undefined, { nsfwEnabled: true });
 
     const payload = JSON.parse(requestBody) as {
       messages?: Array<{ role?: string; content?: string }>;
@@ -4035,7 +4035,7 @@ test('story analysis preserves a nested private dossier for the actual NSFW part
     }));
   });
 
-  const result = await requestStoryAnalysis(textConfig, story);
+  const result = await requestStoryAnalysis(textConfig, story, undefined, { nsfwEnabled: true });
   const character = result.characters?.[0];
   assert.equal(typeof character === 'object' ? character.nsfwProfile?.fullBody : undefined, '身形修长，腰臀比例稳定，左腰有小痣');
   assert.equal(typeof character === 'object' ? character.nsfwProfile?.provenance : undefined, 'story-analysis');
@@ -4086,7 +4086,7 @@ test('story analysis scopes private dossiers by NSFW participation rather than a
         ...(item.secondScene ? [{ content: item.secondScene, characters: ['青竹'] }] : []),
       ],
     })));
-    const result = await requestStoryAnalysis(textConfig, item.story);
+    const result = await requestStoryAnalysis(textConfig, item.story, undefined, { nsfwEnabled: true });
     const profiles = (result.characters || []).map((character) => typeof character === 'object' ? character.nsfwProfile : undefined);
     if (item.secondScene) {
       assert.ok(profiles[0], 'the actual NSFW participant remains eligible without age metadata');

@@ -2,6 +2,7 @@
 
 interface Window {
   lianhuaDesktop?: {
+    tela?: import('./telaPlan').TelaBridge;
     requestLocalCodex?: (payload: import('./localCodex').LocalCodexRequest) => Promise<import('./localCodex').LocalCodexResult>;
     requestLocalAntigravity?: (payload: import('./localAntigravity').LocalAntigravityRequest) => Promise<import('./localAntigravity').LocalAntigravityResult>;
     onModelResponseChunk?: (callback: (payload: { requestId: string; chunk: string }) => void) => () => void;

@@ -191,13 +191,16 @@ async function requestLocalAntigravity(request, { signal, onTextDelta, launch = 
       if (!ids.length) throw new Error('本机 Antigravity 没有返回可用模型。');
       return { kind: 'models', models: ids };
     }
-    const selectedModel = typeof request.model === 'string' ? request.model.trim() : '';
+    const selectedModel = request.kind === 'text' && typeof request.model === 'string' ? request.model.trim() : '';
     if (selectedModel && selectedModel !== (option?.currentValue ?? session.models?.currentModelId)) {
       if (!ids.includes(selectedModel)) throw new Error('所填模型不在当前 Antigravity 列表中，请重新获取模型或留空使用默认模型。');
       if (option) await client.call('session/set_config_option', { sessionId, configId: option.id, value: selectedModel });
       else await client.call('session/set_model', { sessionId, modelId: selectedModel });
     }
     const result = await client.call('session/prompt', { sessionId, prompt: image?.prompt ?? content });
+    if (/^⚠\uFE0F?\s*Verification Required$/iu.test(text.trim())) {
+      throw new Error('本机 Antigravity 需要完成 Google 登录后的额外账号验证，请在官方验证页面完成后重试。');
+    }
     if (result?.stopReason !== 'end_turn') throw new Error(`本机 Antigravity 未正常完成（${result?.stopReason || 'unknown'}）。`);
     if (image) return { kind: 'image', dataUrl: image.output(sessionId) };
     if (!text.trim()) throw new Error('本机 Antigravity 没有返回正文。');

@@ -23,12 +23,12 @@ const sameConnection = (left: Pick<ImageApiConfig, 'backend' | 'baseUrl'>, right
 
 /** Only non-secret labels enter the picker; neither endpoint nor credentials are shown. */
 export const imageApiChoiceLabel = (config: ImageApiConfig, name = ''): string => {
-  const model = config.backend === 'comfyui'
+  const model = config.backend === 'local_antigravity' ? '内置生图工具'
+    : config.backend === 'comfyui'
     ? config.comfyuiWorkflows?.find((workflow) => workflow.id === config.activeComfyuiWorkflowId)?.name || '当前工作流'
     : config.backend === 'runninghub'
       ? config.runningHubWorkflows?.find((workflow) => workflow.id === config.activeRunningHubWorkflowId)?.name || '未选择工作流'
-    : config.model.trim() || (config.backend === 'local_codex' ? '默认 Codex 模型'
-      : config.backend === 'local_antigravity' ? '默认 Antigravity 模型' : '未设模型');
+    : config.model.trim() || (config.backend === 'local_codex' ? '默认 Codex 模型' : '未设模型');
   return [name, backendLabels[config.backend], model, config.enabled ? '' : '已停用'].filter(Boolean).join(' · ');
 };
 

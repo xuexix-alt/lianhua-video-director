@@ -1,0 +1,175 @@
+/* Desktop editing workspace. Keep media colors and project settings independent. */
+:root[data-color-theme=studio][data-color-mode=dark]{
+  --bg:#0e1013;--panel:#181b20;--panel-2:#20242a;--panel-3:#292e36;
+  --text:#eff2f6;--muted:#b3bac5;--faint:#929ba9;--line:#2c3139;--line-strong:#434a56;
+  --accent:#67dfca;--accent-strong:#8defda;--accent-solid:#64e2c8;--on-accent:#07241e;
+  --cyan:var(--accent);--teal:var(--accent);--green:#72d7a2;--shadow:none;--scroll-thumb:#454a54;
+  --accent-soft:#1d3534;--accent-hover:#25413e;--accent-line:#33675e;
+  scrollbar-color:#3f454f transparent;scrollbar-width:thin
+}
+:root[data-color-theme=studio] *{scrollbar-width:thin;scrollbar-color:#3f454f transparent}
+:root[data-color-theme=studio] :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+:root[data-color-theme=studio] .app-shell .btn{box-shadow:none;border-radius:6px;font-weight:500;transition:background .15s,color .15s}
+:root[data-color-theme=studio] .app-shell .btn.primary{background:var(--accent-solid);color:var(--on-accent);border-color:transparent;font-weight:650}
+:root[data-color-theme=studio] .app-shell .btn.primary:disabled{opacity:.6}
+:root[data-color-theme=studio] .app-shell :is(textarea,select,input:not([type=range],[type=checkbox],[type=radio],[type=color])){background-color:#101317;color:var(--text);border-color:#333941;box-shadow:none}
+:root[data-color-theme=studio] .app-shell :is(textarea,select,input):focus{border-color:var(--accent)}
+:root[data-color-theme=studio] .app-shell .card{box-shadow:none;border-radius:9px}
+:root[data-color-theme=studio] .app-shell .sidebar{background:#14171b;width:186px;padding:0 10px 9px;gap:9px}
+:root[data-color-theme=studio] .sidebar .brand{height:57px;padding:0 6px;border-bottom:1px solid var(--line);gap:9px}
+:root[data-color-theme=studio] .brand-mark{display:grid;place-items:center;border:0;box-shadow:none;background:none;color:var(--accent);width:30px}
+:root[data-color-theme=studio] .brand-title{font-size:14px}
+:root[data-color-theme=studio] .brand-subtitle{font:500 9px 'Segoe UI';letter-spacing:1px!important}
+:root[data-color-theme=studio] .sidebar .nav-section-label{font-size:11px;font-weight:500;padding:2px 10px 3px}
+:root[data-color-theme=studio] .sidebar .nav-card-stack{gap:2px}
+:root[data-color-theme=studio] .sidebar .nav-group{gap:2px}
+:root[data-color-theme=studio] .sidebar .nav-item{min-height:clamp(31px,4.3vh,40px);padding:4px 11px;grid-template-columns:19px 1fr;gap:11px;background:transparent;color:var(--muted);border:0;box-shadow:none;transform:none;border-radius:6px}
+:root[data-color-theme=studio] .sidebar .nav-item:hover{background:var(--panel-2);color:var(--text)}
+:root[data-color-theme=studio] .sidebar .nav-item.active{background:var(--accent-soft);color:var(--accent)}
+:root[data-color-theme=studio] .sidebar .nav-item-label{font-size:calc(13px * var(--ui-font-scale));font-weight:500}
+:root[data-color-theme=studio] .sidebar .nav-icon{width:18px;height:18px;background:none;color:inherit}
+:root[data-color-theme=studio] .nav-icon svg{stroke-width:1.7}
+:root[data-color-theme=studio] :is(.nav-arrow,.sidebar-version,.status-row .muted){display:none}
+:root[data-color-theme=studio] .sidebar .sidebar-utility-stack{border-top:1px solid var(--line);padding-top:6px;gap:1px}
+:root[data-color-theme=studio] .sidebar :is(.update-log-trigger,.runtime-error-log-trigger){background:transparent;color:var(--faint);border:0;box-shadow:none;font-size:11px;height:21px;font-weight:400;padding:0 10px;gap:8px}
+:root[data-color-theme=studio] .sidebar :is(.update-log-trigger,.runtime-error-log-trigger):hover{color:var(--text)}
+:root[data-color-theme=studio] .sidebar .status-card{background:var(--panel-2);border:0;padding:9px 11px;position:relative}
+:root[data-color-theme=studio] .status-card .status-row{position:absolute;right:10px;bottom:12px}
+:root .app-shell .sidebar[data-rail=on]{width:58px;padding-inline:7px}
+.sidebar[data-rail=on] :is(.brand>div+div,.nav-item-label,.nav-section-label,.nav-arrow,.sidebar-version,.status-card,.sidebar-utility-stack button span){display:none}
+:root .app-shell .sidebar[data-rail=on] :is(.nav-item,.brand,.sidebar-utility-stack button){display:grid;grid-template-columns:1fr;place-items:center;padding-inline:0}
+.sidebar[data-rail=on] .sidebar-notice{position:fixed;left:60px;bottom:10px;z-index:50;max-width:320px}
+.studio-tool{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:6px;color:var(--muted);background:none;cursor:pointer}
+.studio-tool:hover{background:var(--panel-3);color:var(--text)}
+.main .workflow-hint[hidden]{display:none}
+:root[data-color-theme=studio] .main .workflow-hint{background:var(--panel-2);color:var(--muted);padding:10px 16px;font-size:12px}
+:root[data-color-theme=studio] .main .topbar{background:#14171b;gap:8px;min-height:57px;padding:8px 16px;flex-wrap:nowrap}
+:root[data-color-theme=studio] .main .topbar .crumb small{display:none}
+:root[data-color-theme=studio] .topbar .crumb>.badge{color:var(--muted);background:none;border:0;font-weight:400;font-size:12px;padding:0}
+:root[data-color-theme=studio] .topbar .top-actions{gap:4px;flex:0 0 auto}
+:root[data-color-theme=studio] .app-shell .topbar :is(.btn:not(.primary,.danger),.ui-settings-trigger){box-shadow:none;border:0;background:none;color:var(--muted);font-weight:500}
+:root[data-color-theme=studio] .app-shell .topbar :is(.btn,.ui-settings-trigger){min-height:30px;font-size:12px}
+:root[data-color-theme=studio] .app-shell .topbar :is(.btn:not(.primary),.ui-settings-trigger):hover{background:var(--panel-3);color:var(--text)}
+:root[data-color-theme=studio] .topbar .top-actions>.primary{margin-left:6px;padding-inline:14px}
+:root[data-color-theme=studio] .app-shell .chapter-toolbar{background:var(--panel);border-radius:0;border:0;border-bottom:1px solid var(--line);padding:6px 16px}
+:root[data-color-theme=studio] .app-shell .workspace:is(.view-dashboard,.view-tela){padding:14px}
+.studio-start{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.studio-start button{display:flex;align-items:center;gap:13px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:18px;color:var(--text);cursor:pointer}
+.studio-start button:hover{background:var(--panel-2);border-color:var(--line-strong)}
+.studio-start button>svg:first-child{color:var(--teal);flex-shrink:0}
+.studio-start button>svg:last-child{margin-left:auto;color:var(--faint)}
+.studio-start small{display:block;margin-top:5px;color:var(--muted);font-size:12px}
+.dashboard-hero .eyebrow{display:flex;gap:6px;align-items:center}
+@media(max-width:980px){.studio-start{grid-template-columns:1fr 1fr}.studio-start button{padding:10px;gap:7px}.studio-start small{display:none}}
+:root[data-color-theme=studio] .dashboard-view{gap:16px;max-width:1430px;margin:0 auto;padding:4px}
+:root[data-color-theme=studio] .app-shell .dashboard-view .hero.dashboard-hero{background:linear-gradient(90deg,#172125 3%,#172125e6 36%,transparent 80%),url('./studioVista.svg') right center/cover;border:1px solid #2b383e;border-radius:12px;padding:clamp(26px,4vh,50px) 34px;display:grid;gap:12px}
+:root[data-color-theme=studio] .dashboard-hero .eyebrow{color:var(--accent);font-size:12px}
+:root[data-color-theme=studio] .dashboard-hero h2{font-size:clamp(25px,2.2vw,38px);color:#fff;line-height:1.3;margin:0;max-width:70%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+:root[data-color-theme=studio] .dashboard-hero p{font-size:13px;color:#bcc9cf;margin:0}
+:root[data-color-theme=studio] .dashboard-hero-actions{margin-top:10px;gap:10px}
+:root[data-color-theme=studio] .dashboard-view .btn{min-height:33px;font-size:12px;padding:6px 14px}
+:root[data-color-theme=studio] .dashboard-stats{gap:0;background:var(--panel);border:1px solid var(--line);padding:16px 0;border-radius:9px}
+:root[data-color-theme=studio] .app-shell .dashboard-stats .stat-card{display:flex;align-items:center;justify-content:space-between;border:0;background:none;border-radius:0;padding:0 24px}
+:root[data-color-theme=studio] .app-shell .dashboard-stats .stat-card+.stat-card{border-left:1px solid var(--line)}
+:root[data-color-theme=studio] .stat-card .stat-note{display:none}
+:root[data-color-theme=studio] .stat-card .stat-label{font-size:13px;color:var(--muted)}
+:root[data-color-theme=studio] .stat-card .stat-value{font:600 21px 'Segoe UI';color:var(--text)}
+:root[data-color-theme=studio] .dashboard-main .card{padding:20px;gap:16px}
+:root[data-color-theme=studio] .dashboard-main .card-title h2{font-size:16px}
+:root[data-color-theme=studio] .dashboard-main .card-title p{font-size:12px;margin-top:5px}
+:root[data-color-theme=studio] .dashboard-main .list-item{padding:15px;background:var(--panel-2);border-color:var(--line);gap:6px}
+:root[data-color-theme=studio] .dashboard-main .list-item:hover{border-color:var(--accent-line)}
+:root[data-color-theme=studio] .dashboard-main .list-item strong{font-size:14px}
+:root[data-color-theme=studio] .dashboard-main .list-item p{font-size:12px}
+
+
+.tela-page .tl-heading,.tela-page .tl-engine,.tela-page .tl-ok{display:flex;align-items:center;gap:8px;min-width:0}
+.tela-page .tl-heading{justify-content:space-between}
+.tela-page .tl-ok{color:var(--teal)}
+.tela-page .tl-engine svg{color:var(--teal)}
+.tela-page .tl-screen{aspect-ratio:16/9;background:#090b0e;position:relative;color:#adb6c4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:6px;overflow:hidden}
+.tela-page .tl-screen small{color:#929baa}
+.tela-page .tl-screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tela-page .tl-screen:before{content:"";position:absolute;inset:8%;border:1px dashed #ffffff18;pointer-events:none}
+.tela-page .tl-track{display:flex;gap:2px;overflow:hidden;border-radius:4px}
+.tela-page .tl-track span{min-width:0;white-space:nowrap;overflow:hidden;padding:6px 0;background:color-mix(in srgb,var(--teal) 14%,var(--panel));color:var(--teal);text-align:center;font-size:11px;border-top:2px solid var(--teal)}
+.tela-page .tl-track span:nth-child(even){filter:hue-rotate(38deg)}
+.tela-page details[open]>summary{margin-bottom:9px}
+.tela-page .tl-monitor:has(article){max-height:55vh;overflow:auto}
+.tela-page.tl-center .tl-catalog article.tl-model{grid-template-columns:34px minmax(0,1fr) auto}
+.tl-kind{display:grid;place-items:center;width:34px;height:34px;background:var(--panel-3);border-radius:8px;color:var(--muted)}
+.tl-model[data-state=selected] .tl-kind,.tl-model[data-state=same] .tl-kind{color:var(--teal);background:var(--accent-soft)}
+.tl-model[data-state=alert] :is(.tl-kind,b,div+div strong){color:var(--amber)}
+.tl-center .tl-model div+div strong{font-weight:500;font-size:12px}
+.tl-center .tl-model small{font-size:12px}
+.tl-center .tl-catalog>.tl-tabs{padding-block:6px}
+.tl-center .tl-catalog .tl-model{border:1px solid transparent}
+.tl-center .tl-catalog .tl-model:hover{border-color:var(--line-strong)}
+:root[data-color-theme=studio] .tela-page{padding:0 2px 24px;font-size:13px}
+:root[data-color-theme=studio] .tela-page header{background:var(--bg);border:0;border-radius:0;padding:0 0 12px;margin:0}
+:root[data-color-theme=studio] .tela-page section{padding:17px;border-radius:10px;gap:13px}
+:root[data-color-theme=studio] .tela-page .tela-grid{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:14px}
+:root[data-color-theme=studio] .tela-page .tl-modes{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);padding:4px;border-radius:7px;gap:3px}
+:root[data-color-theme=studio] .tela-page .tl-modes .btn{border:0;background:none;color:var(--muted);min-height:32px;font-size:13px}
+:root[data-color-theme=studio] .tela-page .tl-modes .btn.primary{background:#2b3239;color:var(--accent)}
+:root[data-color-theme=studio] .tela-page textarea{min-height:120px;padding:13px;font-size:14px}
+:root[data-color-theme=studio] .tela-page small{color:var(--faint);font-size:12px;line-height:1.5}
+:root[data-color-theme=studio] .tela-page .tl-ok{color:var(--accent)}
+:root[data-color-theme=studio] .tela-page summary{color:var(--muted)}
+:root[data-color-theme=studio] .tela-page summary:hover{color:var(--accent)}
+:root[data-color-theme=studio] .tela-page :is(input,select){font-size:13px;min-height:34px;text-overflow:ellipsis}
+:root[data-color-theme=studio] .tela-page label{color:var(--muted);gap:7px}
+:root[data-color-theme=studio] .tela-page label :is(input,select){color:var(--text)}
+:root[data-color-theme=studio] .tl-center .tl-catalog{gap:7px}
+:root[data-color-theme=studio] .tl-center .tl-model{background:var(--panel);border-top:1px solid var(--line);border-radius:0;padding:11px 7px;gap:14px}
+:root[data-color-theme=studio] .tl-center .tl-model:hover{background:var(--panel-2)}
+:root[data-color-theme=studio] .tl-center .tl-model>div+div{grid-template-columns:1fr 135px;align-items:center;column-gap:14px}
+:root[data-color-theme=studio] .tl-center .tl-model>div+div .tl-tabs{grid-area:1/2/3/3;justify-content:end}
+@media(max-width:900px){.tela-page.tl-center .tl-catalog article.tl-model{grid-template-columns:minmax(0,1fr)}.tl-kind{display:none}:root[data-color-theme=studio] .tela-page .tela-grid{grid-template-columns:minmax(0,1fr)}}
+
+:root[data-color-theme=studio] .app-shell .sidebar .sidebar-utility-stack :is(.update-log-trigger,.runtime-error-log-trigger){color:var(--faint);background:transparent;font-size:11px;font-weight:400}
+:root[data-color-theme=studio] .app-shell .sidebar .sidebar-utility-stack button:hover{background:var(--panel-2);color:var(--text)}
+:root[data-color-theme=studio] .dashboard-main .dashboard-list .list-item.selected{background:var(--panel-2);border-color:var(--line);box-shadow:inset 3px 0 var(--accent)}
+:root[data-color-theme=studio] .dashboard-main .dashboard-list .list-item :is(h3,strong,.list-title){color:var(--text);font-size:14px}
+:root[data-color-theme=studio] .dashboard-main .dashboard-list .list-item :is(p,.list-desc,small){color:var(--muted);font-size:12px}
+:root[data-color-theme=studio] .tl-center .tl-catalog .tl-model>div+div:not(:has(button)){grid-template-columns:1fr}
+:root[data-color-theme=studio] .tl-center .tl-catalog .tl-model>div+div:not(:has(button)) .tl-tabs{display:none}
+:root[data-color-theme=studio] .tl-center .tl-catalog .tl-model>div+div strong{font-size:12px;color:var(--muted)}
+:root[data-color-theme=studio] .tl-center .tl-catalog .tl-model[data-state=alert]>div+div strong{color:var(--amber)}
+:root[data-color-theme=studio] .tl-center .tl-catalog>.tl-tabs button{min-height:28px;padding:4px 11px;font-size:12px}
+.studio-execution{font-size:12px;margin:6px 0;color:var(--muted)}
+.studio-execution summary{cursor:pointer}
+.studio-execution[open]>summary{margin-bottom:8px}
+:root[data-color-theme=studio] .app-shell .workspace:is(.view-video,.view-story,.view-video-workbench){padding:11px 14px}
+:root[data-color-theme=studio] .main .chapter-toolbar :is(.btn,select){font-size:12px;min-height:27px}
+:root[data-color-theme=studio] .main .workspace.view-video .video-director-view[data-mode=single]>.section-heading{margin:0 0 8px}
+:root[data-color-theme=studio] .main .workspace.view-video .video-director-view[data-mode=single]>.section-heading>div:first-child:has(h1){display:none}
+:root[data-color-theme=studio] .main .workspace.view-video .video-director-view>.section-heading .btn{min-height:30px;padding-inline:12px;font-size:12px}
+:root[data-color-theme=studio] .main .workspace.view-video .video-director-view>.vd-chapter-context{font-size:11px;margin:8px 0;color:var(--faint)}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout{gap:12px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout>.vd-stack{gap:12px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .card{padding:15px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout :is(.card-title h2,h3){font-size:14px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .card-title{margin-bottom:12px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .btn.small{min-height:27px;font-size:12px;padding-inline:8px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .field{gap:6px;margin-bottom:8px}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .field>span{font-size:12px;color:var(--muted)}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .vd-prompt-editor{min-height:210px;font-size:14px;padding:14px;line-height:1.85}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .field-hint{font-size:11px;line-height:1.55}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .vop-upstream-hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+:root[data-color-theme=studio] .main .workspace.view-video .vd-layout .vop-field:is(:hover,:focus-within) .vop-upstream-hint{display:block}
+:root[data-color-theme=studio] .story-view .section-heading .eyebrow{display:none}
+:root[data-color-theme=studio] .story-view .section-heading{margin:0 0 5px}
+:root[data-color-theme=studio] .app-shell .story-view :is(.story-input-card,.story-bible-card){padding:15px;gap:10px}
+:root[data-color-theme=studio] .app-shell .story-view .story-source-textarea{padding:18px;font-size:calc(15px * var(--ui-font-scale));line-height:1.95}
+:root[data-color-theme=studio] .story-view .story-bible-card :is(.card-title h2,h3){font-size:14px}
+:root[data-color-theme=studio] .story-view .story-bible-card :is(.field-hint,.compact-hint){font-size:11px;line-height:1.55}
+:root[data-color-theme=studio] .app-shell .video-workbench-view{gap:8px;font-size:12px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-tab{font-size:12px;min-height:31px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-heading .btn{font-size:12px;min-height:28px;padding-inline:10px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-heading p{font-size:11px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-panel-heading :is(h2,h3){font-size:13px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-timeline{background:#111419;border-color:var(--line);padding:10px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-empty{font-size:12px;gap:10px}
+:root[data-color-theme=studio] .video-workbench-view .vwb-preview-empty{background:#090b0e;border:0}
+:root[data-color-theme=studio] .video-workbench-view .vwb-empty svg{color:var(--faint);stroke-width:1.4}

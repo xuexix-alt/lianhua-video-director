@@ -9,6 +9,7 @@ import test from 'node:test';
 import { prepareImageOperation } from '../electron/antigravityImage.cjs';
 import { requestLocalAntigravity } from '../electron/localAntigravity.cjs';
 import { fetchAvailableModels, requestImageModel, requestTextModel, requestVisionAnalysis } from '../src/services/llm.ts';
+import { imageApiChoiceLabel } from '../src/imageApiSelection.ts';
 import { createInitialState, normalizeState } from '../src/storage.ts';
 import { formatUserFacingError } from '../src/userFacingError.ts';
 
@@ -138,6 +139,26 @@ test('the saved provider routes model listing, streamed text and visual analysis
 
 const imageRequest = { kind: 'image', model: '', prompt: '一座蓝色门', images: [image], width: 1024, height: 1024 };
 
+test('reports Google account verification instead of accepting the banner as text or reporting a missing image', async () => {
+  const sessionId = 'local-test-session';
+  for (const request of [textRequest, imageRequest]) {
+    const harness = fixture((message, send) => {
+      for (const text of ['\n⚠ Verification', ' Required\n']) {
+        send({ method: 'session/update', params: {
+          sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+        } });
+      }
+      send({ id: message.id, result: { stopReason: 'end_turn' } });
+    }, { generateImage: request.kind === 'image', sessionId });
+    await assert.rejects(requestLocalAntigravity(request, harness), (error) => {
+      assert.match(error.message, /额外账号验证/u);
+      const wrapped = "Error invoking remote method 'lianhua:local-antigravity': Error: " + error.message;
+      assert.equal(formatUserFacingError(wrapped), error.message);
+      return true;
+    });
+  }
+});
+
 test('grants ACP permission only to the requested image tool and references', t => {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'lianhua-image-permission-'));
   t.after(() => fsFixtureCleanup(folder));
@@ -172,7 +193,8 @@ test('image generation uses the account tool, verifies reference paths and impor
     toolGeneration({ message, send, sessionId, content });
     send({id: message.id, result: {stopReason: 'end_turn'}});
   }, { generateImage: true, sessionId });
-  assert.deepEqual(await requestLocalAntigravity(imageRequest, completed), {kind: 'image', dataUrl: image});
+  assert.deepEqual(await requestLocalAntigravity({ ...imageRequest, model: 'gemini-4-hydrogen' }, completed), {kind: 'image', dataUrl: image});
+  assert.ok(!completed.sent.some(message => message.method === 'session/set_config_option' || message.method === 'session/set_model'));
   const omitted = fixture((message, send) => {
     toolGeneration({ message, send, sessionId, content, change: args => ({ ...args, ImagePaths: [] }) });
     send({id: message.id, result: {stopReason: 'end_turn'}});
@@ -212,6 +234,7 @@ test('the picture workbench uses the Antigravity backend with no address or API 
   globalThis.window = { lianhuaDesktop: {
     async requestLocalAntigravity(request) {
       assert.equal(request.kind, 'image');
+      assert.equal(request.model, '');
       assert.equal(request.prompt, '画一座门');
       assert.deepEqual(request.images, [image]);
       return {kind: 'image', dataUrl: image};
@@ -219,8 +242,27 @@ test('the picture workbench uses the Antigravity backend with no address or API 
   } };
   try {
     assert.equal((await requestImageModel(config, { prompt: '画一座门', referenceImages: [image] })).dataUrl, image);
+    assert.equal((await requestImageModel({ ...config, model: 'gemini-4-hydrogen' }, {
+      prompt: '画一座门', referenceImages: [image],
+    })).dataUrl, image);
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
   }
+});
+
+test('old Antigravity picture profiles and labels do not treat the agent as the image model', () => {
+  const initial = createInitialState();
+  const model = 'gemini-4-hydrogen';
+  const imageApi = { ...initial.settings.imageApi, enabled: true, backend: 'local_antigravity', model };
+  const profile = { ...initial.settings.imageApiProfiles[0], ...imageApi };
+  const normalized = normalizeState({ ...initial, settings: {
+    ...initial.settings,
+    textApi: { ...initial.settings.textApi, provider: 'local_antigravity', model },
+    imageApi, imageApiProfiles: [profile],
+  } });
+  assert.equal(normalized.settings.imageApi.model, '');
+  assert.equal(normalized.settings.imageApiProfiles[0].model, '');
+  assert.equal(normalized.settings.textApi.model, model);
+  assert.equal(imageApiChoiceLabel(imageApi), '本机 Antigravity · 内置生图工具');
 });

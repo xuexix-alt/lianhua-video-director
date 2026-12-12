@@ -35,6 +35,7 @@ const start = async () => {
   await initializeAndroidBridge();
   const { default: App } = await import('./App');
   await import('./mobile.css');
+  await import('./studio.css');
   root.render(
     <React.StrictMode>
       <AppErrorBoundary><App /></AppErrorBoundary>

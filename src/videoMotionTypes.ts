@@ -3,6 +3,7 @@ export interface VideoMotionReference {
   assetId: string;
   slotIndex: number;
   bindingId: string;
+  purpose?: 'remix';
   notes?: string;
 }
 

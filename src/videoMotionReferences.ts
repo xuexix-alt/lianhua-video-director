@@ -80,6 +80,9 @@ export const renderVideoMotionDraft = (_project: Project, draft: VideoGeneration
     capability.slots.some((slot) => slot.slotIndex === reference.slotIndex && slot.bindingId === reference.bindingId)
     || capability.source === 'request-template' && /\{\{(?:videos|video_references)\}\}/u.test(context.api?.requestTemplate || '')) : [];
   if (!references.length) return { ...draft, prompt: basePrompt, videoReferences: [], videoReferenceBinding: undefined };
+  // A remix already defines the clip, camera and casting in its six authored sections.
+  if (references.length === 1 && references[0].purpose === 'remix' && basePrompt.includes('<Video 1>'))
+    return { ...draft, prompt: basePrompt, videoReferences: references, videoReferenceBinding: undefined };
   const seedance = draft.source?.promptFormat === 'seedance';
   const media = context.backend === 'comfyui' ? context.workflow?.mapping.easyH3Media : undefined;
   const numbers = media ? comfyEasyH3ReferenceNumbers(media, 'video', references.map((reference) => reference.slotIndex))

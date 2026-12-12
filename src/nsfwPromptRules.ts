@@ -311,8 +311,8 @@ export interface NsfwTextFrameInput {
 }
 
 /** Returns the same layers when this stage is outside the text frame. */
-export function frameNsfwTextRequest(input: NsfwTextFrameInput): NsfwTextFrameInput {
-  const note = NSFW_TEXT_STAGE_NOTES[input.stage];
+export function frameNsfwTextRequest(input: NsfwTextFrameInput, nsfwEnabled = true): NsfwTextFrameInput {
+  const note = nsfwEnabled ? NSFW_TEXT_STAGE_NOTES[input.stage] : undefined;
   let systemLayers = [...input.systemLayers];
   if (note) {
     if (!systemLayers.length) systemLayers.push('');

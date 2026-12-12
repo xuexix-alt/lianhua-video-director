@@ -94,9 +94,9 @@ const seekVideo = (video: HTMLVideoElement, time: number): Promise<void> => {
   );
 };
 
-const frameFromVideo = (video: HTMLVideoElement): string => {
+const frameFromVideo = (video: HTMLVideoElement, limit = 1280): string => {
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight, 1));
+  const scale = Math.min(1, limit / Math.max(video.videoWidth, video.videoHeight, 1));
   canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
   canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
   const context = canvas.getContext('2d');
@@ -104,6 +104,28 @@ const frameFromVideo = (video: HTMLVideoElement): string => {
   context.drawImage(video, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', 0.86);
 };
+
+export async function sampleRemixFrames(url: string, count: number, signal: AbortSignal) {
+  const video = document.createElement('video');
+  video.muted = true;
+  if (/^https?:/i.test(url)) video.crossOrigin = 'anonymous';
+  try {
+    await waitForVideoEvents(video, ['loadedmetadata'], '无法打开参考片', '读取参考片超时', () => { video.src = url; });
+    if (!Number.isFinite(video.duration)) {
+      await waitForVideoEvents(video, ['seeked'], '无法读取参考片时长', '读取时长超时', () => { video.currentTime = 1e10; });
+    }
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+      signal.throwIfAborted();
+      await seekVideo(video, video.duration * (i + 0.5) / count);
+      frames.push({ at: Number(video.currentTime.toFixed(2)), image: frameFromVideo(video, 640) });
+    }
+    return { duration: video.duration, frames };
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+}
 
 export const probeVideoFile = async (file: File): Promise<MediaProbe> => {
   const url = URL.createObjectURL(file);

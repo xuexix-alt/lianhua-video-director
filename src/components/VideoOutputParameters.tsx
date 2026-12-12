@@ -110,7 +110,7 @@ export function VideoOutputParameters({ scope, source, parameterText, availableK
         aria-invalid={constraintIssue ? true : undefined}
         placeholder={supported(key) ? scope === 'batch' && options.length > 0 ? '自定义' : defaultValue ? displayedDefaultLabel : '保留原值' : requiresMapping ? source === 'api' ? '模板未配置此参数' : '请先绑定节点' : '使用高级 JSON'}
         onChange={(event) => write(event.target.value)} />}
-      {(upstreamParameters || unit || control?.min !== undefined || control?.max !== undefined || options.length > 0 || source === 'comfyui' && controlHint) && <small className={`vop-control-hint${upstreamParameters ? ' vop-upstream-hint' : ''}`} title={controlHint}>{controlHint}</small>}
+      {(upstreamParameters || unit || control?.min !== undefined || control?.max !== undefined || options.length > 0 || source === 'comfyui' && controlHint) && <small className={`vop-control-hint${upstreamParameters ? ' vop-upstream-hint' : ''}`} title={controlHint}>{upstreamParameters && choices.common && !control && !defaultValue ? '常用值 · 待确认' : controlHint}</small>}
       {constraintIssue && <small className="vop-constraint-warning" role="status">{constraintIssue}</small>}
       {key === 'steps' && defaultValue && supported(key) && <small className="vop-control-hint vop-default-hint">工作流默认 {defaultValue} 步；留空使用默认值。</small>}
     </div>

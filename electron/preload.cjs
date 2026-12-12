@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('lianhuaDesktop', {
+  tela: Object.fromEntries(['info','submit','jobs','cancel','status','offline','models','manage'].map(name=>[name,value=>ipcRenderer.invoke('lianhua:tela:'+name,value)])),
   openFile: (filters) => ipcRenderer.invoke('lianhua:open-file', filters),
   readFile: (filePath) => ipcRenderer.invoke('lianhua:read-file', filePath),
   saveFile: (payload) => ipcRenderer.invoke('lianhua:save-file', payload),

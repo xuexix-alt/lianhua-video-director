@@ -53,6 +53,8 @@ export type ViewKey =
   | 'storyboard'
   | 'image'
   | 'video-workbench'
+  | 'tela'
+  | 'video-remix'
   | 'shot-workshop'
   | 'assets'
   | 'jobs'
@@ -1321,6 +1323,10 @@ export interface Project {
   id: string;
   name: string;
   description: string;
+  /** Explicit opt-in for NSFW rules in this project's story analysis. */
+  storyAnalysisNsfwEnabled?: boolean;
+  videoRemixes?: import("./videoRemixModel").RemixPlan[];
+  storyDevelopment?: import('./storyDirector/types').StoryDevelopmentWorkspace;
   /** Project-library workspace marker only; video workers continue normally. */
   backgroundSuspended?: boolean;
   /** Unopened desktop-library entry. Empty collections are placeholders, never saved project contents. */

@@ -71,6 +71,7 @@ import '../videoDirector.css';
 
 export type { VideoDirectorLaunchRequest } from '../videoDirectorDraft';
 export interface VideoDirectorViewProps {
+  onTela?: (draft: VideoGenerationDraft)=>void;
   project: Project;
   chapterId?: string;
   chapterDraft?: VideoDirectorChapterDraft;
@@ -1815,7 +1816,7 @@ export function VideoDirectorView(props: VideoDirectorViewProps) {
     customModeActive={customModeActive} onCustomModeChange={changeCustomMode} chapterId={chapterId} />;
 }
 
-function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterDraftChange, customVideoDraft, onCustomVideoDraftChange, onImportCustomVideoImages, customModeActive, onCustomModeChange, settings, controller, tailFrameTools, launchRequest, onOpenSettings, onOpenPrompt, onOpenVideoAssets, onOpenJobs, onChangeExecution, onVideoApiParametersChange, onRepairIdentityBindings, onRefreshH3References, onVoicePresetsChange, onCharacterVoiceProfileChange, onImportAudioFiles, phoneLayout }: VideoDirectorViewProps & { customModeActive: boolean; onCustomModeChange: (active: boolean) => void }) {
+function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, onChapterDraftChange, customVideoDraft, onCustomVideoDraftChange, onImportCustomVideoImages, customModeActive, onCustomModeChange, settings, controller, tailFrameTools, launchRequest, onOpenSettings, onOpenPrompt, onOpenVideoAssets, onOpenJobs, onChangeExecution, onVideoApiParametersChange, onRepairIdentityBindings, onRefreshH3References, onVoicePresetsChange, onCharacterVoiceProfileChange, onImportAudioFiles, phoneLayout }: VideoDirectorViewProps & { customModeActive: boolean; onCustomModeChange: (active: boolean) => void }) {
   const draftScope = videoDirectorChapterKey(project.id, chapterId);
   const [initial] = useState(() => readVideoDirectorChapterDraft(chapterDraft || (chapterId ? chapterWorkspace(project, chapterId)?.videoDirector : undefined)) || draftCache.get(draftScope));
   const [generationMode, setGenerationMode] = useState<'single' | 'batch' | 'custom'>(() => customModeActive ? 'custom' : initial?.generationMode || 'single');
@@ -1995,6 +1996,10 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
     }
     setGenerationMode('single');
     let next = draftCache.get(draftScope)?.draft || emptyVideoDraft(settings);
+    if (launchRequest.remix) {
+      next = structuredClone(launchRequest.remix);
+      if (customModeActive) onCustomModeChange(false);
+    }
     if (launchRequest.taskId) {
       const task = findReusableVideoTask(project, launchRequest.taskId);
       const saved = task && draftFromVideoTask(task);
@@ -2083,7 +2088,7 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
     {!phoneSingle && generationMode !== 'custom' && chapterId && <p className="field-hint vd-chapter-context">当前章节：{project.sourceDocuments.find((chapter) => chapter.id === chapterId)?.name || '未命名章节'} · 提示词和分段按本章显示，参考图片全项目共用。</p>}
     {generationMode === 'single' && sourceStale && <p className="vd-notice">本章原文已更新，当前历史提示词需要重新生成后才能提交；已提交的视频任务继续运行。</p>}
     {generationMode === 'single' && draftReferencePreview && <div className="vd-notice">{draftReferencePreview.referenceNotice}{onOpenPrompt && <button type="button" className="btn small" onClick={() => onOpenPrompt(draftReferencePreview.storyboardId, draft.source)}>回提示词导演台更新参考图</button>}</div>}
-    {!phoneSingle && onChangeExecution && <VideoExecutionControls settings={settings} onChange={onChangeExecution} />}
+    {!phoneSingle && onChangeExecution && <details className="studio-execution"><summary>任务调度 · {settings.videoExecutionMode==='concurrent'?'并发生成':'排队生成'}</summary><VideoExecutionControls settings={settings} onChange={onChangeExecution} /></details>}
     {onImportAudioFiles && <input hidden ref={audioFileInput} type="file" accept=".mp3,.wav,.flac" multiple aria-label="导入参考音频文件" onChange={(event) => { const files = Array.from(event.target.files || []); event.target.value = ''; if (files.length) void onImportAudioFiles(files).then(() => setNotice('参考音频已加入资产库，请在声音预设或本段音频槽中选择。'), (cause) => setError(formatUserFacingError(cause))); }} />}
     {!phoneSingle && generationMode !== 'custom' && onVoicePresetsChange && <ProjectVoicePresetEditor project={project} disabled={submitting || batchSubmitting} onChange={onVoicePresetsChange} onCharacterVoiceProfileChange={onCharacterVoiceProfileChange} onImportAudio={importAudio} />}
     {generationMode === 'batch' && <div id="vd-batch-generation-panel" role="tabpanel" className="vd-batch-host"><VideoBatchPanel key={`${draftScope}:${launchRequest?.batchTaskIds?.length ? launchRequest.id : 'standard-batch'}`} project={project} chapterId={chapterId} savedBatch={batchDraft} onBatchDraftChange={setBatchDraft} settings={settings} controller={controller} tailFrameTools={tailFrameTools} initialDraft={draft} initialParameterText={parameterText} retryTaskIds={launchRequest?.batchTaskIds} onOpenSettings={onOpenSettings} onOpenJobs={onOpenJobs} onOpenPrompt={onOpenPrompt} onSubmittingChange={setBatchSubmitting} onRepairIdentityBindings={onRepairIdentityBindings} onRefreshH3References={onRefreshH3References} onImportAudio={importAudio} onVideoApiParametersChange={onVideoApiParametersChange} /></div>}
@@ -2121,7 +2126,8 @@ function ChapterVideoDirectorView({ project, chapterId, chapterDraft, onChapterD
       error={error ? formatUserFacingError(error) : ''}
     />}
     {generationMode === 'single' && <MaybeDetails enabled={phoneLayout}><div id="vd-single-generation-panel" role="tabpanel" className="vd-layout"><div className="vd-stack">
-      <section className="card vd-prompt-card"><div className="card-title"><h2>1. 本次视频提示词</h2><button className="btn small" type="button" onClick={() => { const format = defaultVideoPromptFormat(project); setPromptFormat(format); setPicker('prompt'); setPickedPromptId(draft.source?.storyboardId && draft.source.promptFormat === format ? videoPromptChoiceKey(draft.source.storyboardId, draft.source.language || 'zh', format) : ''); }}>从提示词导演台选择</button></div>
+      <section className="card vd-prompt-card"><div className="card-title"><h2>1. 本次视频提示词</h2>
+        {onTela && <button type="button" className="btn small" onClick={()=>onTela(draft)}>送到 Tela</button>}<button className="btn small" type="button" onClick={() => { const format = defaultVideoPromptFormat(project); setPromptFormat(format); setPicker('prompt'); setPickedPromptId(draft.source?.storyboardId && draft.source.promptFormat === format ? videoPromptChoiceKey(draft.source.storyboardId, draft.source.language || 'zh', format) : ''); }}>从提示词导演台选择</button></div>
         <label className="field"><span>视频名称</span><input value={draft.name} onChange={(event) => patchDraft({ name: event.target.value })} placeholder="为本次生成的视频命名" /></label>
         {draft.source ? <div className="vd-source"><span>来源：{draft.source.label || '提示词导演台'} · {videoPromptFormatLabel(draft.source.promptFormat)} · {draft.source.language === 'en' ? '已有英文描述' : '中文提示词'}</span>{onOpenPrompt && draft.source.storyboardId && <button className="btn small ghost" type="button" onClick={() => onOpenPrompt(draft.source!.storyboardId!, draft.source)}>查看原稿</button>}<button className="btn small ghost" type="button" onClick={() => patchDraft({ source: undefined, h3ReferenceBinding: undefined, seedanceReferenceBinding: undefined })}>解除来源关联</button></div> : <p className="field-hint">也可以直接粘贴或手动输入提示词，无需先创建分镜。</p>}
         {draft.source?.storyboardId && <div className="vd-toolbar"><label className="field"><span>本次提示词格式</span><select aria-label="本次提示词格式" value={draft.source.promptFormat || 'legacy'} disabled={submitting || batchSubmitting} onChange={(event) => selectDraftSource(event.target.value as VideoPromptFormat, draft.source?.language || 'zh')}>{!draft.source.promptFormat && <option value="legacy" disabled>历史稿（保留正文）</option>}<option value="h3">H3</option><option value="seedance">Seedance</option><option value="ordinary">普通稿</option></select></label><label className="field"><span>本次稿件语言</span><select aria-label="本次稿件语言" value={draft.source.language || 'zh'} disabled={submitting || batchSubmitting || !draft.source.promptFormat} onChange={(event) => selectDraftSource(draft.source?.promptFormat || defaultVideoPromptFormat(project, draft.source?.storyboardId), event.target.value as 'zh' | 'en')}><option value="zh">中文</option><option value="en">英文描述</option></select></label></div>}

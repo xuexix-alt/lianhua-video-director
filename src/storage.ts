@@ -1,3 +1,4 @@
+import { readPlans } from "./videoRemixModel";
 import { normalizeStoryReferenceContext, normalizeStoryReferenceAssetSubjects, recoverInterruptedStoryReferenceRecognition } from './storyReferences';
 import { normalizeAppColorMode, normalizeAppColorTheme } from './appTheme';
 import { normalizeProjectVoicePresets } from './videoAudioReferences';
@@ -111,6 +112,7 @@ import {
   NEW_VISUAL_STYLE_PRESET_IDS,
 } from './visualStyles';
 import { encodeStateSnapshot, serializeStateSnapshot, type PersistedAppState } from './stateSerialization';
+import { normalizeStoryDevelopment } from './storyDirector/model';
 import { createOrderedStateSaveQueue, createStateSerializationClient } from './stateSerializationClient';
 import {
   createProjectLibraryPlaceholder,
@@ -2919,6 +2921,14 @@ const normalizePersistedProject = (
   // Old or malformed records default to false instead of inheriting a marker
   // from the active project used as an import normalization fallback.
   project.backgroundSuspended = incoming.backgroundSuspended === true;
+  if (typeof incoming.storyAnalysisNsfwEnabled === 'boolean') project.storyAnalysisNsfwEnabled = incoming.storyAnalysisNsfwEnabled;
+  else delete project.storyAnalysisNsfwEnabled;
+  const remixes = readPlans(incoming.videoRemixes);
+  if (remixes.length) project.videoRemixes = remixes;
+  else delete project.videoRemixes;
+  const storyDevelopment = normalizeStoryDevelopment(incoming.storyDevelopment);
+  if (storyDevelopment) project.storyDevelopment = storyDevelopment;
+  else delete project.storyDevelopment;
   const storyDraft = normalizeStoryDraft(incoming.storyDraft);
   if (storyDraft) project.storyDraft = storyDraft;
   else delete project.storyDraft;
@@ -3308,9 +3318,10 @@ const normalizeLibraryProject = (
   }, fallback, emptyProjectCollectionFallbacks(), settings, normalizedRuleSets, sourceSchemaVersion, migratedConverterIds);
 };
 
-const withoutImageProtocolRuntime = <T extends ImageApiConfig>(config: T): T => {
+const storedImageApiConfig = <T extends ImageApiConfig>(config: T): T => {
   const stored = { ...config };
   delete stored.imageProtocolRuntime;
+  if (stored.backend === 'local_antigravity') stored.model = '';
   return stored;
 };
 
@@ -3323,7 +3334,7 @@ export const normalizeState = (raw: unknown): AppState => {
   const incomingSettings = isRecord(source.settings) ? source.settings : {};
   const textApi = mergeDefined(fallback.settings.textApi, incomingSettings.textApi);
   const visionApi = mergeDefined(fallback.settings.visionApi, incomingSettings.visionApi);
-  const imageApi = withoutImageProtocolRuntime(normalizeComfyUIImageConfig(
+  const imageApi = storedImageApiConfig(normalizeComfyUIImageConfig(
     mergeDefined(fallback.settings.imageApi, incomingSettings.imageApi),
     0,
   ));
@@ -3373,7 +3384,7 @@ export const normalizeState = (raw: unknown): AppState => {
       fallback.settings.imageApi,
       profile,
     ) as ImageApiProfile;
-    const normalizedProfile = withoutImageProtocolRuntime(normalizeComfyUIImageConfig(
+    const normalizedProfile = storedImageApiConfig(normalizeComfyUIImageConfig(
       withImageDefaults,
       typeof profile.createdAt === 'number' && Number.isFinite(profile.createdAt) && profile.createdAt >= 0
         ? profile.createdAt

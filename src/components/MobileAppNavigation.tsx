@@ -142,6 +142,7 @@ export function MobileAppNavigation({ view, title, projectName, navigation, onNa
     { key: 'settings' as ViewKey, label: 'API 设置' },
     { key: 'image' as ViewKey, label: '图像工作台' },
     { key: 'video-workbench' as ViewKey, label: '视频工作台' },
+    { key: 'video-remix' as ViewKey, label: '视频改编' },
     { key: 'shot-workshop' as ViewKey, label: '镜头工坊' },
   ];
 

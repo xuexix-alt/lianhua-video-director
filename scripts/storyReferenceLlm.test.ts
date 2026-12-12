@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  requestStoryReferenceVisionAnalysis, requestStoryPreparationWithReview,
+  requestStoryReferenceVisionAnalysis, requestStoryPreparationWithReview, requestTextModel, requestVisionAnalysis,
   requestStoryAnalysis, requestStoryBibleEnrichment,
 } from '../src/services/llm';
 import type { StoryReferenceAnalysis, StoryReferenceContext, VisionApiConfig } from '../src/types';
@@ -54,7 +54,35 @@ try {
   assert.deepEqual(analysis.structuredData, visual, 'preserve all nested, previously unknown information');
   assert.equal(analysis.rawResponse, JSON.stringify(visual));
   assert.equal(analysis.model, config.model);
+  assert.ok(!('reasoning_effort' in requests[0]));
   checks++;
+
+  for (const [maxTokens, expected] of [[3000, 8192], [12000, 12000], [1024, 1024]] as const) {
+    requests = [];
+    const compact = { ...config, model: 'qwen4-35b-a3b-compact', maxTokens };
+    await requestStoryReferenceVisionAnalysis(compact, image);
+    assert.equal(requests.length, 1);
+    const body = requests[0] as Request & { reasoning_effort?: string; max_tokens?: number };
+    assert.equal(body.reasoning_effort, 'none');
+    assert.equal(body.max_tokens, expected);
+    assert.equal((body.messages[1].content as Array<{image_url?: {url: string}}>)[1].image_url?.url, image);
+    assert.equal(compact.maxTokens, maxTokens);
+    checks++;
+  }
+
+  requests = [];
+  const compactVision = { ...config, model: 'qwen4-35b-a3b-compact', maxTokens: 3000 };
+  await requestVisionAnalysis(compactVision, 'location', image);
+  assert.equal(Reflect.get(requests[0], 'reasoning_effort'), 'none');
+  assert.equal(Reflect.get(requests[0], 'max_tokens'), 8192);
+  await requestTextModel(compactVision, 'system', 'text only');
+  await requestVisionAnalysis({ ...config, maxTokens: 3000 }, 'location', image);
+  assert.equal(requests.length, 3);
+  for (const body of requests.slice(1)) {
+    assert.ok(!('reasoning_effort' in body));
+    assert.equal(Reflect.get(body, 'max_tokens'), 3000);
+  }
+  checks += 3;
 
   requests = [];
   await requestStoryReferenceVisionAnalysis({ ...config, provider: 'claude' }, image);

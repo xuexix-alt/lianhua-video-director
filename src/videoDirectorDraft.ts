@@ -17,6 +17,7 @@ import {
 } from './nsfwPrivateAssets';
 
 export interface VideoDirectorLaunchRequest {
+  remix?: VideoGenerationDraft;
   id: string;
   /** Sidebar navigation may prefill only an untouched single-video editor. */
   onlyIfEmpty?: boolean;

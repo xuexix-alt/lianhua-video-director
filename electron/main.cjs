@@ -773,12 +773,12 @@ const mediaKindFromExtension = (extension) => {
   return 'image';
 };
 
-const copyIntoAssetStore = (sourcePath) => {
+const copyIntoAssetStore = (sourcePath, projectId) => {
   const extension = path.extname(sourcePath).toLowerCase();
   if (!ALLOWED_MEDIA_EXTENSIONS.has(extension)) throw new Error('不支持的媒体文件格式');
   const checksum = fileSha256(sourcePath);
   const kind = mediaKindFromExtension(extension);
-  const relativePath = relativeMediaPath(mediaKindDirectory(kind), `${checksum}${extension}`);
+  const relativePath = relativeMediaPath(mediaKindDirectory(kind, projectId), `${checksum}${extension}`);
   const destination = assetPathFromRelative(relativePath);
   ensureDirectory(path.dirname(destination));
   if (!fs.existsSync(destination)) fs.copyFileSync(sourcePath, destination);
@@ -2059,7 +2059,47 @@ const registerShotWorkshop = () => {
   });
 };
 
+const {defaultHome,createInstaller} = require('./telaInstall.cjs');
+const telaHome = defaultHome();
+const telaSetup = createInstaller({home:telaHome,
+  tools: app.isPackaged ? path.join(process.resourcesPath,'media-tools') : path.join(projectRoot,'build','media-tools','win32-x64'),
+  download:(url,options)=>net.fetch(url,options)});
+const nativeTela = require('./tela.cjs').createTela({
+  home:telaHome,
+  resolveAsset: assetPathFromRelative,
+  store: (file, projectId) => copyIntoAssetStore(file, projectId),
+});
+const modelManager=require('./telaModels.cjs').createManager({
+  root:()=>require('./tela.cjs').modelDirectory(telaHome),busy:nativeTela.busy,
+  download:(url,options)=>net.fetch(url,options)
+});
+const telaInfo=()=>({...nativeTela.info(),inventory:modelManager.list()});
 app.whenReady().then(() => {
+  handleTrustedIpc('lianhua:tela:manage',(_event,value)=>modelManager.run(value));
+  handleTrustedIpc('lianhua:tela:status',()=>telaSetup.status());
+  handleTrustedIpc('lianhua:tela:info',async ()=>{
+    await telaSetup.ensure();
+    return telaInfo();
+  });
+  handleTrustedIpc('lianhua:tela:offline',async ()=>{
+    const picked=await dialog.showOpenDialog({title:'选择官方 Tela 0.5.19 cu128 ZIP',properties:['openFile'],filters:[{name:'Tela ZIP',extensions:['zip']}]});
+    if(picked.canceled)return;
+    await telaSetup.ensure(picked.filePaths[0]);
+    return telaInfo();
+  });
+  handleTrustedIpc('lianhua:tela:models',async ()=>{
+    const picked=await dialog.showOpenDialog({title:'选择包含 diffusion_models、text_encoders 和 vae 的 models 文件夹',properties:['openDirectory']});
+    if(picked.canceled)return;
+    if(modelManager.working())throw Error("请等模型操作完成再切换目录");
+    if(nativeTela.busy())throw Error('请等本地生成完成后再切换模型目录');
+    const folder=picked.filePaths[0];
+    if(!fs.existsSync(path.join(folder,'diffusion_models')))throw Error('请选择 models 根目录，里面应有 diffusion_models 文件夹');
+    atomicWriteFile(path.join(telaHome,'model-directory.txt'),Buffer.from(folder,'utf8'));
+    return telaInfo();
+  });
+  for (const action of ['submit','jobs','cancel']) {
+    handleTrustedIpc('lianhua:tela:'+action, (_event, value) => nativeTela[action](value));
+  }
   handleTrustedIpc('lianhua:get-image-thumbnail', (event, payload) => getImageThumbnails(event).get(payload, event.sender.id));
   handleTrustedIpc('lianhua:get-video-thumbnail', (event, payload) => getVideoThumbnails(event).get(payload, event.sender.id));
   handleTrustedIpc('lianhua:cancel-video-thumbnails', (event, payload) => videoThumbnails?.cancelProject(payload?.projectId, event.sender.id) || 0);
@@ -2585,7 +2625,16 @@ app.on('window-all-closed', () => {
   imageThumbnails?.close();
   imageThumbnails = undefined;
   if (videoThumbnails?.canRestart()) videoThumbnails = undefined;
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin') {
+    if (!nativeTela.busy()) app.quit();
+    else {
+      const timer = setInterval(() => {
+        if (nativeTela.busy()) return;
+        clearInterval(timer);
+        if (!BrowserWindow.getAllWindows().length) app.quit();
+      }, 1000);
+    }
+  }
 });
 
 let stateQuitInProgress = false;

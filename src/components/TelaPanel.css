@@ -1,0 +1,26 @@
+.tela-page{flex:1;min-height:0;overflow:auto;padding:2px 5px 32px;font-size:13px}
+.tela-page header,.tela-page section{border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:14px}
+.tela-page header,.tela-page .tl-tabs,.tela-page .tl-asset{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tela-page header{position:sticky;top:0;z-index:2;margin-bottom:12px}
+.tela-page header>div,.tela-page .tl-asset span{flex:1;overflow-wrap:anywhere}
+.tela-page small{display:block;font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.tela-grid,.tela-page .tl-fields{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start}
+.tela-page section,.tela-page article,.tela-grid>div,.tela-page label{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);min-width:0}
+.tela-page article{background:var(--panel-2);border-radius:10px;padding:10px}
+.tela-page h3{margin:0;font-size:14px}
+.tela-page label{gap:5px;font-size:12px}
+.tela-page input,.tela-page textarea,.tela-page select{font:inherit;width:100%;border-radius:7px;padding:8px;color:inherit;border:1px solid var(--line);background:var(--panel);min-width:0}
+.tela-page textarea{min-height:165px;resize:vertical;line-height:1.55}
+.tela-page summary{cursor:pointer;color:var(--teal)}
+.tela-page pre{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.tela-page .tl-asset img{width:44px;height:44px;object-fit:contain}
+.tela-page article video,.tela-page article img{width:100%;max-height:300px;object-fit:contain}
+.tela-page [role=alert]{color:var(--pink);overflow-wrap:anywhere}
+@media(max-width:900px){.tela-grid{grid-template-columns:minmax(0,1fr)}.tela-page header{position:static}}
+
+.tela-page.tl-center article.tl-model{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:13px 16px;overflow-wrap:anywhere}
+.tl-model>div{display:grid;gap:4px;min-width:0}
+.tl-model>div+div{justify-items:end}
+.tl-model b{color:#ba6618}
+.tl-center .tl-confirm{border:1px solid currentColor;overflow-wrap:anywhere}
+@media(max-width:900px){.tela-page.tl-center article.tl-model{grid-template-columns:minmax(0,1fr)}.tl-model>div+div{justify-items:start}}
