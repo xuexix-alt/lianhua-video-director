@@ -382,6 +382,7 @@ import packageInfo from "../package.json";
 
 const GITHUB_PROJECT_URL = "https://github.com/zhouyuanfeng102-design/lianhua-video-director";
 import {sceneBindings,telaDuration} from './directorReferences';
+import PresetManager from './promptPreset/Manager';
 import DirectorWorkspace from './components/DirectorWorkspace';
 const TelaPanel = lazy(() => import("./components/TelaPanel"));
 const VideoRemix = lazy(() => import("./components/VideoRemix"));
@@ -10994,6 +10995,7 @@ export default function App() {
             <Badge tone="pink">{state.project.name}</Badge>
           </div>
           <div className="top-actions">
+            <PresetManager key={JSON.stringify(['presets',state.project.id,currentChapterId])} project={editorProject} config={state.settings.textApi}/>
             <DirectorWorkspace key={JSON.stringify([state.project.id,currentChapterId])}
               project={editorProject} view={view} story={storyInput} requirement={extraRequirement}
               board={activeStoryboard?.id||""} busy={Boolean(busy||storyExpansionBusy||planningBusy||sequenceBatchRunning)}
