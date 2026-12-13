@@ -734,7 +734,7 @@
     "deliver:1.2.5": "node scripts/createDelivery.mjs",
     "deliver:1.2.6": "node scripts/createDelivery.mjs",
     "test:h3-delivery-schema": "tsx scripts/h3DeliverySchema.test.ts && tsx scripts/h3StagingDelivery.test.ts",
-    "test:h3-prompt-compiler": "tsx scripts/h3PerformancePlan.test.ts && tsx scripts/h3PromptProtocol.test.ts && tsx scripts/h3SharedVisualTimeline.test.ts && tsx scripts/h3ReferenceExecution.test.ts",
+    "test:h3-prompt-compiler": "tsx scripts/h3HandContinuity.test.ts && tsx scripts/h3PerformancePlan.test.ts && tsx scripts/h3PromptProtocol.test.ts && tsx scripts/h3SharedVisualTimeline.test.ts && tsx scripts/h3ReferenceExecution.test.ts",
     "deliver:1.2.7": "node scripts/createDelivery.mjs",
     "deliver:1.2.8": "node scripts/createDelivery.mjs",
     "deliver:1.2.9": "node scripts/createDelivery.mjs",
