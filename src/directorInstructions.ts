@@ -20,13 +20,15 @@ export const DIRECTOR_OFFICIAL_SOURCE = {
 export type DirectorInstructionTask = 'story-analysis' | 'visual-planning' | 'visual-rewrite'
   | 'shot-planning' | 'h3-delivery' | 'long-video';
 export type DirectorH3Mode = 't2va' | 'i2va' | 'fl2va' | 'l2va' | 'ref2va';
-export type DirectorExampleId = 'source-facts' | 'hand-object' | 'shot-action' | 'base-format' | 'reference-format' | 'window-carry';
+export type DirectorExampleId = 'source-facts' | 'hand-object' | 'shot-action' | 'base-format' | 'reference-format' | 'base-format-zh' | 'reference-format-zh' | 'window-carry';
 export interface DirectorInstructionOptions {
   task: DirectorInstructionTask;
   h3Mode?: DirectorH3Mode;
   includeExample?: boolean;
   /** A task-specific language/schema instruction remains authoritative. */
   finalFormat?: boolean;
+  /** Chinese intermediate delivery must not be confused with official English output. */
+  descriptionLanguage?: 'zh' | 'en';
 }
 
 const CORE = [
@@ -107,6 +109,33 @@ const EXAMPLES: Record<DirectorExampleId, DirectorExample> = {
     'non_diegetic_music:',
     'N/A'
   ].join('\n') },
+  'base-format-zh': { id: 'base-format-zh', text: [
+    '教学示例：莲花中文工作稿（不是官方英文终稿），T2VA，无参考图，5秒：',
+    'integrated_multimodal_description:',
+    '[Shot 1] 电影写实。侧前方固定中景，林宁站在关闭的门旁。右手握门把，左手把书贴在胸前。第2秒门铃响一次，她把头转向门口，双手保持原位。门保持关闭。',
+    'overall_soundscape:',
+    '室内环境底声，门铃短响一次。',
+    'non_diegetic_music:',
+    'N/A'
+  ].join('\n') },
+  'reference-format-zh': { id: 'reference-format-zh', text: [
+    '教学示例：莲花中文工作稿（不是官方英文终稿），Ref2VA，假设实际提供两张参考图，5秒：',
+    'subject_definitions:',
+    '<Subject 1> 是 林宁，视觉参考为<Picture 1>。',
+    '<Subject 2> 是 室内场景，视觉参考为<Picture 2>。',
+    'summary:',
+    '[reference generation] 林宁听见门铃后转头望向关闭的门。',
+    'retention_analysis:',
+    '<Subject 1>（出现在 [Shot 1]）：fully_preserved - 保留面部身份、发型及衣着。',
+    '<Subject 2>（出现在 [Shot 1]）：partially_preserved - 保留房间布局与门的位置。',
+    'detailed_description:',
+    '电影写实，室内自然光。',
+    '[Shot 1] 侧前方固定中景，<Subject 1> 林宁站在<Subject 2>的门旁。右手握门把，左手持书贴在胸前。第2秒门铃响一次，她转头望向门口，双手保持原位。门保持关闭。',
+    'overall_soundscape:',
+    '室内环境底声，门铃短响一次。',
+    'non_diegetic_music:',
+    'N/A'
+  ].join('\n') },
   'window-carry': { id: 'window-carry', text: [
     '跨窗示例（不是正式H3）：上一窗末态：林宁右手仍握门把，左手持书，头正在转向门口。下一窗承接尚未完成的转头，随后头停在门口方向；不重复铃声，也不重新开始转头。',
     'carry只记录当前姿态、持物、运动进度、视线与摄影方向；已完成动作和已发出的声音不写进carry。'
@@ -126,8 +155,8 @@ function selectExample(options: DirectorInstructionOptions): DirectorExampleId {
     case 'shot-planning': return 'shot-action';
     case 'long-video': return 'window-carry';
     case 'h3-delivery':
-      if (options.finalFormat === true && options.h3Mode === 'ref2va') return 'reference-format';
-      if (options.finalFormat === true && options.h3Mode === 't2va') return 'base-format';
+      if (options.finalFormat === true && options.h3Mode === 'ref2va') return options.descriptionLanguage === 'zh' ? 'reference-format-zh' : 'reference-format';
+      if (options.finalFormat === true && options.h3Mode === 't2va') return options.descriptionLanguage === 'zh' ? 'base-format-zh' : 'base-format';
       return 'shot-action';
   }
 }
@@ -138,7 +167,7 @@ export function buildDirectorInstruction(options: DirectorInstructionOptions) {
   const example = options.includeExample === false ? undefined : EXAMPLES[selectExample(options)];
   const layers = [
     { id: 'core', text: CORE },
-    ...(mode ? [{ id: 'official-h3-' + mode, text: H3_COMMON + '\n' + H3_MODE[mode] }] : []),
+    ...(mode ? [{ id: 'official-h3-' + mode, text: H3_COMMON + '\n' + H3_MODE[mode] + (options.descriptionLanguage === 'zh' ? '\n当前是莲花内部中文工作稿，字段和标签按官方协议，正文保持中文；后续英文阶段再完成语言转换。' : '') }] : []),
     { id: 'task-' + options.task, text: TASK[options.task] },
     ...(example ? [{ id: 'example-' + example.id, text: '【教学范例，非当前剧情，勿复制样本字段或标签】\n' + example.text }] : []),
   ];

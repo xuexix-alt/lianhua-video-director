@@ -350,7 +350,6 @@ const H3_SCENE_CHARACTER_RULE = [
 ].join('\n');
 
 const H3_SEGMENT_VISUAL_TASK = [
-  buildDirectorInstruction({ task: 'h3-delivery' }).text,
   '你负责本段逐镜的可拍画面及现场音效。逐镜依据 staging 和 actions 编写该镜事件，保持镜序、切点、时长、景别、机位、运镜和光影。previousVisualEndState 用来承接前段已达到的姿势、表情、视线和道具状态。先写每只手和道具的起始关系，再写接触、变化和有依据的末态。每镜以handStates明确人物自身左右手的切入状态；涉及手部或道具操作的动作以handsAfter明确动作结束时双手状态。拿笔的手要先放下笔或放松后才能用这只手操作另一件物品。原文只说另一只手时，可以用「握住瓶身的手」与「空着的另一只手」明确分工。每次转镜沿用上一个动作visibleResult和handsAfter确定的双手持物与物件位置，发生明确交接或放下动作才改变。camera和lighting只提供构图和受光关系，由已采用的动作确定此刻看见的姿态和持物。',
   H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
   '以 sceneCast 中的同一称呼衔接 staging、visibleActors、handStates 和 actions。visibleActors列出本镜具名或参与动作的人物；handStates必须逐一覆盖。动作按对应人物写进 visual 事件。程序会把 sceneCast 中的外貌写入正式稿。',
@@ -1159,7 +1158,7 @@ export async function generateSingleSegmentPrompt(
       H3_CLIP_TIME_RULE,
       DIALOGUE_LANGUAGE_RULE,
       H3_DIALOGUE_FORMAT_RULE,
-      buildDirectorInstruction({ task: 'h3-delivery', h3Mode: normalizeDirectorH3Mode(deliveryPromptMode), finalFormat: true }).text,
+      buildDirectorInstruction({ task: 'h3-delivery', h3Mode: chooseDeliveryFormat ? normalizeDirectorH3Mode(deliveryPromptMode) : undefined, finalFormat: chooseDeliveryFormat, descriptionLanguage: 'zh', includeExample: chooseDeliveryFormat }).text,
       H3_FINAL_BODY_FORMAT_RULE,
       H3_PERFORMANCE_DELIVERY_RULE,
       ...(writeNewEyelines || segmentRegenerate ? [H3_SHOT_EYELINE_RULE] : []),
@@ -1233,7 +1232,7 @@ export async function generateSingleSegmentPrompt(
       else input.onStage?.('review');
       assertCurrent();
       const converterRules = conversion?.system.match(/<video_conversion_converter_rules>[\s\S]*?<\/video_conversion_converter_rules>/u)?.[0] || '';
-      const system = [converterRules, H3_SEGMENT_VISUAL_TASK, VIDEO_SELECTED_STYLE_DELIVERY_RULE, H3_IDENTITY_BINDINGS_RULE,
+      const system = [converterRules, buildDirectorInstruction({ task: 'h3-delivery', h3Mode: normalizeDirectorH3Mode(deliveryPromptMode), finalFormat: true, descriptionLanguage: 'zh' }).text, H3_SEGMENT_VISUAL_TASK, VIDEO_SELECTED_STYLE_DELIVERY_RULE, H3_IDENTITY_BINDINGS_RULE,
         CHARACTER_PARTICIPATION_RULE, H3_SCENE_CHARACTER_RULE, referenceNotice, ...(framing.length ? [DIRECTOR_FRAMING_RULE] : [])].join('\n\n');
       return input.request(repair ? system + repairInstruction : system, user, 'review', { maxTokens: createH3OutputAllowance(input.maxOutputTokens, true)?.maxTokens,
         jsonObject: true, usageStage: 'h3-visual-writing' });

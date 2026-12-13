@@ -21,6 +21,15 @@ for (const mode of ['i2va', 'fl2va', 'l2va'] as const) {
   assert.equal(result.exampleId, 'shot-action');
   assert.ok(result.layers.some(layer => layer.id === 'official-h3-' + mode));
 }
+const chinese = buildDirectorInstruction({ task: 'h3-delivery', h3Mode: 'ref2va', finalFormat: true, descriptionLanguage: 'zh' });
+assert.equal(chinese.exampleId, 'reference-format-zh');
+assert.match(chinese.text, /当前是莲花内部中文工作稿/);
+assert.doesNotMatch(chinese.text, /Live-action realism/);
+const chineseBase = buildDirectorInstruction({ task: 'h3-delivery', h3Mode: 't2va', finalFormat: true, descriptionLanguage: 'zh' });
+assert.equal(chineseBase.exampleId, 'base-format-zh');
+assert.doesNotMatch(chineseBase.text, /subject_definitions|<Picture 1>/);
+const locked = buildDirectorInstruction({ task: 'h3-delivery', descriptionLanguage: 'zh', includeExample: false });
+assert.deepEqual(locked.layers.map(layer => layer.id), ['core', 'task-h3-delivery']);
 const unknown = buildDirectorInstruction({ task: 'h3-delivery' });
 assert.equal(unknown.exampleId, 'shot-action');
 assert.equal(unknown.layers.some(layer => layer.id.startsWith('official-')), false);
