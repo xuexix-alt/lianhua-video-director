@@ -1,7 +1,7 @@
 import { VideoDirectorImageGrid } from './VideoDirectorImageGrid';
 import { ReferenceImageThumbnail } from './ReferenceImageThumbnail';
 import { createVideoDirectorProjectSelector, rememberVideoRow, type VideoRowMemo } from '../videoDirectorState';
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { createContext,useContext,memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { assetPreviewUrl } from '../media';
 import { PhoneVideoComposer } from './mobile/PhoneVideoComposer';
 import { CustomVideoWorkbenchPanel, defaultCustomVideoDraft } from './CustomVideoWorkbenchPanel';
@@ -72,7 +72,9 @@ import type { CharacterVoiceProfile } from '../characterVoiceProfile';
 import '../videoDirector.css';
 
 export type { VideoDirectorLaunchRequest } from '../videoDirectorDraft';
+import {environmentId} from '../comfyEnvironment';
 export interface VideoDirectorViewProps {
+  renderAssetReference?:(asset:ReferenceAsset)=>React.ReactNode;
   onTela?: (draft: VideoGenerationDraft)=>void;
   project: Project;
   chapterId?: string;
@@ -461,6 +463,7 @@ function VideoReferenceVacancies({ selection, usageContext, offset = 0 }: { sele
 
 /** Per-segment physical slot editor.  It intentionally renders empty slots too:
  * a role belongs to a slot, not to the currently selected asset. */
+const AssetToolsContext=createContext<VideoDirectorViewProps['renderAssetReference']>(undefined);
 function VideoReferenceSlotUsageEditor({
   selection, images, slotOffset, usageContext, workflow, onRoleChange, onRemove, onPreview, segmentLabel, project, onCharacterChange,
 }: {
@@ -476,6 +479,7 @@ function VideoReferenceSlotUsageEditor({
   project?: Project;
   onCharacterChange?: (assetId: string, characterIds: string[] | undefined) => void;
 }) {
+  const renderTools=useContext(AssetToolsContext);
   const scopedContext = { ...usageContext, slotRoles: offsetVideoReferenceSlotRoles(selection.referenceSlotRoles, slotOffset) };
   const effective = videoReferenceUsage(selection.references, scopedContext, slotOffset);
   const labels = videoReferenceSlotLabels(selection.references, scopedContext, slotOffset, selection.referenceSlotRoles);
@@ -501,7 +505,7 @@ function VideoReferenceSlotUsageEditor({
         return <li className={`vd-reference-row vd-slot-usage-row${reference ? '' : ' vd-slot-empty'}`} key={`slot-${physicalSlot}`}>
           <span className="vd-reference-order">{physicalSlot + 1}</span>
           {asset ? <button type="button" className="vd-reference-thumb" onClick={() => onPreview(asset)} aria-label={`预览 ${asset.name}`}><img src={assetPreviewUrl(asset)} alt={asset.name} /></button> : <span className="vd-reference-thumb vd-slot-placeholder">未选图</span>}
-          <div className="vd-reference-info"><strong>{reference ? <ReferenceImageName name={asset?.name || reference.assetId} /> : `图片槽 ${physicalSlot + 1}（未选择）`}</strong>{reference && <small className="vd-image-slot-badge">{labels[index]}</small>}
+          <div className="vd-reference-info"><strong>{reference ? <ReferenceImageName name={asset?.name || reference.assetId} /> : `图片槽 ${physicalSlot + 1}（未选择）`}</strong>{reference && <small className="vd-image-slot-badge">{labels[index]}</small>}{asset&&renderTools?.(asset)}
             <label className="field"><span>本段用途</span><select aria-label={`${segmentLabel || '本段'}图片槽 ${physicalSlot + 1} 用途`} value={role} onChange={(event) => onRoleChange(physicalSlot, event.target.value as ReferenceRole)}>{imageRoles.map(([value, label]) => <option key={value} value={value}>{value === 'middle-frame' ? `${label} ${videoMiddleFrameOrdinal(selection.references, relativeSlot, selection.referenceSlotRoles)}` : label}</option>)}</select></label>
             {role === 'private-part' && <small className="field-hint">这张图只提供这个人身上那一部位的形状、颜色和纹理。布还盖着时，这一部位留在布下面。脸、头发和衣服仍用人物参考。</small>}
             {characterBindingWarning && <small className="vd-reference-usage-warning">{characterBindingWarning}</small>}
@@ -1093,7 +1097,7 @@ function VideoBatchPanel({ project: ownerProject, chapterId, savedBatch, onBatch
   const referenceUsageContext = useMemo(() => ({ backend, workflow, api, slotRoles: undefined }), [backend, workflow, api]);
   const usageContextForDraft = (draft: VideoGenerationDraft) => {
     const base = frozenConnectionForDraft(draft) || referenceUsageContext;
-    return { ...base, slotRoles: draft.referenceSlotRoles };
+    return { ...base, server:environmentId(settings.comfyuiVideo?.baseUrl||''), slotRoles: draft.referenceSlotRoles };
   };
   const parameterKeys = availableVideoParameterKeys(sourceKind, api, workflow);
   const connectionScope = useMemo(() => JSON.stringify({ backend, workflowId, apiProfileId, runningHubWorkflowId, runningHubWebAppId, workflow,
@@ -1904,11 +1908,11 @@ export function VideoDirectorView(props: VideoDirectorViewProps) {
   };
   // The controller remains outside this keyed view. Leaving a chapter unmounts
   // only its editor; a late form callback cannot edit another chapter's draft.
-  return <ChapterVideoDirectorView key={videoDirectorChapterKey(props.project.id, chapterId)} {...props}
-    customModeActive={customModeActive} onCustomModeChange={changeCustomMode} chapterId={chapterId} />;
+  return <AssetToolsContext.Provider value={props.renderAssetReference}><ChapterVideoDirectorView key={videoDirectorChapterKey(props.project.id, chapterId)} {...props}
+    customModeActive={customModeActive} onCustomModeChange={changeCustomMode} chapterId={chapterId} /></AssetToolsContext.Provider>;
 }
 
-function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, onChapterDraftChange, customVideoDraft, onCustomVideoDraftChange, onImportCustomVideoImages, customModeActive, onCustomModeChange, settings, controller, tailFrameTools, launchRequest, onOpenSettings, onOpenPrompt, onOpenVideoAssets, onOpenJobs, onChangeExecution, onVideoApiParametersChange, onRepairIdentityBindings, onRefreshH3References, onVoicePresetsChange, onCharacterVoiceProfileChange, onImportAudioFiles, phoneLayout }: VideoDirectorViewProps & { customModeActive: boolean; onCustomModeChange: (active: boolean) => void }) {
+function ChapterVideoDirectorView({ renderAssetReference,onTela, project, chapterId, chapterDraft, onChapterDraftChange, customVideoDraft, onCustomVideoDraftChange, onImportCustomVideoImages, customModeActive, onCustomModeChange, settings, controller, tailFrameTools, launchRequest, onOpenSettings, onOpenPrompt, onOpenVideoAssets, onOpenJobs, onChangeExecution, onVideoApiParametersChange, onRepairIdentityBindings, onRefreshH3References, onVoicePresetsChange, onCharacterVoiceProfileChange, onImportAudioFiles, phoneLayout }: VideoDirectorViewProps & { customModeActive: boolean; onCustomModeChange: (active: boolean) => void }) {
   const draftScope = videoDirectorChapterKey(project.id, chapterId);
   const [initial] = useState(() => readVideoDirectorChapterDraft(chapterDraft || (chapterId ? chapterWorkspace(project, chapterId)?.videoDirector : undefined)) || draftCache.get(draftScope));
   const [generationMode, setGenerationMode] = useState<'single' | 'batch' | 'custom'>(() => customModeActive ? 'custom' : initial?.generationMode || 'single');
@@ -1966,10 +1970,10 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
     if (generationMode !== 'single') return { draft, warnings: [], characterStates: [] };
     const withoutVideo = draft.videoReferenceBinding && draft.prompt === draft.videoReferenceBinding.renderedPrompt ? { ...draft, prompt: draft.videoReferenceBinding.basePrompt, videoReferenceBinding: undefined } : draft;
     const clean = withoutVideo.audioReferenceBinding && withoutVideo.prompt === withoutVideo.audioReferenceBinding.renderedPrompt ? { ...withoutVideo, prompt: withoutVideo.audioReferenceBinding.basePrompt, audioReferenceBinding: undefined } : withoutVideo;
-    const imageDelivery = prepareVideoH3ReferenceDraft(project, { ...clean, references: videoReferenceUsage(draft.references, referenceUsageContext) }, referenceUsageContext);
+    const imageDelivery = prepareVideoH3ReferenceDraft(project, { ...clean, references: videoReferenceUsage(draft.references, referenceUsageContext) }, {...referenceUsageContext,server:environmentId(settings.comfyuiVideo?.baseUrl||'')});
     const audioDraft = draft.reuseTaskId ? renderVideoAudioDraft(project, imageDelivery.draft, activeApi, activeWorkflow) : prepareVideoAudioDraft(project, imageDelivery.draft, activeApi, activeWorkflow);
     return { ...imageDelivery, draft: draft.reuseTaskId ? renderVideoMotionDraft(project, audioDraft, referenceUsageContext) : prepareVideoMotionDraft(project, audioDraft, referenceUsageContext) };
-  }, [project, draft, referenceUsageContext, activeApi, generationMode]);
+  }, [project, draft, referenceUsageContext, activeApi, generationMode,settings.comfyuiVideo?.baseUrl]);
   const audioIssue = generationMode === 'single' ? validateVideoAudioReferences(project, delivery.draft, activeApi, reusedSnapshot?.audios, activeWorkflow)[0] : undefined;
   const sourceStale = !draft.reuseTaskId && Boolean(
     project.storyboards.find((board) => board.id === draft.source?.storyboardId)?.sourceStale
@@ -2236,6 +2240,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
         {draft.source?.storyboardId && <div className="vd-toolbar"><label className="field"><span>本次提示词格式</span><select aria-label="本次提示词格式" value={draft.source.promptFormat || 'legacy'} disabled={submitting || batchSubmitting} onChange={(event) => selectDraftSource(event.target.value as VideoPromptFormat, draft.source?.language || 'zh')}>{!draft.source.promptFormat && <option value="legacy" disabled>历史稿（保留正文）</option>}<option value="h3">MiniMax H3</option><option value="seedance">Seedance</option><option value="wan3">Wan 3.0</option><option value="happywan">HappyWan</option><option value="ordinary">普通稿</option></select></label><label className="field"><span>本次稿件语言</span><select aria-label="本次稿件语言" value={draft.source.language || 'zh'} disabled={submitting || batchSubmitting || !draft.source.promptFormat} onChange={(event) => selectDraftSource(draft.source?.promptFormat || defaultVideoPromptFormat(project, draft.source?.storyboardId), event.target.value as 'zh' | 'en')}><option value="zh">中文</option><option value="en">英文描述</option></select></label></div>}
         <label className="field"><span>本次生成使用的完整提示词</span><textarea aria-label="本次生成使用的完整提示词" className="vd-prompt-editor" value={delivery.draft.prompt} onChange={(event) => patchDraft({ prompt: event.target.value, audioReferenceBinding: delivery.draft.audioReferenceBinding, videoReferenceBinding: delivery.draft.videoReferenceBinding, reuseTaskId: undefined, h3ReferenceBinding: undefined, seedanceReferenceBinding: undefined })} placeholder="选择已有中文 / 英文描述，或在这里填写完整提示词。不会重新扩写、翻译对白或裁剪字数。" /></label>
         <button className="btn small" type="button" onClick={() => { void navigator.clipboard.writeText(delivery.draft.prompt).then(() => setNotice('已复制本次实际提交提示词。'), () => setError('复制失败，请选中提示词手动复制。')); }}>复制本次提示词</button>
+        {delivery.issue&&<div role="alert" className="vd-error">{delivery.issue}</div>}
         <VideoH3ReferenceNotices key={`${project.id}:${draft.source?.storyboardId}:${draft.source?.language}`} project={project} draft={delivery.draft} warnings={delivery.warnings} onRepair={repairSingleIdentityBindings} onRepairingChange={setIdentityRepairing} disabled={submitting || batchSubmitting || identityRepairing} />
         <VideoH3MediaModeNotice draft={delivery.draft} onRefresh={onRefreshH3References} onBusy={setIdentityRepairing}
           disabled={submitting || batchSubmitting || identityRepairing}
@@ -2252,7 +2257,7 @@ function ChapterVideoDirectorView({ onTela, project, chapterId, chapterDraft, on
           const slot = draft.backend === 'comfyui' ? activeWorkflow?.mapping.images[slotIndex] : undefined;
           const boundaryRole = mappedBoundaryRole(referenceUsageContext, slotIndex);
           const assetRoleWarning = assetRoleMismatchNotice(asset, effectiveReferences[index]?.role);
-          return <li className="vd-reference-row" key={reference.assetId}><span className="vd-reference-order">{slotIndex + 1}</span><button type="button" className="vd-reference-thumb" onClick={() => asset && setPreviewAsset(asset)} aria-label={`预览 ${asset?.name || '缺失图片'}`}>{asset && assetPreviewUrl(asset) ? <img src={assetPreviewUrl(asset)} alt={asset.name} loading="lazy" /> : <span>图片缺失</span>}</button><div className="vd-reference-info"><ReferenceImageName name={asset?.name || reference.assetId} /><small className="vd-image-slot-badge">{referenceSlotLabels[index]}</small>{(!asset || asset.missing) && <span className="vd-error">{reusedSnapshot ? '原任务图片快照缺失，请明确重新选择图片' : '原文件缺失，请替换此图'}</span>}{boundaryRole && boundaryRole !== effectiveReferences[index].role && <small className="vd-reference-usage-warning">提示：旧工作流把此槽标为{imageRoleLabel(boundaryRole)}，当前分段用途为{imageRoleLabel(effectiveReferences[index].role)}；仅提示，不阻止生成。</small>}{assetRoleWarning && <small className="vd-reference-usage-warning">{assetRoleWarning}</small>}{slot && <small>工作流槽 {slotIndex + 1}：{slot.nodeId}.{slot.inputName}</small>}</div><div className="vd-reference-actions"><button type="button" className="btn small" aria-label={`移除图片 ${slotIndex + 1}`} onClick={() => patchDraft({ ...removeVideoReference(draft, reference.assetId, effectiveReferences[index]?.role), reuseTaskId: undefined, manualReferenceStoryboardId: draft.source?.storyboardId })}>移除</button></div></li>;
+          return <li className="vd-reference-row" key={reference.assetId}><span className="vd-reference-order">{slotIndex + 1}</span><button type="button" className="vd-reference-thumb" onClick={() => asset && setPreviewAsset(asset)} aria-label={`预览 ${asset?.name || '缺失图片'}`}>{asset && assetPreviewUrl(asset) ? <img src={assetPreviewUrl(asset)} alt={asset.name} loading="lazy" /> : <span>图片缺失</span>}</button><div className="vd-reference-info"><ReferenceImageName name={asset?.name || reference.assetId} /><small className="vd-image-slot-badge">{referenceSlotLabels[index]}</small>{asset&&!reusedSnapshot&&renderAssetReference?.(asset)}{(!asset || asset.missing) && <span className="vd-error">{reusedSnapshot ? '原任务图片快照缺失，请明确重新选择图片' : '原文件缺失，请替换此图'}</span>}{boundaryRole && boundaryRole !== effectiveReferences[index].role && <small className="vd-reference-usage-warning">提示：旧工作流把此槽标为{imageRoleLabel(boundaryRole)}，当前分段用途为{imageRoleLabel(effectiveReferences[index].role)}；仅提示，不阻止生成。</small>}{assetRoleWarning && <small className="vd-reference-usage-warning">{assetRoleWarning}</small>}{slot && <small>工作流槽 {slotIndex + 1}：{slot.nodeId}.{slot.inputName}</small>}</div><div className="vd-reference-actions"><button type="button" className="btn small" aria-label={`移除图片 ${slotIndex + 1}`} onClick={() => patchDraft({ ...removeVideoReference(draft, reference.assetId, effectiveReferences[index]?.role), reuseTaskId: undefined, manualReferenceStoryboardId: draft.source?.storyboardId })}>移除</button></div></li>;
         })}</ol> : <div className="vd-empty">{activeApi?.provider === 'runninghub' ? '尚未选图。所有映射图片槽将明确清空；云端工作流需支持无图生成，不会沿用旧图。' : '尚未选图。支持纯文本生成的接口可以不选；本地 H3 可选参考图按本次选图发送，首尾帧及其他输入沿用工作流配置。'}</div>}
         <VideoReferenceVacancies selection={draft} usageContext={referenceUsageContext} />
         <p className="field-hint">在“从图片资产库选择”的“槽位用途”栏中按本段设置用途；不修改原分镜或素材分类。用途不匹配只提示，不阻止生成。</p>

@@ -1,0 +1,7 @@
+.h3-asset{min-width:0;max-width:100%;font-size:12px;overflow-wrap:anywhere;line-height:1.55}
+.h3-asset summary{cursor:pointer;padding:5px 0;color:var(--accent,currentColor)}
+.h3-asset textarea,.h3-asset select{box-sizing:border-box;width:100%;min-width:0;margin:4px 0}
+.h3-asset textarea{min-height:70px;resize:vertical}
+.h3-asset small{display:block;white-space:normal;opacity:.85}
+.h3-asset button{margin:4px 4px 4px 0}
+.h3-asset[open]{padding:8px;border:1px solid #8999ae55;border-radius:8px}

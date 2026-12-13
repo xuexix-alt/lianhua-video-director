@@ -1,3 +1,4 @@
+import {applyEnvironment} from './comfyEnvironment';
 import type { ComfyVideoConfig, ComfyVideoWorkflowPreset } from './videoGenerationTypes';
 import { withComfyEasyH3Media } from './comfyuiVideo';
 
@@ -9,7 +10,7 @@ export const resolveComfyVideoWorkflow = (
   if (!config) return undefined;
   const selectedId = workflowId || config.activeWorkflowId;
   const workflow = selectedId === undefined ? config.workflows[0] : config.workflows.find((item) => item.id === selectedId);
-  return workflow && withComfyEasyH3Media(workflow);
+  return workflow && withComfyEasyH3Media(applyEnvironment(workflow,config.baseUrl));
 };
 
 /** Restore editable forms from the explicitly selected current connection.

@@ -7,7 +7,8 @@ import type {TelaForm} from '../telaPlan';
 import {sendDirectorTurn} from '../directorAgent';
 import {reviewRows,reviewInput,reviewGuide,readReview,fillDirections,referenceLines} from '../telaReview';
 
-export default function TelaReferenceReview({form,project,apply,config}:{config:TextApiConfig;form:TelaForm;project:Project;apply:(patch:Partial<TelaForm>)=>void}){
+import {ReverseUse} from './H3AssetTools';
+export default function TelaReferenceReview({form,project,apply,vision,config}:{vision:import('../types').VisionApiConfig;config:TextApiConfig;form:TelaForm;project:Project;apply:(patch:Partial<TelaForm>)=>void}){
   const [provider,choose]=useState<ReviewProvider>('text');
   const api=window.lianhuaDesktop?.directorAgent;
   const [rows,set]=useState(()=>reviewRows(project,form));
@@ -40,8 +41,9 @@ export default function TelaReferenceReview({form,project,apply,config}:{config:
   }
   return <details data-tela-review="" className="tl-review"><summary>导演助手 · H3 参考校对　{rows.length} 图 / {audit.windows.length} 窗</summary>
     <small>{missing.length?'缺少完整图号的窗口 '+missing.join('、'):'各窗已包含现有图号'}。{invalid?'存在超出素材数量的图号，请核对。':''} 同一人物编号表示同人多图。</small>
-    {rows.map((r,i)=><label key={i}>Picture {r.picture} · {r.person?'人物 '+r.person:'参考用途'}
-      <input value={r.use} disabled={busy} maxLength={form.swap?160:180} onChange={e=>{set(rows.map((x,n)=>i===n?{...x,use:e.target.value}:x));show(false);}}/></label>)}
+    {rows.map((r,i)=><div key={i}><label>Picture {r.picture} · {r.person?'人物 '+r.person:'参考用途'}
+      <input value={r.use} disabled={busy} maxLength={form.swap?160:180} onChange={e=>{set(rows.map((x,n)=>i===n?{...x,use:e.target.value}:x));show(false);}}/></label>
+      {!busy&&project.assets.filter(a=>a.id===form.images[i]).map(asset=><ReverseUse key={asset.id} asset={asset} vision={vision} apply={use=>{set(prev=>prev.map((x,n)=>i===n?{...x,use}:x));show(false);}}/>)}</div>)}
     {manual&&<small>手工分窗只显示校对建议，不覆盖各窗正文。</small>}
     <>
       <DirectorProvider label="参考校对方式" config={config} value={provider} busy={busy} change={v=>{choose(v);note('');}}/>

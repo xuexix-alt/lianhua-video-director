@@ -1,4 +1,4 @@
-import { hasImageApiAddress, hasTextApiConnection, isLocalImageBackend, isLocalTextProvider } from "./localCodex";
+import { hasImageApiAddress, hasTextApiConnection, isLocalImageBackend, isLocalTextProvider, requestLocalCodex } from "./localCodex";
 import { updateVideoDirectorChapterDraft, withCurrentVideoDirectorDrafts } from './videoDirectorState';
 import { askChapterEntityResolutions, applyChapterEntityResolutions } from "./components/ChapterEntityConflictDialog";
 import { chapterContentForEntity } from "./chapters";
@@ -164,6 +164,11 @@ import { getComfyImageSizeOverrideSupport } from "./comfyui";
 import type { StoryPreparationResult } from "./storyPreparationReview";
 import { matchingStoryVisualConversion, rememberStoryVisualConversion, storyVisualPreparationFingerprint, storyVisualOriginalSource } from "./storyVisualConversion";
 import type { StoryVisualDetailMode } from "./storyVisualAction";
+import {H3AssetTools} from './components/H3AssetTools';
+import {usableAsset} from './h3AssetDelivery';
+import { addQwenProfile } from "./qwenImage21";
+import './components/comfyEnvironment.css';
+import { clearEnvironmentSessionKeys } from "./components/ComfyEnvironment";
 import { VideoGenerationSettings } from "./components/VideoGenerationSettings";
 import { useVideoGenerationController } from "./useVideoGenerationController";
 import { recordRunningHubImageTaskId, resumableRunningHubImageKey, useRunningHubImageResume } from "./runningHubImageResume";
@@ -10360,7 +10365,12 @@ export default function App() {
   const sendTela = (draft:import('./videoGenerationTypes').VideoGenerationDraft, seconds?:number, clip?:string)=>{
     const first=draft.references.some(r=>r.role==='first-frame');
     const video=clip || draft.videoReferences?.[0]?.assetId || '';
-    openTela({mode:first&&!video&&draft.references.length<=2?'frame':'ref',prompt:draft.prompt,
+    const refmods=[...new Map(draft.references.flatMap(r=>{
+      const mod=usableAsset(state.project.assets.find(a=>a.id===r.assetId))?.h3TelaMod;
+      return mod?[[mod.name,{...mod,fromAsset:true}] as const]:[];
+    })).values()];
+    if(refmods.length>8){notify('Tela 最多挂载 8 个 RefMod。','error');return;}
+    openTela({mode:!refmods.length&&first&&!video&&draft.references.length<=2?'frame':'ref',prompt:draft.prompt,refmods,
       seconds:telaDuration(draft,state.project,seconds),clip:video,
       images:draft.references.map(r=>r.assetId)});
   };
@@ -10825,7 +10835,7 @@ export default function App() {
       case "director":
         return <DirectorView {...chapterContext} />;
       case "video":
-        return <VideoDirectorView key={state.project.id} project={state.project} settings={state.settings}
+        return <VideoDirectorView renderAssetReference={asset=><H3AssetTools asset={asset} projectId={state.project.id} settings={state.settings} update={updateProject}/>} key={state.project.id} project={state.project} settings={state.settings}
           onChangeExecution={(patch) => setState((current) => ({ ...current, settings: { ...current.settings, ...patch } }))}
           onVideoApiParametersChange={(profileId, expected, capabilities) => setState((current) => {
             const settings = applyVideoApiParameterCapabilities(current.settings, profileId, expected, capabilities);
@@ -10889,7 +10899,7 @@ export default function App() {
           onOpenVideoDirector={openVideoDirector}
           onOpenAssets={(kind) => { setVideoAssetStoryboardFilter(""); setAssetLibrarySection(kind); setView("assets"); }} />;
       case "tela":
-        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel key={state.project.id} project={state.project} config={directorPresetScope(state.settings.textApi,state.project,currentChapterId)}
+        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel vision={state.settings.visionApi} key={state.project.id} project={state.project} config={directorPresetScope(state.settings.textApi,state.project,currentChapterId)}
           input={telaInput?.project===state.project.id?telaInput.input:undefined} consumed={()=>setTelaInput(undefined)}
           update={updateProject} navigate={setView}/></Suspense>;
       case "video-remix":
@@ -14376,6 +14386,9 @@ function DirectorPromptMoreMenu({ actions }: {
   </>;
 }
 
+function assetTools(ctx:AppContext,asset:ReferenceAsset){
+  return <H3AssetTools projectId={ctx.state.project.id} asset={asset} settings={ctx.state.settings} update={ctx.updateProject}/>;
+}
 function DirectorView(ctx: AppContext) {
   const {
     state,
@@ -16171,7 +16184,7 @@ function DirectorView(ctx: AppContext) {
                 {linkedSceneImages.length>0&&<details><summary>本章已关联 {linkedSceneImages.length} 张参考图 · 按场景带入</summary>
                   {linkedSceneImages.map(id=>{const a=state.project.assets.find(x=>x.id===id)!;
                     const o=assetReferenceEntityOwners(state.project,a)[0];
-                    return <div className="row" key={id}><span>{o?.entity.name} · {a.name}</span></div>;})}
+                    return <div className="row" key={id}><span>{o?.entity.name} · {a.name}</span>{assetTools(ctx,a)}</div>;})}
                   <small>生成时按当前场景采用，已保存的旧稿保持原样。</small></details>}
                 <p>
                   {directorWorkflow === "grid"
@@ -17485,7 +17498,7 @@ function StoryboardView(ctx: AppContext) {
     ...asset,
     mediaType: asset.mediaType || "image",
     referenceRole: asset.referenceRole || (asset.role === "character" ? "character" : asset.role === "scene" ? "scene" : asset.role === "prop" ? "prop" : asset.role),
-    responsibility: asset.visualAnchor || asset.prompt || undefined,
+    responsibility: asset.h3Use || asset.visualAnchor || asset.prompt || undefined,
   })), [storyboardReferenceAssets]);
   const validation = board
     ? validateStoryboardPrompt(board, state.project.assets, boardRuleSet)
@@ -18997,7 +19010,7 @@ function StoryboardView(ctx: AppContext) {
                               本镜参考图
                             </span>
                             {referenceAssets.map((asset: ReferenceAsset) => (
-                              <label key={asset.id} title={asset.name}>
+                              <div key={asset.id}><label title={asset.name}>
                                 <input
                                   type="checkbox"
                                   checked={shot.referenceAssetIds.includes(
@@ -19021,7 +19034,7 @@ function StoryboardView(ctx: AppContext) {
                                   }
                                 />
                                 <span>{asset.name}</span>
-                              </label>
+                              </label>{!shot.locked&&shot.referenceAssetIds.includes(asset.id)&&assetTools(ctx,asset)}</div>
                             ))}
                           </div>
                         )}
@@ -23678,6 +23691,7 @@ function AssetsView(ctx: AppContext) {
                     )}
                   </div>
                 </details>
+                {assetTools(ctx,asset)}
                 {asset.missing ? <small className="asset-missing">原文件缺失，需要重连，无法查看或保存</small> : null}
                 {regenerationIssue && <small className="error-text asset-regeneration-issue" role="status">重新生成不可用：{regenerationIssue}</small>}
                 <div className="asset-actions">
@@ -27576,11 +27590,22 @@ function SettingsView(ctx: AppContext) {
   const localCodexImage = settings.imageApi.backend === "local_codex";
   const antigravityImage = settings.imageApi.backend === "local_antigravity";
   const localImage = isLocalImageBackend(settings.imageApi.backend);
+  const [checkingImageTool,setCheckingImageTool]=useState(false);
+  const checkImageTool=async()=>{
+    setCheckingImageTool(true);
+    try{
+      const result=await requestLocalCodex<'imageCapability'>({kind:'imageCapability'});
+      if(ctx.getCurrentState().settings.imageApi.backend!=='local_codex')return;
+      notify(result.supported===true?'Codex 已报告支持内置生图。未生成图片，也未检查剩余额度。'
+        :result.supported===false?'当前 Codex 服务未开放内置生图。':'当前 CLI 未提供生图能力信息，无法确认。');
+    }catch(error){notify(error instanceof Error?error.message:'无法检测本机生图能力','error');}
+    finally{setCheckingImageTool(false);}
+  };
   const codexConnectionNote = <div className="hint-box">使用本机 Codex 的 ChatGPT 登录。模型留空时使用当前登录可用的默认模型。</div>;
   const localProviderNote = (provider: AppState["settings"]["textApi"]["provider"]) => provider === "local_antigravity"
     ? <div className="hint-box">使用本机 Antigravity 的 Google 登录。请安装 agy 并用 <code>agy acp --login</code> 登录。模型留空使用默认模型。</div>
     : codexConnectionNote;
-  const canListImageModels = localCodexImage || (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
+  const canListImageModels = (settings.imageApi.backend === "openai" && imageProtocolDecision.protocol !== "gemini");
   const testConnection = async () => {
     setTesting(true);
     try {
@@ -27595,7 +27620,7 @@ function SettingsView(ctx: AppContext) {
   const handleFetchModels = async (target: "text" | "vision" | "image") => {
     if (modelFetchInFlightRef.current) return;
     const currentSettings = ctx.getCurrentState().settings;
-    if (target === "image" && currentSettings.imageApi.backend !== "openai" && currentSettings.imageApi.backend !== "local_codex") {
+    if (target === "image" && currentSettings.imageApi.backend !== "openai") {
       notify(
         "当前图像后端不提供 OpenAI 模型列表，请直接填写模型或工作流名称。",
       );
@@ -27607,7 +27632,7 @@ function SettingsView(ctx: AppContext) {
         : target === "vision"
           ? currentSettings.visionApi
           : {
-              provider: currentSettings.imageApi.backend === "local_codex" ? "local_codex" as const : "openai_compatible" as const,
+              provider: "openai_compatible" as const,
               baseUrl: currentSettings.imageApi.baseUrl,
               apiKey: currentSettings.imageApi.apiKey,
             };
@@ -27637,6 +27662,7 @@ function SettingsView(ctx: AppContext) {
     }
   };
   const clearKeys = () => {
+    clearEnvironmentSessionKeys();
     patchSettings({
       textApi: { ...settings.textApi, apiKey: "" },
       visionApi: { ...settings.visionApi, apiKey: "" },
@@ -28125,6 +28151,15 @@ function SettingsView(ctx: AppContext) {
               </label>
             </div>
             {renderProfileTools("image")}
+            {settings.comfyuiVideo?.baseUrl && <details className="field-hint">
+              <summary>从 ComfyUI 视频连接新增 Qwen Image 2.1</summary>
+              <p>复制当前视频地址和认证到独立图片配置，保留已有工作流。适用于安装 Qwen Image 2.1 和对应节点的实例。</p>
+              <Button small onClick={()=>{try{
+                const next=addQwenProfile(settings);
+                patchSettings({imageApiProfiles:next.imageApiProfiles,imageApi:next.imageApi,activeImageApiProfileId:next.activeImageApiProfileId});
+                notify('已新增并选中 Qwen 2.1，按有无参考图自动切换。');
+              }catch(e){notify(String(e),'error');}}}>新增并选用 Qwen 2.1</Button>
+            </details>}
             {settings.imageApi.backend !== "comfyui" && !localImage && renderCredentialFill("image")}
             <div className="image-api-form">
               <section className="image-api-section image-api-connection" aria-labelledby="image-api-connection-heading">
@@ -28156,7 +28191,7 @@ function SettingsView(ctx: AppContext) {
                 </Field>
                 {antigravityImage
                   ? <div className="hint-box">通过 Google 登录使用 Antigravity 内置生图工具。请安装 agy 并用 <code>agy acp --login</code> 登录。</div>
-                  : localCodexImage ? codexConnectionNote : <>
+                  : localCodexImage ? <div className="hint-box">使用本机 Codex 的 ChatGPT 登录与内置生图工具。支持文字生图和参考图编辑，无需选择会话模型。</div> : <>
                 <Field label={settings.imageApi.backend === "comfyui" ? "ComfyUI API 根地址" : settings.imageApi.backend === "runninghub" ? "RunningHub API 根地址" : "API 地址"}>
                   <input
                     value={settings.imageApi.baseUrl}
@@ -28179,7 +28214,11 @@ function SettingsView(ctx: AppContext) {
               </section>
               <section className="image-api-section image-api-generation" aria-labelledby="image-api-generation-heading">
                 <h3 id="image-api-generation-heading">模型与输出</h3>
-                {!antigravityImage && settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label={localCodexImage ? "负责调用生图的 Codex 模型" : "模型 / 工作流"}>
+                {localCodexImage && <Field label="生图方式"><div className="model-control">
+                  <strong>Codex 内置生图</strong>
+                  <Button small disabled={checkingImageTool} onClick={checkImageTool}>{checkingImageTool?'检测中…':'检测生图能力'}</Button>
+                </div></Field>}
+                {!localImage && settings.imageApi.backend !== "comfyui" && settings.imageApi.backend !== "runninghub" && <Field label="模型 / 工作流">
                   <div className="model-control">
                     <input
                       value={settings.imageApi.model}
@@ -28187,7 +28226,7 @@ function SettingsView(ctx: AppContext) {
                         patchImage({ model: event.target.value })
                       }
                       placeholder={
-                        localCodexImage ? "留空使用 Codex 默认模型" : settings.imageApi.backend === "sd_webui"
+                        settings.imageApi.backend === "sd_webui"
                           ? "SD WebUI 可留空"
                           : "可手动输入或获取列表"
                       }

@@ -1,3 +1,4 @@
+import {sizeQwenReferences} from './qwenImage21';
 import type { ComfyUIWorkflowPreset, ImageApiConfig } from './types';
 import { convertComfyUICanvasWorkflow, isComfyUICanvasWorkflow } from './comfyuiCanvas';
 
@@ -842,6 +843,7 @@ export const bindComfyUIReferenceImagesWithResult = (
 ): ComfyUIReferenceBindingResult => {
   const names = normalizedReferenceImageNames(referenceImageNames, options.preserveReferenceImageOrder);
   const workflow = cloneJsonObject(workflowInput);
+  sizeQwenReferences(workflow,names.length);
   if (!names.length) return { workflow, boundReferenceImageCount: 0 };
   const configuredPrimaryCount = Number(options.primaryReferenceImageCount);
   const primaryReferenceImageCount = Number.isFinite(configuredPrimaryCount)

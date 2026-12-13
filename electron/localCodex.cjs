@@ -47,7 +47,7 @@ function launchCodex(cwd, kind) {
   const args = [
     'app-server', '--listen', 'stdio://',
     ...disabledFeatures.flatMap(feature => ['-c', 'features.' + feature + '=false']),
-    '-c', 'features.image_generation=' + (kind === 'image'),
+    '-c', 'features.image_generation=' + (kind === 'image' || kind === 'imageCapability'),
     '-c', 'skills.include_instructions=false', '-c', 'cloud.skills.enabled=false',
     '-c', 'notify=[]', '-c', 'otel.log_user_prompt=false',
     '-c', 'web_search="disabled"', '-c', 'forced_login_method="chatgpt"', '-c', 'model_provider="openai"',
@@ -103,7 +103,8 @@ function readGeneratedImage(item, generatedRoot) {
   }
   if (item?.failure?.type === 'usageLimitExceeded') throw new Error('当前 ChatGPT 登录的 Codex 生图额度已用完。');
   if (item?.status === 'failed') throw new Error('本机 Codex 的生图工具返回失败。');
-  if (!item) throw new Error('本机 Codex 未调用内置生图工具，请检查当前登录与所选模型是否支持 Codex 生图。');
+  if (!item) throw new Error('本机 Codex 没有返回生图工具结果，文字回复不会作为图片保存。');
+  if (item.fileId) throw new Error('Codex 仅返回文件标识，缺少可读取的图片数据或本机保存路径。');
   throw new Error('本机 Codex 未返回可读取的生成图。');
 }
 
@@ -113,6 +114,28 @@ function codexUsage(usage) {
     prompt_tokens: usage.inputTokens, completion_tokens: usage.outputTokens, total_tokens: usage.totalTokens,
     ...(Number.isSafeInteger(usage.cachedInputTokens) ? { prompt_tokens_details: { cached_tokens: usage.cachedInputTokens } } : {}),
   };
+}
+
+// Only surface known error categories. Raw upstream messages can contain user inputs.
+function turnFailure(turn, image) {
+  if (turn?.status === 'interrupted') return new Error('本机 Codex 任务已中断。');
+  const info = turn?.error?.codexErrorInfo;
+  const code = typeof info === 'string' ? info : Object.keys(info || {})[0];
+  const status = info?.[code]?.httpStatusCode;
+  const message = String(turn?.error?.message || '');
+  if (code === 'modelNotFound' || /model_not_found|model_not_in_accessible_catalog|model is not supported|unsupported model/i.test(message)) {
+    return new Error(image ? '当前 ChatGPT 账号不支持本次生图会话模型，请重新检测生图能力。' : '当前 ChatGPT 登录无法使用所选 Codex 模型，请重新获取模型列表。');
+  }
+  if (status === 401 || code === 'unauthorized') return new Error('本机 Codex 登录已失效，请重新登录。');
+  if (code === 'usageLimitExceeded' || code === 'sessionBudgetExceeded') return new Error('当前 Codex 可用额度已用完。');
+  if (status === 429 || code === 'rateLimitExceeded') return new Error('Codex 请求受到频率限制，请稍后再试。');
+  if (code === 'contextWindowExceeded') return new Error('Codex 输入超过上下文上限，请缩短提示词或减少参考图。');
+  if (code === 'misalignmentPolicyViolation') return new Error('Codex 服务拒绝了本次内容请求。');
+  if (code === 'badRequest') return new Error('Codex 未接受请求参数，请检查输入和客户端版本。');
+  if (Number.isInteger(status)) return new Error('Codex 服务请求失败（HTTP '+status+'）。');
+  if (/^responseStream|^httpConnection|^responseTooMany/.test(code)) return new Error('本机 Codex 与服务端的连接异常或中断。');
+  if (code === 'serverOverloaded' || code === 'internalServerError') return new Error('Codex 服务暂时不可用。');
+  return new Error('本机 Codex 未完成本次任务，服务未提供可识别的错误类别。');
 }
 
 function session(request, { cwd, generatedRoot, input, signal, launch }) {
@@ -128,6 +151,7 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
     let generated;
     let usage;
     let modelRequestId = 4;
+    const imageSession = request.kind === 'image' || request.kind === 'imageCapability';
     let disabledMcpServers;
     const models = new Map();
     const respond = (method, params, id) => processHandle.stdin.write(JSON.stringify({
@@ -150,13 +174,13 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
     };
     const timeout = setTimeout(() => {
       void complete(new Error('本机 Codex 请求超时，已结束本次会话。'));
-    }, request.kind === 'models' ? 30_000 : 300_000);
+    }, request.kind === 'models' || request.kind === 'imageCapability' ? 30_000 : 300_000);
 
     const startThread = model => {
       respond('thread/start', {
         model, modelProvider: 'openai', cwd, ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never',
         config: { mcp_servers: disabledMcpServers },
-        baseInstructions: request.kind === 'image'
+        baseInstructions: imageSession
           ? 'You generate one image for the user using the built-in image generation tool. Use only the supplied prompt and images.'
           : 'You answer the requested text or visual analysis task directly. Use only the supplied content and return the requested format.',
         ...(request.kind === 'text' && request.system ? { developerInstructions: request.system } : {}),
@@ -177,6 +201,12 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
         processHandle.stdin.write(JSON.stringify({ id, error: { code: -32601, message: 'Interactive request unavailable' } }) + '\n');
         return;
       }
+      if (id === 30 && request.kind === 'imageCapability') {
+        if (error && error.code !== -32601) throw new Error('本机 Codex 生图能力查询失败，请检查 CLI 版本及登录状态。');
+        if (result?.imageGeneration === true) respond('model/list', { limit: 100 }, modelRequestId);
+        else void complete(null, { kind: 'imageCapability', supported: result?.imageGeneration === false ? false : null });
+        return;
+      }
       if (error && id !== undefined) throw new Error('本机 Codex 无法完成请求，请检查 CLI 登录、模型和网络。');
       if (id === 1) {
         respond('initialized');
@@ -193,13 +223,19 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
         respond('account/read', { refreshToken: false }, 3);
       } else if (id === 3) {
         if (result?.account?.type !== 'chatgpt') throw new Error('请先在本机运行 codex login，并使用 ChatGPT 账号登录。');
-        const model = typeof request.model === 'string' ? request.model.trim() : '';
+        if (request.kind === 'imageCapability') {
+          respond('modelProvider/capabilities/read', {}, 30);
+          return;
+        }
+        // Select the orchestration model from the ChatGPT catalog. Never inherit
+        // a custom CLI model or treat a saved image profile as a model override.
+        const model = !imageSession && typeof request.model === 'string' ? request.model.trim() : '';
         if (request.kind !== 'models' && model && model !== 'auto') startThread(model);
         else respond('model/list', { limit: 100 }, modelRequestId);
       } else if (id === modelRequestId) {
-        const needsImages = request.vision === true || Boolean(request.images?.length);
+        const needsImages = imageSession || request.vision === true || Boolean(request.images?.length);
         for (const model of result?.data || []) {
-          if (typeof model.model === 'string' && model.model && (!needsImages || model.inputModalities?.includes('image'))) {
+          if (!model.hidden && typeof model.model === 'string' && model.model && model.model !== 'auto' && (!needsImages || model.inputModalities?.includes('image'))) {
             models.set(model.model, model.isDefault === true);
           }
         }
@@ -209,7 +245,7 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
           void complete(null, { kind: 'models', models: [...models.keys()] });
         } else {
           const preferred = [...models].find(([, isDefault]) => isDefault)?.[0] || models.keys().next().value;
-          if (!preferred) throw new Error('本机 Codex 未返回适用模型，请手动选择已开通的模型。');
+          if (!preferred) throw new Error(imageSession ? '本机 Codex 没有返回支持图片输入的可用会话模型，请检查 ChatGPT 登录及模型目录。' : '本机 Codex 未返回适用模型，请手动选择已开通的模型。');
           startThread(preferred);
         }
       } else if (id === 20) {
@@ -218,6 +254,10 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
         }
         threadId = result?.thread?.id;
         if (!threadId) throw new Error('本机 Codex 未返回新会话。');
+        if (request.kind === 'imageCapability') {
+          void complete(null, { kind: 'imageCapability', supported: true });
+          return;
+        }
         respond('turn/start', {
           threadId, input,
           ...(request.kind === 'text' && request.outputSchema ? { outputSchema: request.outputSchema } : {}),
@@ -230,10 +270,8 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
         if (method === 'thread/tokenUsage/updated') usage = codexUsage(params.tokenUsage?.total);
         if (method === 'turn/completed') {
           if (params.turn?.status !== 'completed') {
-            if (/model_not_found|model_not_in_accessible_catalog/u.test(params.turn?.error?.message || '')) {
-              throw new Error('当前 ChatGPT 登录无法使用所选 Codex 模型，请重新获取模型列表。');
-            }
-            throw new Error('本机 Codex 未完成本次任务，请检查登录、额度或网络。');
+            if (generated?.failure?.type === 'usageLimitExceeded') throw new Error('当前 ChatGPT 登录的 Codex 生图额度已用完。');
+            throw turnFailure(params.turn, imageSession);
           }
           for (const item of params.turn.items || []) receiveItem(item);
           if (request.kind === 'image') void complete(null, readGeneratedImage(generated, generatedRoot));
@@ -258,11 +296,11 @@ function session(request, { cwd, generatedRoot, input, signal, launch }) {
 async function requestLocalCodex(request, {
   signal, launch = launchCodex, generatedRoot = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'generated_images'),
 } = {}) {
-  if (!['text', 'image', 'models'].includes(request?.kind)) throw new Error('本机 Codex 请求类型无效。');
+  if (!['text', 'image', 'models', 'imageCapability'].includes(request?.kind)) throw new Error('本机 Codex 请求类型无效。');
   signal?.throwIfAborted();
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'lianhua-codex-'));
   try {
-    const input = request.kind === 'models' ? undefined : makeInput(request, cwd);
+    const input = request.kind === 'models' || request.kind === 'imageCapability' ? undefined : makeInput(request, cwd);
     return await session(request, { cwd, generatedRoot, input, signal, launch });
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 2 });

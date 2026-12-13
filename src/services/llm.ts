@@ -7021,6 +7021,7 @@ const requestComfyUiImage = async (
   if (primaryReferenceImageCount < 0 || primaryReferenceImageCount > referenceImages.length) {
     throw new Error('参考图主图数量与实际图片数量不一致，已停止 ComfyUI 请求。');
   }
+  if (!referenceImages.length) workflow = bindComfyUIReferenceImages(workflow, []);
   if (referenceImages.length > 0) {
     // Validate the workflow before uploading anything, then inject the actual
     // server-returned filenames after all uploads succeed.
@@ -7354,7 +7355,7 @@ const requestImageModelOnce = async (config: ImageApiConfig, input: string | Ima
   if (isLocalImageBackend(config.backend)) {
     await onStart?.();
     const operation: Extract<LocalCodexOperation, { kind: 'image' }> = {
-      kind: 'image', model: config.backend === 'local_antigravity' ? '' : config.model,
+      kind: 'image', model: '',
       prompt, width, height, images: normalizedReferenceImages(options),
     };
     const response = config.backend === 'local_antigravity'

@@ -1729,7 +1729,7 @@ export const validateStoryboardPrompt = (
 };
 
 const assetDescription = (asset: ReferenceAsset): string => {
-  const detail = stripObsoleteReferenceSyntax(normalizeProse(asset.visualAnchor || asset.prompt || asset.tags.join('、')));
+  const detail = stripObsoleteReferenceSyntax(normalizeProse(asset.h3Use || asset.visualAnchor || asset.prompt || asset.tags.join('、')));
   return (detail || `保持“${asset.name}”在参考图中的身份、外观、材质、色彩和辨识特征`).slice(0, 260);
 };
 

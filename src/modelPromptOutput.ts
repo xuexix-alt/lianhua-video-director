@@ -88,7 +88,7 @@ const sourceAssetFacts = (assets: readonly ReferenceAsset[], board: Storyboard) 
     characterReferenceId: asset.characterReferenceId,
     sourceEntityKind: asset.sourceEntityKind,
     sourceEntityId: asset.sourceEntityId,
-    visualAnchor: asset.visualAnchor,
+    visualAnchor: asset.h3Use || asset.visualAnchor,
     prompt: asset.prompt,
     sourceChecksum: asset.checksum,
     sourceStoryboardId: asset.sourceStoryboardId,

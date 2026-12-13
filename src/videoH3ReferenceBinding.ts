@@ -61,6 +61,7 @@ export interface PreparedVideoH3ReferenceDraft {
 }
 
 export type VideoH3ReferenceContext = Omit<VideoReferenceUsageContext, 'api'> & {
+  server?:string;
   tela?: boolean;
   /** Batch reservation for the actual last frame, before its pixels exist. */
   previousTailIndex?: number;
@@ -723,7 +724,13 @@ const prepareVideoH3ReferenceDraftInternal = (
       mode: executionMode === 'full-reference' ? 'full-reference' : 'integrated',
       language: binding.sourceLanguage || draft.source?.language,
       pictureUses }) : undefined;
-  if (execution) prompt = execution.prompt;
+  if (execution) {
+    // Keep literal audio layout when converting only the visual sections.
+    const tail = /^overall_soundscape:[\s\S]*$/m;
+    const before=prompt.match(tail)?.[0], after=execution.prompt.match(tail)?.[0];
+    prompt=before&&after&&before.replace(/\s+/g,' ')===after.replace(/\s+/g,' ')
+      ? execution.prompt.slice(0,-after.length)+before : execution.prompt;
+  }
   // Serialize uses after any existing execution rendering, so a saved
   // performance plan cannot discard this request's image responsibilities.
   // Missing old manifest entries still cannot authorize a competing mapping.
@@ -788,6 +795,7 @@ const prepareVideoH3ReferenceDraftInternal = (
       executionIdentities: execution?.identities, executionCharacters: execution?.characters }, h3ReferenceWarnings: unique(warnings) }, warnings: unique(warnings), characterStates };
 };
 
+import {assetDirections,usableAsset} from './h3AssetDelivery';
 /** The mode is determined after the final selected slots have been resolved.
  * Historical retries retain their exact snapshot; no old prompt is rewritten. */
 export const prepareVideoH3ReferenceDraft = (
@@ -799,7 +807,17 @@ export const prepareVideoH3ReferenceDraft = (
   if (draft.source?.promptFormat === 'wan3' || draft.source?.promptFormat === 'happywan') {
     return { draft, warnings: draft.h3ReferenceWarnings || [], characterStates: [] };
   }
-  if (!draft.reuseTaskId && context.backend === 'comfyui' && context.workflow?.mapping.easyH3Media?.hasRefMods) {
+  if(!draft.reuseTaskId && draft.h3Delivery){
+    const old=draft.h3Delivery;
+    if(old.rendered!==draft.prompt&&old.mods.length)return {draft,issue:'已编号的 RefMod 稿已被编辑，请从原提示词重新载入以核对图号。',warnings:[],characterStates:[]};
+    draft={...draft,prompt:draft.prompt===old.rendered?old.base:draft.prompt,h3Delivery:undefined};
+  }
+  const cloud=!context.tela&&context.backend==='comfyui'&&context.server;
+  const linked=cloud&&draft.source?.promptFormat!=='seedance'&&draft.source?.promptFormat!=='ordinary'
+    &&(isH3(draft.prompt)||draft.source?.promptFormat==='h3')&&draft.references.some(r=>usableAsset(project.assets.find(a=>a.id===r.assetId))?.h3CloudMod);
+  if(!draft.reuseTaskId&&linked&&(!context.workflow?.mapping.easyH3Media||context.workflow.mapping.easyH3Media.hasRefMods))
+    return {draft,issue:'资产已绑定 RefMod，请选用无预接 RefMod 的 Easy H3 参考工作流，或解除资产绑定。',warnings:[],characterStates:[]};
+  if (!draft.reuseTaskId && !context.tela && context.backend === 'comfyui' && context.workflow?.mapping.easyH3Media?.hasRefMods) {
     const warnings = ['此工作流连接了 RefMod。同类型的 RefMod 素材排在普通参考前，编号以 Easy H3 的实际参考映射为准。'];
     return { draft: { ...draft, h3ReferenceWarnings: warnings }, warnings, characterStates: [] };
   }
@@ -817,6 +835,14 @@ export const prepareVideoH3ReferenceDraft = (
   }
   if (draft.reuseTaskId || draft.source?.promptFormat === 'seedance' || draft.source?.promptFormat === 'ordinary'
     || !isH3(prepared.draft.prompt)) return prepared;
+  if(!prepared.issue&&(cloud||context.tela||context.backend==='api')){
+    const plan=videoH3PictureNumbers(prepared.draft.references,context);
+    if(!plan.numbers&&linked)return {...prepared,issue:plan.warning||'无法核对 RefMod 图号。'};
+    if(plan.numbers)try{
+      const delivery=assetDirections(project,prepared.draft,plan.numbers,cloud||undefined);
+      if(delivery)prepared.draft={...prepared.draft,h3Delivery:delivery,prompt:delivery.rendered};
+    }catch(e){return {...prepared,issue:(e as Error).message};}
+  }
   const h3MediaMode = videoH3MediaModeContract(prepared.draft, context);
   const mismatch = videoH3MediaModeIssue(h3MediaMode);
   // Reference mode is guidance, never a local content gate for submission.

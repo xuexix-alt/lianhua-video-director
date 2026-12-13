@@ -589,6 +589,9 @@ export interface ReferenceAsset extends StoryboardImageFrameMetadata {
   videoSourceTask?: VideoGenerationTask;
   sourceShotId?: string;
   prompt?: string;
+  h3Use?: string;
+  h3CloudMod?: import('./h3AssetDelivery').AssetMod;
+  h3TelaMod?: {name:string;strength:number;copies:number};
   visualAnchor?: string;
   imageVariant?: ImageVariant;
   /** Private-profile images never enter ordinary character/storyboard references. */

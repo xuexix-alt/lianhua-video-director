@@ -1,3 +1,5 @@
+import {isVideoWorkflowReady} from './videoWorkflowLibrary';
+import {environmentId} from './comfyEnvironment';
 import { createVideoDirectorProjectSelector, rememberVideoRow, type VideoRowMemo } from './videoDirectorState';
 import { isVideoGenerationTask } from './generationTasks';
 import { videoTaskIsClearedStoppedHistory } from './videoTaskDeletionSafety';
@@ -424,7 +426,7 @@ export const videoBatchH3ReferenceContext = (
   draft: Pick<VideoGenerationDraft, 'backend' | 'apiProfileId' | 'workflowId' | 'runningHubWorkflowId' | 'referenceSlotRoles'> & Partial<Pick<VideoGenerationDraft, 'parameters'>>,
 ): VideoH3ReferenceContext => (
   draft.backend === 'comfyui'
-    ? { backend: 'comfyui', workflow: selectedComfyVideoWorkflow(settings, draft.workflowId), slotRoles: draft.referenceSlotRoles }
+    ? { backend: 'comfyui', server:environmentId(settings.comfyuiVideo?.baseUrl||''), workflow: selectedComfyVideoWorkflow(settings, draft.workflowId), slotRoles: draft.referenceSlotRoles }
     : { backend: 'api', api: videoConfiguredApiState(settings, { ...draft, parameters: draft.parameters || {} }).api, slotRoles: draft.referenceSlotRoles }
 );
 
@@ -471,6 +473,7 @@ export const videoBatchRequestFingerprint = (
     : undefined,
   language: draft.source?.language || 'zh',
   prompt: draft.prompt,
+  ...(draft.h3Delivery?.mods.length?{refmods:draft.h3Delivery.mods}:{}),
   references: referenceManifest(referenceUsageForConnection(draft, connectionIdentity, referenceOffset), assets, assetIndex),
   ...(draft.audioReferences?.length ? { audios: audioReferenceManifest(draft.audioReferences, assets, assetIndex) } : {}),
   ...(draft.videoReferences?.length ? { videos: motionReferenceManifest(draft.videoReferences, assets, assetIndex) } : {}),
@@ -505,6 +508,7 @@ const snapshotRequestFingerprint = (snapshot: VideoGenerationSnapshot): string =
     : undefined,
   language: snapshot.draft.source?.language || 'zh',
   prompt: snapshot.draft.prompt,
+  ...(snapshot.draft.h3Delivery?.mods.length?{refmods:snapshot.draft.h3Delivery.mods}:{}),
   references: snapshotReferenceManifest(snapshot),
   ...(snapshot.audios?.length ? { audios: snapshotAudioManifest(snapshot) } : {}),
   ...(snapshot.videos?.length ? { videos: snapshotMotionManifest(snapshot) } : {}),
@@ -757,7 +761,9 @@ const buildChoiceCandidate = (
       }),
     };
   }
-  draft = prepareVideoH3ReferenceDraft(project, draft, videoBatchH3ReferenceContext(settings, draft)).draft;
+  const context=videoBatchH3ReferenceContext(settings,draft);
+  // A removed target has no authoritative picture order, including a single-slot fallback.
+  if(context.backend!=='comfyui'||isVideoWorkflowReady(selectedComfyVideoWorkflow(settings,draft.workflowId)))draft=prepareVideoH3ReferenceDraft(project,draft,context).draft;
   const promptFingerprint = videoBatchPromptFingerprint(choice);
   const referenceFingerprint = videoBatchReferenceFingerprint(draft, project.assets, assetIndex);
   const requestFingerprint = videoBatchRequestFingerprint(

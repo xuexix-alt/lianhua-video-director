@@ -90,7 +90,7 @@ const job = (state: AppState, taskId: string) => [...state.project.generationTas
   const desktop = {
     videoRequest: async (payload: Request) => {
       requests.push(payload);
-      assert.equal('timeoutMs' in payload, false);
+      assert.equal(payload.timeoutMs, payload.method === 'GET' ? 20_000 : undefined, 'status polling is bounded, generation submission is not');
       assert.equal(payload.headers?.Authorization, 'Bearer private-old-key');
       if (payload.method === 'POST') return response({ id: 'remote-api', status: 'queued' });
       assert.equal(payload.method, 'GET', 'desktop bridge defaults to POST, so every polling GET must be explicit');

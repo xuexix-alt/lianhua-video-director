@@ -24,7 +24,7 @@ export function purpose(a?:ReferenceAsset){
   const kind=a.referenceEntityBinding?.kind||a.referenceRole||a.role;
   const usage=kind==='location'||kind==='scene'?'spatial layout and lighting':kind==='prop'?'object shape, material and color':
     kind==='character'?'facial features, hairstyle and wardrobe':'composition and visual style';
-  return [usage,a.visualAnchor?.split(/[\r\n]/)[0].slice(0,90)].filter(Boolean).join(' — ');
+  return a.h3Use||[usage,a.visualAnchor?.split(/[\r\n]/)[0].slice(0,90)].filter(Boolean).join(' — ');
 }
 export function castBindings(project:Project,cast:RemixPlan['cast']){
   const ids=[...new Set(cast.map(c=>c.imageId).filter(Boolean))];
@@ -47,7 +47,7 @@ export function castBindings(project:Project,cast:RemixPlan['cast']){
     const parts=pictures.map((id,j)=>{
       const row=cast.find(c=>c.imageId===id)!;
       const a=project.assets.find(a=>a.id===id);
-      const use=row.use?.trim()||(/正面|正脸/.test(row.source)?'front facial features and proportions':j?'additional view of the same face and hairstyle':a?.visualAnchor?.slice(0,80)||'face, hairstyle, proportions and wardrobe');
+      const use=row.use?.trim()||a?.h3Use||(/正面|正脸/.test(row.source)?'front facial features and proportions':j?'additional view of the same face and hairstyle':a?.visualAnchor?.slice(0,80)||'face, hairstyle, proportions and wardrobe');
       return '<Picture '+(ids.indexOf(id)+1)+'> for '+use;
     });
     return {source:role.source,label:label(pictures[0]),definition:'<Subject '+(n+1)+'> is one person. Use '+parts.join('; ')+'. Preserve this identity throughout every window.'};

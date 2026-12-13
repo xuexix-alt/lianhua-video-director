@@ -123,6 +123,7 @@ export interface VideoImageReference {
   transportImage?: VideoTransportImage;
 }
 export interface VideoGenerationDraft {
+  h3Delivery?: import('./h3AssetDelivery').Delivery;
   /** Duration supplied by the source edit, until the user overrides it. */
   sourceDurationSec?: number;
   name: string;
@@ -202,6 +203,7 @@ export interface ComfyVideoMapping {
   outputNodeId?: string;
 }
 export interface ComfyVideoWorkflowPreset {
+  environments?:Record<string,import('./comfyEnvironment').ModelBinding[]>;
   id: string;
   name: string;
   workflowJson: string;

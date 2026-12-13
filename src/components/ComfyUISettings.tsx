@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import {
-  importComfyUIApiWorkflow,
+  buildComfyUIWorkflow,bindComfyUIReferenceImages,importComfyUIApiWorkflow,
   normalizeComfyUIImageConfig,
   synchronizeComfyUIWorkflows,
   type ComfyUIWorkflowEntry,
 } from '../comfyui';
+import {EnvironmentCheck} from './ComfyEnvironment';
+import {qwen21Marker} from '../qwenImage21';
 import type { ImageApiConfig } from '../types';
 import { formatUserFacingError } from '../userFacingError';
 
@@ -55,6 +57,16 @@ export function ComfyUISettings({
   const workflows = normalizedConfig.comfyuiWorkflows;
   const activeWorkflowId = normalizedConfig.activeComfyuiWorkflowId ?? '';
   const activeWorkflow = workflows.find((workflow) => workflow.id === activeWorkflowId);
+  const [probeCount,setProbeCount]=useState(0);
+  const adaptive=activeWorkflow?.workflowJson.includes(qwen21Marker);
+  const probe=useMemo(()=>{
+    if(!activeWorkflow)return;
+    try{
+      const built=buildComfyUIWorkflow(activeWorkflow.workflowJson,{prompt:'test',negativePrompt:'',width:1024,height:1024,seed:7});
+      const graph=bindComfyUIReferenceImages(built,Array.from({length:adaptive?probeCount:0},(_,i)=>'probe-'+i+'.png'));
+      return {...activeWorkflow,workflowJson:JSON.stringify(graph),mapping:{prompt:[],images:[]}};
+    }catch(e){return (e as Error).message;}
+  },[activeWorkflow,adaptive,probeCount]);
   const pathMode = normalizedConfig.comfyuiPathMode;
   const promptPath = pathMode === 'preset'
     ? '/prompt'
@@ -225,6 +237,10 @@ export function ComfyUISettings({
       {importMessage && <div className="field-hint" role="status">{importMessage}</div>}
       {importError && <div className="field-hint" role="alert">{formatUserFacingError(importError)}</div>}
 
+      {probe&&<details><summary>图片工作流兼容性 · 检查节点与模型</summary>
+        {adaptive&&<label>模拟参考图数量<select value={probeCount} onChange={e=>setProbeCount(+e.target.value)}>{Array.from({length:17},(_,n)=><option key={n} value={n}>{n||'文生图'}</option>)}</select></label>}
+        {typeof probe==='string'?<small role="alert">{probe}</small>:<EnvironmentCheck config={config} draft={probe} image patch={()=>{}}/>}
+      </details>}
       <div className="hint-box">
         <strong>当前实际生效：</strong>{' '}
         {activeWorkflow ? `${activeWorkflow.name}（${activeWorkflow.id}）` : '无工作流'}

@@ -174,5 +174,6 @@ assert.match(workbench, /aria-label="私密生图 API 配置"/u);
 assert.match(workbench, /const requestedImageApi = cloneImageBatchConfig\(imageWorkbenchApi\)/u);
 assert.match(workbench, /privateImageApiProfileId: profileId \|\| null/u);
 assert.match(workbench, /imageApiSnapshot: requestedImageApiSnapshot/u);
-assert.match(app, /await resolveImageApiForRegeneration\(state.settings, originalTask.imageApiSnapshot\)/u);
+assert.match(app, /const requestedApiSnapshot = currentShotRegeneration && !frozenReferenceRegeneration \? undefined : originalTask\.imageApiSnapshot;/u);
+assert.match(app, /await resolveImageApiForRegeneration\(state\.settings, requestedApiSnapshot\)/u);
 console.log('Private API selection checks passed: independent selection, frozen A/B transport, credential isolation, safe snapshots, model/key retry, changed-option rejection, restart and deletion/disable safety; zero live requests.');

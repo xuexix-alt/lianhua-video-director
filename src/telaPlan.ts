@@ -8,7 +8,7 @@ export interface TelaForm {
   swap?:{uses:string[];blur:number;fix:boolean;denoise:number;skipMulti:boolean};
   standard25?:boolean;
   loras?:{name:string;strength:number;method:'fold'|'branch'|'ref'}[];
-  refmods?:{name:string;strength:number;copies:number}[];
+  refmods?:{name:string;strength:number;copies:number;fromAsset?:boolean}[];
   speed:TelaSpeed; budget:string; seed:number; images:string[]; clip:string; audio:'none'|'generate'|'forced';
   checkpoint:string; encoder:string; strength:number; spark:boolean;
 }

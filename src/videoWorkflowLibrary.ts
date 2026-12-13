@@ -129,7 +129,10 @@ export const inspectVideoWorkflowWarnings = (workflow: ComfyVideoWorkflowPreset)
       destinations.add(destination);
     } catch (cause) { warnings.push(`${label}：${cause instanceof Error ? cause.message : '无效映射。'}`); }
   };
-  workflow.mapping.images.forEach((binding, index) => check(binding, `可选图片槽 ${index + 1}`));
+  const dynamic=(binding:ComfyVideoInputBinding,kind:string,index:number)=>workflow.mapping.easyH3Media?.nodeId===binding.nodeId
+    &&binding.inputName===kind+'_'+(index+1);
+  workflow.mapping.images.forEach((binding, index) => !dynamic(binding,'image',index)&&check(binding, `可选图片槽 ${index + 1}`));
+  workflow.mapping.videos?.forEach((binding, index) => !dynamic(binding,'video',index)&&check(binding, '视频槽 '+(index+1)));
   Object.entries(workflow.mapping.parameters || {}).forEach(([name, binding]) => check(binding, `可选参数 ${name}`));
   return warnings;
 };
@@ -157,6 +160,31 @@ export const importVideoWorkflowPreset = (source: string, name: string, workflow
 export const copyVideoWorkflowPreset = (source: ComfyVideoWorkflowPreset, workflows: readonly ComfyVideoWorkflowPreset[], now = Date.now()): ComfyVideoWorkflowPreset => ({
   ...clone(source), id: newId(), name: uniqueVideoWorkflowName(`${source.name} · 副本`, workflows), createdAt: now, updatedAt: now,
 });
+
+export function copyEasyH3References(source:ComfyVideoWorkflowPreset,workflows:readonly ComfyVideoWorkflowPreset[]){
+  const next=copyVideoWorkflowPreset(source,workflows);
+  const nodes=parseComfyVideoWorkflow(next.workflowJson);
+  const setups=Object.entries(nodes).filter(([,n])=>n.class_type==='FeiHouEasyH3Setup');
+  const [id,setup]=setups[0]||[];
+  const edge=setup?.inputs.h3_media;
+  const media=Array.isArray(edge)&&edge[1]===0?nodes[edge[0]]:undefined;
+  if(setups.length!==1||media?.class_type!=='FeiHouEasyH3Media')throw Error('请选用单个 Easy H3 Setup 直连 Media 的工作流。');
+  const detached=new Set<string>();
+  for(const [node,pattern] of [[setup,/^(refmods|media_(?:(?:type|trim)_)?\d+)$/],[media,/^(?:image|video|audio)_\d+$/]] as const){
+    for(const [k,v] of Object.entries(node.inputs))if(pattern.test(k)){
+      if(Array.isArray(v))detached.add(String(v[0]));
+      delete node.inputs[k];
+    }
+  }
+  setup.inputs.mode='reference';
+  for(const k of detached)if(!Object.values(nodes).some(n=>Object.values(n.inputs).some(v=>Array.isArray(v)&&String(v[0])===k)))delete nodes[k];
+  const valid=(b:ComfyVideoInputBinding)=>Object.prototype.hasOwnProperty.call(nodes,b.nodeId)&&Object.prototype.hasOwnProperty.call(nodes[b.nodeId].inputs,b.inputName);
+  next.mapping={...next.mapping,prompt:[{nodeId:id,inputName:'prompt'}],images:[],videos:[],easyH3Media:undefined,
+    parameters:Object.fromEntries(Object.entries(next.mapping.parameters||{}).filter(([,v])=>valid(v)))};
+  if(next.environments)next.environments=Object.fromEntries(Object.entries(next.environments).map(([key,v])=>[key,v.filter(valid)]));
+  next.workflowJson=JSON.stringify(nodes,null,2);
+  return next;
+}
 
 export const saveVideoWorkflowPreset = (config: ComfyVideoConfig, draft: ComfyVideoWorkflowPreset, now = Date.now()): ComfyVideoConfig => {
   if (!draft.name.trim()) throw new Error('请填写工作流名称后再保存。');

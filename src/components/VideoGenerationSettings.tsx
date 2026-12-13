@@ -1,3 +1,4 @@
+import {EnvironmentPicker} from './ComfyEnvironment';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Copy, Film, FolderOpen, RefreshCw, Save, Settings2, Trash2, Upload, X } from 'lucide-react';
 import { formatUserFacingError } from '../userFacingError';
@@ -275,7 +276,8 @@ export function VideoGenerationSettings({ settings, onChange, getCurrentSettings
       </section>}
     </div> : <div className="vgs-main comfyui-video-settings-form">
       <section className="vgs-card"><div className="vgs-card-title"><h3>ComfyUI 连接</h3><label className="check-row video-settings-enable-row"><input type="checkbox" checked={comfy.enabled} onChange={(event) => patchComfy({ enabled: event.target.checked })} />启用 ComfyUI 视频</label></div>
-        <div className="vgs-fields"><label className="field"><span>ComfyUI 视频地址</span><input aria-label="ComfyUI 视频地址" value={comfy.baseUrl} placeholder="http://127.0.0.1:8188" onChange={(event) => patchComfy({ baseUrl: event.target.value })} /></label><label className="field"><span>认证密钥（本地通常留空）</span><input aria-label="ComfyUI 视频认证密钥" type="password" value={comfy.apiKey} onChange={(event) => patchComfy({ apiKey: event.target.value })} /></label>
+        <EnvironmentPicker config={comfy} change={next=>{setPathMode(next.promptPath==='/prompt'?'standard':'custom');patchComfy(next);}}/>
+        <div className="vgs-fields"><label className="field"><span>ComfyUI 视频地址</span><input aria-label="ComfyUI 视频地址" value={comfy.baseUrl} placeholder="http://127.0.0.1:8188" onChange={(event) => patchComfy({ baseUrl: event.target.value, apiKey: "" })} /></label><label className="field"><span>认证密钥（本地通常留空）</span><input aria-label="ComfyUI 视频认证密钥" type="password" value={comfy.apiKey} onChange={(event) => patchComfy({ apiKey: event.target.value })} /></label>
         <label className="field"><span>接口路径模式</span><select aria-label="视频 ComfyUI 接口路径模式" value={pathMode} onChange={(event) => { const mode = event.target.value as 'standard' | 'custom'; setPathMode(mode); if (mode === 'standard') patchComfy({ promptPath: '/prompt' }); }}><option value="standard">标准 ComfyUI（/prompt）</option><option value="custom">自定义提交路径</option></select></label><label className="field"><span>任务提交路径</span><input aria-label="视频任务提交路径" disabled={pathMode === 'standard'} value={comfy.promptPath || '/prompt'} onChange={(event) => patchComfy({ promptPath: event.target.value })} /></label></div>
         <div className="vgs-connection-footer">{permission}<button type="button" className="btn small ghost" disabled={settings.imageApi.backend !== 'comfyui'} onClick={() => { const source = currentSettings().imageApi; patchComfy({ baseUrl: source.baseUrl, apiKey: source.apiKey }); setMessage('已复制生图连接地址与密钥；生图工作流未改动。'); }}><Copy size={13} />复制生图连接地址</button></div>
       </section>

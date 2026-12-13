@@ -1,3 +1,4 @@
+import {usableAsset} from '../h3AssetDelivery';
 import {TelaSwap} from './TelaSwap';
 import {TelaAdapters} from './TelaAdapters';
 import {useEffect,useState} from 'react';
@@ -16,7 +17,7 @@ import {Cpu,Images,Play,Scan,CircleCheck,SlidersHorizontal} from 'lucide-react';
 import ModelCenter,{modelWarning} from './TelaModelCenter';
 
 type Info=Awaited<ReturnType<TelaBridge['info']>>;
-type Props={project:Project;config:TextApiConfig;input?:Partial<TelaForm>; consumed:()=>void;update:(fn:(p:Project)=>Project)=>void;navigate:(view:ViewKey)=>void};
+type Props={vision:import('../types').VisionApiConfig;project:Project;config:TextApiConfig;input?:Partial<TelaForm>; consumed:()=>void;update:(fn:(p:Project)=>Project)=>void;navigate:(view:ViewKey)=>void};
 function modelsFor(info:Info,mode:TelaForm['mode']){
   const match=mode==='image'?/image/i:mode==='frame'?/fl2v/i:/ref2v|remix|viggle[_-]remake/i;
   const risk=(name:string)=>Number(!!modelWarning(info.inventory,'diffusion_models',name));
@@ -29,13 +30,13 @@ function progress(job:TelaJob){
   if(job.state==='生成中'&&last)return '窗口 '+last[1]+' · 采样 '+last[2];
   return job.state;
 }
-export default function TelaPanel({project,config,input,consumed,update,navigate}:Props){
+export default function TelaPanel({vision,project,config,input,consumed,update,navigate}:Props){
   const api=window.lianhuaDesktop?.tela;
   const key='tela-v1-'+project.id;
   const [form,set]=useState<TelaForm>(()=>{
     let stored;
     try{stored=JSON.parse(localStorage.getItem(key)||'null');}catch{/* use defaults */}
-    return {...telaDefaults(),...stored,...input,size:alignTelaSize(input?.size??stored?.size??telaDefaults().size),...(input?{speed:'normal',checkpoint:'',swap:undefined,director:undefined,loras:[],refmods:[],standard25:false,audio:input.audio??(stored?.audio==='forced'?'none':stored?.audio??'none')}:{})};
+    return {...telaDefaults(),...stored,...input,size:alignTelaSize(input?.size??stored?.size??telaDefaults().size),...(input?{speed:'normal',checkpoint:'',swap:undefined,director:undefined,loras:[],refmods:input.refmods||[],standard25:false,audio:input.audio??(stored?.audio==='forced'?'none':stored?.audio??'none')}:{})};
   });
   const [directing,direct]=useState(false);
   const [center,showCenter]=useState(false);
@@ -49,7 +50,7 @@ export default function TelaPanel({project,config,input,consumed,update,navigate
       const kept=options.includes(prev.checkpoint);
       const checkpoint=kept?prev.checkpoint:options[0]||'';
       const supported=prev.mode==='ref'&&data.pika&&/ref2v/i.test(checkpoint)&&!/w4a8/i.test(checkpoint);
-      return {...prev,checkpoint,...(!kept?{swap:undefined,loras:[],refmods:[],standard25:false}:{}),
+      return {...prev,checkpoint,...(!kept?{swap:undefined,loras:[],refmods:!prev.checkpoint&&prev.mode==='ref'?prev.refmods:[],standard25:false}:{}),
         speed:!kept&&supported&&/singularity.*int8/i.test(checkpoint)?'pika':
           kept&&((prev.speed==='pika'&&supported)||(prev.speed==='turbo'&&data.turbo&&!/convrot/i.test(checkpoint)))?prev.speed:'normal',
         encoder:data.encoders.includes(prev.encoder)?prev.encoder:data.encoders.find(e=>/h3/i.test(e)&&/int4/i.test(e)&&!modelWarning(data.inventory,'text_encoders',e))||data.encoders.find(e=>/h3/i.test(e)&&!modelWarning(data.inventory,'text_encoders',e))||data.encoders[0]||''};
@@ -81,7 +82,14 @@ export default function TelaPanel({project,config,input,consumed,update,navigate
     const reset=(changes.images&&JSON.stringify(changes.images)!==JSON.stringify(prev.images))||
       (changes.mode!==undefined&&changes.mode!==prev.mode)||(changes.clip!==undefined&&changes.clip!==prev.clip)||
       (changes.checkpoint!==undefined&&changes.checkpoint!==prev.checkpoint);
-    return {...prev,...changes,...(reset?{swap:undefined}:{})};
+    const next={...prev,...changes,...(reset?{swap:undefined}:{})};
+    if(changes.images&&next.mode==='ref'&&!changes.refmods){
+      const mods=changes.images.flatMap(id=>usableAsset(project.assets.find(a=>a.id===id))?.h3TelaMod||[]);
+      const keep=(prev.refmods||[]).filter(m=>!m.fromAsset||mods.some(v=>v.name===m.name));
+      for(const mod of mods)if(!keep.some(v=>v.name===mod.name))keep.push({...mod,fromAsset:true});
+      next.refmods=keep;
+    }
+    return next;
   });
   const image=form.mode==='image',frame=form.mode==='frame';
   const plan=telaPlan(form);
@@ -177,7 +185,7 @@ export default function TelaPanel({project,config,input,consumed,update,navigate
     <label>{frame?'首帧 → 尾帧':'参考图 · 按添加顺序编号'}<select value="" disabled={frame&&form.images.length>=2} onChange={e=>{if(e.target.value)patch({images:[...form.images,e.target.value]});}}>
       <option value="">＋ 从资产库添加图片</option>{images.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
     {form.images.map((id,i)=>{const asset=images.find(a=>a.id===id);return <div className="tl-asset" key={i}>{asset&&<img src={assetPreviewUrl(asset)} alt=""/>}<span>{frame?(i?'尾帧':'首帧'):'Picture '+(i+1)} · {asset?.name||'素材缺失'}</span><button className="btn small" onClick={()=>patch({images:form.images.filter((_,k)=>i!==k)})}>移除</button></div>;})}
-    {form.mode==='ref'&&form.images.length>0&&<TelaReferenceReview config={config} key={JSON.stringify([project.id,form.prompt,form.images,form.clip,form.seconds,form.window,form.overlap,form.swap?.uses,form.images.map(id=>project.assets.find(a=>a.id===id)?.referenceEntityBinding)])} project={project} form={form} apply={patch}/>}
+    {form.mode==='ref'&&form.images.length>0&&<TelaReferenceReview vision={vision} config={config} key={JSON.stringify([project.id,form.prompt,form.images,form.clip,form.seconds,form.window,form.overlap,form.swap?.uses,form.images.map(id=>project.assets.find(a=>a.id===id)?.referenceEntityBinding)])} project={project} form={form} apply={patch}/>}
     {form.mode==='ref'&&<label>动作参考 · Video 1<select value={form.clip} onChange={e=>{const clip=e.target.value;const seconds=clips.find(c=>c.id===clip)?.durationSec;patch({clip,...(!clip&&form.audio==='forced'?{audio:'none' as const}:{}),...(seconds&&seconds>0&&!form.director?{seconds}:{})});}}><option value="">不使用参考片</option>{clips.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     </section>
     {form.mode==='ref'&&<section><TelaSwap info={info} form={form} project={project} patch={patch}/></section>}
