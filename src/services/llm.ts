@@ -132,6 +132,7 @@ import {
 } from '../masterTimeline';
 import { DEFAULT_FIRST_PERSON_SUBJECT } from '../semanticEvents';
 import { STORY_ANALYSIS_SKILL } from '../storyAnalysisSkill';
+import { buildDirectorInstruction } from '../directorInstructions';
 import { SEMANTIC_SEGMENT_SOURCE_AUTHORITY, semanticSegmentStoryContent, type SemanticSegmentSourceContext } from '../semanticSequencePlan';
 import { normalizeGeneratedImageData } from '../generatedImageData';
 import { normalizeReferenceImageDataUrl, referenceImageFileName } from '../imageReferenceData';
@@ -1650,6 +1651,7 @@ const requestStoryVisualText = async (
   void rules;
   const systemPrompt = [
     '你是中文剧情动作编辑，依据完整故事理解事件与身体行动。',
+    buildDirectorInstruction({ task: data.stage === 'understanding' ? 'visual-planning' : 'visual-rewrite' }).text,
     STORY_VISUAL_ACTION_CONTRACT,
     context?.referenceContext ? STORY_REFERENCE_CONTEXT_RULE : '',
   ].filter(Boolean).join('\n\n');

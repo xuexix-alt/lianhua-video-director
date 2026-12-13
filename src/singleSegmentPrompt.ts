@@ -36,6 +36,7 @@ import {
 } from './h3PromptProtocol';
 import { createH3IdentityDeliveryReader, H3_IDENTITY_BINDINGS_RULE, H3_PERFORMANCE_DELIVERY_RULE, readH3DeliveryEnvelope } from './h3IdentityBindings';
 import { h3KeepsScore, h3MusicRequested, isH3PerformanceEvent, normalizeH3PerformancePlan, renderH3PerformancePlan } from './h3PerformancePlan';
+import { buildDirectorInstruction, normalizeDirectorH3Mode } from './directorInstructions';
 import { adoptH3ShotPresentation, h3VisualHandStateIssues, mergeH3VisualSources, renderCanonicalH3VisualTimeline, type H3VisualSource, type H3VisualTimelineSource } from './h3SharedVisualTimeline';
 import { SHOT_BLOCKING_CAMERA_RULE } from './spatialContinuityRules';
 import { restoreH3SegmentVisualIdentities } from './h3SegmentDossier';
@@ -323,6 +324,7 @@ const H3_SEGMENT_VISUAL_SOURCE_RULES = [
 ];
 
 const H3_SEGMENT_SPEECH_TASK = [
+  buildDirectorInstruction({ task: 'shot-planning' }).text,
   '把当前片段的完整 sourceStoryContent、sourceDialogues、逐镜 sourceExcerpt 和已采用的拍摄资料读完，分别交付实际发话与完整可拍内容。原文中实际说出的原话和正在发生的说话计入发话。明确作为声音出现的心声与旁白照原渠道编排。比如「他一边继续讲第三题，一边收书」，speech 的 text 可以是「我们接着看第三题。」，动作写「他把书合上并收起」，同时把这条发话的 eventId 填入该动作的 speechEventId。「她听他讲过」、「她想说但没开口」以及引号标记的器物声都属于各自原有的事件。',
   '如有 originalEvidence，按事件 id 对照 sourceEvents，从原小说对应句辨认已写明的动作和旧稿细化时补出的手势。保留原文明确的用手方式、承托位置与接触顺序。原文只写整理局部时，结合当前持物状态安排操作手；用户改写的段落以本次正文明确指定的动作和用手方式为准。',
   H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
@@ -1156,6 +1158,7 @@ export async function generateSingleSegmentPrompt(
       H3_CLIP_TIME_RULE,
       DIALOGUE_LANGUAGE_RULE,
       H3_DIALOGUE_FORMAT_RULE,
+      buildDirectorInstruction({ task: 'h3-delivery', h3Mode: chooseDeliveryFormat ? normalizeDirectorH3Mode(deliveryPromptMode) : undefined, finalFormat: chooseDeliveryFormat, descriptionLanguage: 'zh', includeExample: chooseDeliveryFormat }).text,
       H3_FINAL_BODY_FORMAT_RULE,
       H3_PERFORMANCE_DELIVERY_RULE,
       ...(writeNewEyelines || segmentRegenerate ? [H3_SHOT_EYELINE_RULE] : []),
@@ -1229,7 +1232,7 @@ export async function generateSingleSegmentPrompt(
       else input.onStage?.('review');
       assertCurrent();
       const converterRules = conversion?.system.match(/<video_conversion_converter_rules>[\s\S]*?<\/video_conversion_converter_rules>/u)?.[0] || '';
-      const system = [converterRules, H3_SEGMENT_VISUAL_TASK, VIDEO_SELECTED_STYLE_DELIVERY_RULE, H3_IDENTITY_BINDINGS_RULE,
+      const system = [converterRules, buildDirectorInstruction({ task: 'h3-delivery', h3Mode: normalizeDirectorH3Mode(deliveryPromptMode), finalFormat: true, descriptionLanguage: 'zh' }).text, H3_SEGMENT_VISUAL_TASK, VIDEO_SELECTED_STYLE_DELIVERY_RULE, H3_IDENTITY_BINDINGS_RULE,
         CHARACTER_PARTICIPATION_RULE, H3_SCENE_CHARACTER_RULE, referenceNotice, ...(framing.length ? [DIRECTOR_FRAMING_RULE] : [])].join('\n\n');
       return input.request(repair ? system + repairInstruction : system, user, 'review', { maxTokens: createH3OutputAllowance(input.maxOutputTokens, true)?.maxTokens,
         jsonObject: true, usageStage: 'h3-visual-writing' });

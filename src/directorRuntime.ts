@@ -1,4 +1,5 @@
 import {buildDirectorContext} from './superDirector';
+import {buildDirectorInstruction} from './directorInstructions';
 import {renderH3DeliverySections} from './h3DeliverySections';
 import {telaPlan,telaWindows,type TelaForm} from './telaPlan';
 import type {Storyboard,TextApiConfig} from './types';
@@ -14,7 +15,8 @@ export const directorSkills={
 };
 
 export function selectedSkills(brief:Brief){
-  const skills=[{name:'H3 · 三段 / 六段',rule:directorSkills.h3}];
+  const guidance=buildDirectorInstruction({task:'long-video'});
+  const skills=[{name:'统一导演指导 · v'+guidance.version,rule:guidance.text},{name:'H3 · 三段 / 六段',rule:directorSkills.h3}];
   if(brief.cuts.length>1||brief.cuts.some(c=>c.seconds>5))skills.push({name:'长视频接续',rule:directorSkills.continuity});
   if(brief.cuts.some(c=>c.origin))skills.push({name:'FeiHou · 2026-11-14',rule:'Preserve each assigned <Picture N> and <Video 1> label. Source ranges refer to source footage only. Cut on reset boundaries and continue movement within a split block.'});
   if(brief.superDirector){
