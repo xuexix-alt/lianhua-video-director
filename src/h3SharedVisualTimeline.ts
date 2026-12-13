@@ -26,6 +26,8 @@ export interface H3VisualSourceAction {
   expression?: string;
   /** Both hands after this action, relative to the actor's own body. */
   handsAfter?: { leftHand: string; rightHand: string; handContacts?: H3HandContacts };
+  /** Explicitly distinguish actor hand operations from passive events. */
+  handAction?: boolean;
   /** Hands that must be free before this action begins. */
   requiresFreeHands?: readonly H3HandSide[];
   sound?: string;
@@ -53,7 +55,7 @@ export type H3VisualTimelineSource = H3VisualSource & {
   adoptedDirection?: string;
 };
 
-const HAND_ACTION_EVIDENCE = /(?:左手|右手|双手|手指|手掌|手部|手中|手里|掌中|用手|握|抓|拿|持|托|扶|按|推|拉|接|递|交|放下|松开|拾起|捡起|\bhand\b|\bfinger\b|\bpalm\b|\bgrip\b|\bhold\b|\bpick up\b|\bpass\b|\btouch\b|\bpress\b)/iu;
+const HAND_ACTION_EVIDENCE = /(?:左手|右手|双手|手指|手掌|手部|手中|手里|掌中|用手|握住|抓住|拿起|持有|托住|扶住|按下|推开|拉开|接过|递给|交给|放下|松开|拾起|捡起|\bhand\b|\bfinger\b|\bpalm\b|\bgrip\b|\bhold\b|\bpick up\b|\bpass\b|\btouch\b|\bpress\b)/iu;
 const HAND_OBJECT_MANIPULATION_EVIDENCE = /(?:(?:拧|旋转|转动|打开|关闭|按下|点击|点按|滑动|触碰|触摸|拆开|扣上|系上|解开|戴上|摘下|拿起|放回|放进|取出|收起|提起|递给|接过|交给).{0,8}(?:手机|杯|钥匙|笔|门|瓶盖|背包|道具|物件|按钮|屏幕|拉链)|\b(?:twist|turn|open|close|press|tap|swipe|touch|pick up|put down|hand over|remove|wear)\b.{0,24}\b(?:phone|cup|key|bottle|door|bag|button|screen|zipper)\b)/iu;
 
 /** Every shot must declare its visible actor inventory and matching hand states; hand-action entries also require complete post-action states. */
@@ -88,8 +90,10 @@ export const h3VisualHandStateIssues = (sources: ReadonlyMap<number, H3VisualTim
     }
     const relevantActions = (Array.isArray(source.actions) ? source.actions : []).filter((action) => {
       if (!action || typeof action !== 'object') return false;
-      // Passive objects and camera motion do not consume an actor's hands.
-      if (!byActor.has(inlineText(action.actor)) && !visibleActors.includes(inlineText(action.actor))) return false;
+      if (action.handAction === true || action.handsAfter || action.requiresFreeHands?.length) return true;
+      if (action.handAction === false) return false;
+      // Legacy prose heuristic only for named actors; passive objects/camera do not consume hands.
+      if (!visibleActors.includes(inlineText(action.actor))) return false;
       const text = [action.movement, action.visibleResult || ''].join(' ');
       return HAND_ACTION_EVIDENCE.test(text) || HAND_OBJECT_MANIPULATION_EVIDENCE.test(text);
     });
