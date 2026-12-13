@@ -5,7 +5,11 @@ export interface TelaForm {
   director?:{imported?:{anchors:string;master:string;fields:(Record<string,string>|undefined)[]};local:string;carries:string[];sources:string[];ranges?:{start:number;end:number;label:string;reset:boolean}[]};
   mode:TelaMode; prompt:string; size:string; seconds:number; window:number; blend:'auto'|'pin'|'average'|'warmup';
   overlap?:number;rope?:'local'|'global';steps?:number;cfg?:number;sampler?:string;shift?:string;
-  speed:TelaSpeed; budget:string; seed:number; images:string[]; clip:string; audio:'none'|'generate';
+  swap?:{uses:string[];blur:number;fix:boolean;denoise:number;skipMulti:boolean};
+  standard25?:boolean;
+  loras?:{name:string;strength:number;method:'fold'|'branch'|'ref'}[];
+  refmods?:{name:string;strength:number;copies:number}[];
+  speed:TelaSpeed; budget:string; seed:number; images:string[]; clip:string; audio:'none'|'generate'|'forced';
   checkpoint:string; encoder:string; strength:number; spark:boolean;
 }
 export type Retake = {parentId:string;start:number;end:number;prompt:string;seed:number};
@@ -13,11 +17,12 @@ export type RenderRequest={project:string;retake:Retake}|{project:string;resumeI
 export type RenderPlan={
   id:string;project:string;token?:string;ready?:boolean;resume?:boolean;reuse?:boolean;frames:number;windows:number;
   engine:{version:string;sha256:string};models:{name:string;bytes:number}[];args:string[];seed:number;
+  swap?:TelaForm['swap'] & {args?:string[];prompt?:string};
   expected:{image:boolean;size:string;frames:number;audio:boolean};retake?:Retake;
   prompt:string;promptHash:string;refs:{name:string;sha256:string}[];
 };
 export type TelaReview={decision:'通过'|'需返工';note:string;at:number};
-export type TelaJob = {id:string;checkpoint?:string;recoverable?:boolean;events?:{state:string;time:number}[];
+export type TelaJob = {id:string;original?:import('./storage').ManagedMediaResult;fixNote?:string;checkpoint?:string;recoverable?:boolean;events?:{state:string;time:number}[];
   qa?:{size:string;frames:number;seconds:number;audio:boolean;issues:string[]};review?:TelaReview;retake?:Retake; project:string; state:string; log:string; started:number; file?:import('./storage').ManagedMediaResult; form:TelaForm};
 export type ModelRow={key:string;local:boolean;managed:boolean;size:number;backup:boolean;spec?:string;warning?:string;total?:number;free?:number;match?:'pending'|'different'|'same'|'missing'};
 export type Inventory={base:string;rows:ModelRow[];checked:string;notice:string};
@@ -37,7 +42,7 @@ export interface TelaBridge {
   status:()=>Promise<{home:string;progress:string;url:string;installed:boolean}>;
   offline:()=>Promise<Awaited<ReturnType<TelaBridge['info']>>|undefined>;
   models:()=>Promise<Awaited<ReturnType<TelaBridge['info']>>|undefined>;
-  info:()=>Promise<{home:string;modelRoot:string; inventory:Inventory; version:string; models:string[]; encoders:string[]; pika:string; turbo:string}>;
+  info:()=>Promise<{home:string;modelRoot:string; inventory:Inventory; version:string; models:string[]; encoders:string[]; loras?:string[];refmods?:string[]; pika:string; turbo:string}>;
   dryRun:(value:RenderRequest)=>Promise<RenderPlan>;
   submit:(value:{project:string;token:string})=>Promise<string>;
   details:(value:{project:string;id:string})=>Promise<RenderPlan|undefined>;
@@ -85,6 +90,17 @@ function secondsLabel(seconds:number) {
 }
 // A shot belongs to the new part of one window. The tail may overlap more than 39 frames.
 export function telaPlan(form:TelaForm) {
+  const plan=planWindows(form);
+  if(!form.swap||form.mode!=='ref')return plan;
+  const views=form.swap.uses.map((use,i)=>'<Picture '+(i+1)+'> for '+use.trim()).join('; ');
+  const lock='Identity lock: '+views+'. These views show one person. Replace only the single lead in <Video 1>. Keep that same identity across cuts and overlaps. Use the video for movement, timing and framing only.';
+  return {...plan,parts:plan.parts.map(part=>{
+    if(!part.trim())return part;
+    const heading=/^subject_definitions[ \t]*[:：][ \t]*/m;
+    return heading.test(part)?part.replace(heading,h=>h+'\n'+lock+'\n'):lock+'\n'+part;
+  })};
+}
+function planWindows(form:TelaForm) {
   const {frames,windows}=telaWindows(form.seconds,form.mode==='image'?0:form.window,form.overlap);
   const prompt=form.prompt.trim();
   const director=form.director;
@@ -146,7 +162,7 @@ export function telaPlan(form:TelaForm) {
   return {frames,windows,parts};
 }
 
-export const telaSizes=['384x256','512x512','768x448','448x768','768x768','1024x1024','768x1024','1024x768','1024x576','576x1024','1280x736','736x1280'];
+export const telaSizes=['384x256','512x512','768x448','448x768','768x768','1024x1024','768x1024','1024x768','1024x576','576x1024','1280x736','736x1280','1536x864','864x1536'];
 export function alignTelaSize(size:string){
   const match=typeof size==='string'&&/^([0-9]{1,5})[x×]([0-9]{1,5})$/i.exec(size.trim());
   if(!match||!Number(match[1])||!Number(match[2]))return '768x448';

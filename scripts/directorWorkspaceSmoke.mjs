@@ -10,9 +10,12 @@ const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',co
  import DirectorWorkspace from './src/components/DirectorWorkspace';
  const project={id:'p',name:'合成测试',sourceDocuments:[],characters:[{id:'a',name:'甲'}],generationTasks:[],storyboards:[{id:'b',shots:[]}]};
  window.writes=[];
- window.lianhuaDesktop={directorAgent:{history:async()=>({messages:[]}),subscribe:()=>()=>{},
+ window.lianhuaDesktop={request:async r=>{
+   window.textRequest=JSON.parse(r.body);
+   return {status:200,body:JSON.stringify({choices:[{message:{content:'文本分析完成'},finish_reason:'stop'}]})};
+ },directorAgent:{history:async()=>({messages:[]}),subscribe:()=>()=>{},
    turn:async r=>{window.last=r;return {text:r.prompt.startsWith('草案')?'{"text":"新稿"}':'分析完成'};}},tela:{jobs:async()=>[]}};
- createRoot(document.getElementById('root')).render(<DirectorWorkspace project={project} view="story" story="测试正文" requirement="保留" board="b"
+ createRoot(document.getElementById('root')).render(<DirectorWorkspace config={{enabled:true,model:'test',provider:'openai_compatible',baseUrl:'https://example.invalid/v1',apiKey:'dummy',maxTokens:2000,temperature:.4}} project={project} view="story" story="测试正文" requirement="保留" board="b"
    current={()=>({project,story:window.changed?'其他编辑':'测试正文'})} onStory={v=>window.writes.push(v)} onAppend={v=>window.writes.push(v)}/>);
 `},bundle:true,jsx:'automatic',write:false,outdir:'tmp',loader:{'.woff2':'empty','.png':'empty','.svg':'empty'},logLevel:'silent'});
 const browser=await chromium.launch({headless:true});
@@ -26,6 +29,11 @@ try{
  const click=name=>button(name).click();
  const writes=()=>page.evaluate(()=>window.writes);
  await click('导演工作区');
+ assert.equal(await page.getByLabel('助手服务').inputValue(),'text');
+ await click('只读分析');
+ await page.getByText('文本分析完成',{exact:true}).waitFor();
+ assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(window.textRequest)),/测试正文/);
+ await page.getByLabel('助手服务').selectOption('codex');
  await click('只读分析');
  await page.getByText('分析完成',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.last.mode),'workspace');

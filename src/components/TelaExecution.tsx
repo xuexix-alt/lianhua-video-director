@@ -4,6 +4,8 @@ import type {RenderPlan,TelaBridge,TelaJob,TelaReview} from '../telaPlan';
 
 function Manifest({plan:p}:{plan:RenderPlan}){
   const target=p.expected;
+  const arg=(key:string)=>p.args.includes(key)?p.args[p.args.indexOf(key)+1]:undefined;
+  const knots=arg('--knots');
   return <>
     <div className="tl-contract">
       <div><small>交付</small><b>{target.size.replace('x',' × ')}</b></div>
@@ -12,7 +14,12 @@ function Manifest({plan:p}:{plan:RenderPlan}){
       <div><small>实际种子</small><b>{p.seed}</b></div>
     </div>
     {p.retake&&<strong>替换第 {p.retake.start+1}–{p.retake.end-2} 帧 · 来源 {p.retake.parentId.slice(0,8)}</strong>}
-    <small>{target.image?'图片':p.retake?'保留原声':target.audio?'生成音轨':'静音'} · {p.engine.version} · 本机执行</small>
+    <small>{target.image?'图片':p.retake?'保留原声':arg('--audio')==='forced'?'参考片原声':target.audio?'生成音轨':'静音'} · {p.engine.version} · 本机执行</small>
+    {!target.image&&<small>采样 {knots?knots.split(',').length-1+' 步':arg('--steps')||'引擎默认'} · {arg('--sampler')||'自动'} · CFG {arg('--cfg')} · Spark {arg('--spark')} {arg('--window-blend')&&' · 接续 '+arg('--window-blend')}</small>}
+    {p.swap&&<details open><summary>单人替换 · 原脸弱化 {p.swap.blur||'关闭'} · {p.swap.fix?'两次渲染':'一次渲染'}</summary>
+      <small>{p.swap.uses.join(' / ')} · 检测多人时{p.swap.skipMulti?'跳过该帧的脸部处理':'停止脸部处理'}</small>
+      {p.swap.fix&&<><small>修复强度 {p.swap.denoise} · 保留首版</small><pre>{p.swap.prompt}</pre><pre>{JSON.stringify(p.swap.args)}</pre></>}
+    </details>}
     <small>{p.models.map(m=>m.name).join('　/　')}</small>
     {p.refs.length>0&&<details open><summary>参考顺序 · {p.refs.length}</summary>
       {p.refs.map((r,i)=><small key={i}>{i+1}. {r.name} · {r.sha256.slice(0,12)}</small>)}</details>}

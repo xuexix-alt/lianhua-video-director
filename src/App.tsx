@@ -10997,7 +10997,7 @@ export default function App() {
           </div>
           <div className="top-actions">
             <PresetManager key={JSON.stringify(['presets',state.project.id,currentChapterId])} project={editorProject} config={state.settings.textApi}/>
-            <DirectorWorkspace key={JSON.stringify([state.project.id,currentChapterId])}
+            <DirectorWorkspace config={textApiForProject(state.settings.textApi,state.project,{chapterId:currentChapterId})} key={JSON.stringify([state.project.id,currentChapterId])}
               project={editorProject} view={view} story={storyInput} requirement={extraRequirement}
               board={activeStoryboard?.id||""} busy={Boolean(busy||storyExpansionBusy||planningBusy||sequenceBatchRunning)}
               current={()=>({project:chapterScopeProject(stateRef.current.project),story:storyDraftRef.current.storyInput})}

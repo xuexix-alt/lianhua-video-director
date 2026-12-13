@@ -209,11 +209,11 @@ export default function LongDirector({project,form:base,config,apply,close}:Prop
       </fieldset>
       <div className="ld-preview">
         <h3>03　审阅接续</h3>
-        <DirectorChat project={project.id} busy={busy} seconds={seconds} width={form.window} overlap={form.overlap} outgoing={outgoing}
+        <DirectorChat config={config} project={project.id} busy={busy} seconds={seconds} width={form.window} overlap={form.overlap} outgoing={outgoing}
           lock={working} run={ask=>run(true,ask)} adopt={text=>change({direction:[brief.direction,text].filter(Boolean).join('\n')})}/>
-        <small>24 fps · {form.window?(result?.patch.window??form.window)+' 帧 / 窗':'单窗'} · {form.audio==='none'?'静音':'生成声音'}</small>
+        <small>24 fps · {form.window?(result?.patch.window??form.window)+' 帧 / 窗':'单窗'} · {form.audio==='none'?'静音':form.audio==='forced'?'参考片原声':'生成声音'}</small>
         <div className="ld-row"><button className="btn" disabled={busy||!cuts.length} onClick={()=>void run(false)}>本地组装</button>
-        {busy?(controller.current&&<button className="btn" onClick={()=>controller.current?.abort()}>停止</button>):<button className="btn primary" disabled={!config.enabled||!cuts.length} onClick={()=>void run(true)}>发送并用 AI 改写</button>}</div>
+        {busy?(controller.current&&<button className="btn" onClick={()=>controller.current?.abort()}>停止</button>):<button className="btn primary" disabled={!config.enabled||!cuts.length} onClick={()=>void run(true)}>用文本 API 改写分镜</button>}</div>
         <small>{config.enabled?config.model+' · 最多 2 次请求':'文本 API 未启用，可先本地组装'}</small>
         {storageError&&<p role="alert">本机草稿保存失败，请先保留文本。</p>}
         {error&&<p role="alert">{error}</p>}

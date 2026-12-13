@@ -110,4 +110,4 @@ async function detectShots({ inputPath, durationUs, settings, signal, onProgress
   return { cuts, engine };
 }
 
-module.exports = { detectShots, detectorStatus };
+module.exports = { detectShots, detectorStatus, pythonExecutable };

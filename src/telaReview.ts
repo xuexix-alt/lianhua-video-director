@@ -7,15 +7,24 @@ import {isNsfwPrivateProfileAsset} from './nsfwPrivateAssets';
 
 export function reviewRows(p:Project,f:TelaForm){
   const groups:string[]=[];
+  // Honor the explicit view and subject selected in the remix editor, even for unbound uploads.
+  const remix=new Map<number,{subject:string;use:string}>();
+  for(const line of f.prompt.split('\n')){
+    const header=line.match(/^<Subject (\d+)> is one person\. Use (.+)\. Preserve this identity throughout every window\.$/);
+    if(header)for(const part of header[2].split('; ')){
+      const pic=part.match(/^<Picture (\d+)> for (.+)$/);
+      if(pic)remix.set(+pic[1],{subject:'remix:'+header[1],use:pic[2]});
+    }
+  }
   return f.images.map((id,i)=>{
     const asset=p.assets.find(a=>a.id===id);
     const b=asset?.referenceEntityBinding;
     const owner=b?.kind==='character'?b.entityId:b===undefined?asset?.characterReferenceId:undefined;
-    const group=owner&&p.characters?.some(c=>c.id===owner&&!c.dossier?.archivedIntoCharacterId)?owner:'';
+    const group=remix.get(i+1)?.subject||(owner&&p.characters?.some(c=>c.id===owner&&!c.dossier?.archivedIntoCharacterId)?owner:'');
     if(group&&!groups.includes(group))groups.push(group);
     const old=f.prompt.split('\n').find(l=>l.startsWith('Reference direction <Picture '+(i+1)+'>: '));
-    const use=old?.split('>: ')[1]?.split(' | ')[0]||purpose(asset);
-    return {picture:i+1,person:group?groups.indexOf(group)+1:null,use,private:!!asset&&isNsfwPrivateProfileAsset(asset)};
+    const use=f.swap?.uses[i]||old?.split('>: ')[1]?.split(' | ')[0]||remix.get(i+1)?.use||purpose(asset);
+    return {picture:i+1,person:f.swap?1:group?groups.indexOf(group)+1:null,use,private:!!asset&&isNsfwPrivateProfileAsset(asset)};
   });
 }
 type Row=ReturnType<typeof reviewRows>[number];
@@ -50,4 +59,4 @@ export function readReview(answer:string,rows:Row[]){
     return {...r,use:item.use};
   });
 }
-export const reviewGuide='草案 · Tela 参考用途校对\nApply the Lianhua H3 reference skill. Return only JSON {"pictures":[{"picture":1,"use":"..."}]} in the original order. Each use is a concise English reference responsibility, up to 180 characters. Use only supplied evidence. Same non-null person means one identity across windows. Keep each view distinct. No labels, markup, commands or other fields. No tools.\n';
+export const reviewGuide='草案 · Tela 参考用途校对\nApply the Lianhua H3 reference skill. Return only JSON {"pictures":[{"picture":1,"use":"..."}]} in the original order. Each use is a concise English reference responsibility, up to 160 characters. Use only supplied evidence. Same non-null person means one identity across windows. Keep each view distinct. No labels, markup, commands or other fields. No tools.\n';

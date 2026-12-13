@@ -4,6 +4,7 @@ const {randomUUID} = require('node:crypto');
 const {spawn,execFileSync} = require('node:child_process');
 const {defaultHome} = require('./telaInstall.cjs');
 const retakes=require('./telaRetake.cjs');
+const {adapters,standard25,pinSamplers}=require('./telaAdapters.cjs');
 const knots = {pika:'1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0',turbo:'1.0,0.976744,0.947368,0.909091,0.857143,0.782609,0.666667,0.461538,0.0'};
 function modelDirectory(home) {
   const config=path.join(home,'model-directory.txt');
@@ -11,10 +12,10 @@ function modelDirectory(home) {
 }
 function catalog(home) {
   const modelRoot=modelDirectory(home);
-  const list = dir=>fs.existsSync(path.join(modelRoot,dir)) ? fs.readdirSync(path.join(modelRoot,dir),{recursive:true}).filter(x=>x.endsWith('.safetensors')).sort() : [];
+  const list = dir=>fs.existsSync(path.join(modelRoot,dir)) ? fs.readdirSync(path.join(modelRoot,dir),{recursive:true}).filter(x=>/\.safetensors$/i.test(x)).sort() : [];
   const loras=list('loras');
-  return {home,modelRoot,version:execFileSync(path.join(home,'bin','tela.exe'),['--version'],{encoding:'utf8',windowsHide:true,timeout:5000}).trim(),
-    models:list('diffusion_models'),encoders:list('text_encoders'),
+  return {home,modelRoot,version:execFileSync(path.join(home,'bin','tela.exe'),['--version'],{encoding:'utf8',windowsHide:true,timeout:20000}).trim(),
+    loras,refmods:list('refmods'),models:list('diffusion_models'),encoders:list('text_encoders'),
     pika:loras.find(x=>/^pika_h3_flex_ref2va_v1_bf16\.safetensors$/i.test(x))||'',
     turbo:loras.find(x=>/^minimax_h3_fl2v_turbo_8step_.*\.safetensors$/i.test(x))||''};
 }
@@ -37,25 +38,38 @@ function renderArgs(info,job,files,dir) {
     args.push('--lora',info[f.speed]+':'+Number(f.strength),'--knots',knots[f.speed],'--sampler','euler');
     if(f.speed==='turbo')args.push('--shift','6/3');
   }
+  const remake=/viggle[_-]remake/i.test(f.checkpoint);
+  if(remake){
+    if(f.mode!=='ref'||!f.clip||f.standard25||f.speed!=='normal')throw Error('Viggle Remake 需要参考视频与专用采样方案');
+    if(/remake[_-]swap/i.test(f.checkpoint)&&!f.images.length&&!f.refmods?.length)throw Error('Viggle 换人需要人物图或 RefMod');
+    args.push('--remake','on','--keyframe-until','0.9','--sampler','euler','--knots','1.0,0.990476,0.965243,0.923077,0.8,0.631579,0.0');
+  }
+  args.push(...adapters(info,f).args);
+  if(f.standard25){
+    if(image||f.speed!=='normal')throw Error('标准 25 步不能与加速预设并用');
+    args.push('--knots',standard25,'--sampler','euler');
+    if(f.mode==='frame')args.push('--shift','6/3');
+  }
   if(f.mode==='frame'){
     if(files[0])args.push('--first-frame',files[0]);
     if(files[1])args.push('--last-frame',files[1]);
-  }else for(const file of files)args.push('--ref',file);
+  }else for(const file of swap.guide(f,files,dir))args.push('--ref',file);
   if(!image){
     const multi=f.window>39&&frames>f.window;
-    args.push('--frames',String(frames),'--audio',f.audio,'--cfg',String(f.cfg??(!multi&&f.mode==='ref'&&f.clip?1.5:1)));
-    if(f.speed==='normal'){
+    args.push('--frames',String(frames),'--audio',f.audio,'--cfg',String(multi||remake?1:f.cfg??(f.mode==='ref'&&f.clip?1.5:1)));
+    if(!remake&&f.speed==='normal'&&!f.standard25){
       if(f.steps!=null)args.push('--steps',String(f.steps));
       if(f.sampler)args.push('--sampler',f.sampler);
       if(f.shift)args.push('--shift',f.shift);
     }
     if(multi){
-      args.push('--window-frames',String(f.window),'--window-overlap',String(f.overlap??39),'--window-blend',f.blend);
+      args.push('--window-frames',String(f.window),'--window-overlap',String(f.overlap??39),'--window-blend',!remake&&f.speed==='normal'&&!f.standard25&&pinSamplers.includes(f.sampler)?'pin':f.blend);
       if(f.rope)args.push('--window-rope',f.rope);
     }
   }
   return args.concat('-o',path.join(dir,image?'result.png':'result.mp4'));
 }
+const swap=require('./telaSwap.cjs');
 const wf=require('./telaWorkflow.cjs');
 const {randomInt}=require('node:crypto');
 function createTela({home=defaultHome(),resolveAsset,store,runner}) {
@@ -65,6 +79,7 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
   let active;
   const snapshot=({id,project,form,state,started,log,file,retake,qa,review,manifest})=>({
     id,project,form,state,started,log,file,retake,qa,review,
+    original:manifest?.original,fixNote:manifest?.fixNote,
     checkpoint:manifest?.checkpoint,events:manifest?.events.slice(-12),
     recoverable:!!manifest&&['中断','失败'].includes(state)&&!file,
   });
@@ -114,7 +129,7 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
     if(prior?.manifest.outputHash){
       // A verified output can be imported without its former models or source media.
       const {plan,outputHash}=prior.manifest;
-      const file=path.join(dir,plan.expected.image?'result.png':plan.retake?'retake.mp4':
+      const file=path.join(dir,prior.manifest.fixed?(plan.frames>plan.expected.frames?'fixed-final.mp4':'fixed.mp4'):plan.expected.image?'result.png':plan.retake?'retake.mp4':
         plan.frames>plan.expected.frames?'final.mp4':'result.mp4');
       if(fs.existsSync(file)&&await wf.digest(file)===outputHash){
         const token=randomUUID();
@@ -138,10 +153,12 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
     const files=retake?['first.png','last.png'].map(f=>path.join(dir,f)):refs.map(r=>r.file);
     const args=renderArgs(config,render,files,dir);
     const windows=wf.validate(render,payload.media,args,engine,retake);
+    const swapPlan=swap.facePlan(home,dir,render,files,args,windows,engine);
+    await swap.checkPython(swapPlan);
     const raw=args.at(-1);
-    const expected={image,size:payload.form.size,frames:image?1:Math.round(payload.form.seconds*24),audio:payload.form.audio==='generate'};
+    const expected={image,size:payload.form.size,frames:image?1:Math.round(payload.form.seconds*24),audio:!image&&payload.form.audio!=='none'};
     if(retake)expected.audio=(await retakes.probe(home,source)).audio;
-    const plan={version:1,id,project,engine:{version:engine.version,sha256:engine.sha256},
+    const plan={version:1,id,project,swap:swapPlan,engine:{version:engine.version,sha256:engine.sha256},
       models:wf.modelFiles(config,render.form),args,windows,expected,frames:image?1:render.frames,seed:render.form.seed,
       prompt:render.prompt,promptHash:wf.hash(render.prompt),refs,retake,
       sourceHash:source?await wf.digest(source):undefined,ranges:payload.form.director?.ranges};
@@ -149,7 +166,7 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
     if(prior&&prior.manifest.fingerprint!==fingerprint)throw Error('引擎、参考或模型已变化，请复用参数新建预检');
     let reuse=false;
     if(prior&&fs.existsSync(raw)){
-      const qa=await wf.inspect(home,raw,{...expected,frames:plan.frames,audio:render.form.audio==='generate'}).catch(()=>null);
+      const qa=await wf.inspect(home,raw,{...expected,frames:plan.frames,audio:!image&&render.form.audio!=='none'}).catch(()=>null);
       reuse=!!qa&&!qa.issues.length;
       if(reuse&&prior.manifest.rawHash&&prior.manifest.rawHash!==await wf.digest(raw))throw Error('生成文件已变化，无法继续入库');
     }
@@ -181,13 +198,14 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
   function execute(job,exe,args) {
     if(job.cancelled)throw Error('已取消');
     if(runner)return runner(job,exe,args);
+    let tail='';
     return new Promise((resolve,reject)=>{
       const child=spawn(exe,args,{cwd:home,windowsHide:true,env:{...process.env,
         PATH:[path.join(home,'bin'),path.join(home,'ffmpeg'),process.env.PATH].join(path.delimiter),
         TELA_CACHE:path.join(home,'cache'),NO_COLOR:'1'}});
       job.child=child;
       const log=data=>{
-        const text=data.toString();
+        const text=data.toString();tail=(tail+text).slice(-400);
         try{fs.appendFileSync(path.join(job.dir,'run.log'),text);}catch{/* live log only */}
         job.log=(job.log+'\n'+text.trim()).slice(-3200);
       };
@@ -195,7 +213,7 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
       child.on('error',reject);
       child.on('close',code=>{
         job.child=undefined;delete job.manifest.pid;
-        code===0&&!job.cancelled?resolve():reject(Error('进程退出 '+code));
+        code===0&&!job.cancelled?resolve():reject(Error('进程退出 '+code+(exe===job.work?.plan.swap?.python?' · '+tail.trim().split('\n').at(-1):'')));
       });
       job.manifest.pid=child.pid;
       try{wf.save(path.join(job.dir,'manifest.json'),job.manifest);}catch(e){child.kill();reject(e);}
@@ -210,10 +228,12 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
     const {plan,render,files,payload,source,reuse}=job.work;
     const ffmpeg=args=>execute(job,path.join(home,'ffmpeg','ffmpeg.exe'),['-y',...args]);
     const raw=plan.args.at(-1);
+    const face=plan.swap;
+    const launch=(exe,args)=>execute(job,exe,args);
     const publish=output=>{
       if(job.cancelled)throw Error('已取消');
       persist(job,'入库中');
-      job.file=manifest.file=store(output,job.project);
+      job.file=manifest.file=manifest.original&&!manifest.fixed?manifest.original:store(output,job.project);
       manifest.checkpoint='已入库';
       persist(job,'完成');
       if(job.file?.relativePath){
@@ -234,8 +254,10 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
       fs.writeFileSync(path.join(dir,'prompt.txt'),plan.prompt);
       wf.save(path.join(dir,'settings.json'),{form:render.form,frames:plan.frames,version:plan.engine.version,retake:job.retake});
       let meta;
-      if(!reuse){
+      if(!reuse||face?.fix){
         const config=info();
+        if(face&&JSON.stringify(swap.facePlan(home,dir,render,files,plan.args,plan.windows,wf.capabilities(home,config.version)))!==JSON.stringify(face))
+          throw Error('人脸处理配置已变化，请重新预检');
         if(wf.capabilities(home,config.version).sha256!==plan.engine.sha256||
           JSON.stringify(wf.modelFiles(config,render.form))!==JSON.stringify(plan.models)||
           JSON.stringify(renderArgs(config,render,files,dir))!==JSON.stringify(plan.args))throw Error('预检后配置发生变化，请重新确认');
@@ -248,6 +270,12 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
           if(item.relativePath)await fs.promises.copyFile(resolveAsset(item.relativePath),files[i]);
           else await fs.promises.writeFile(files[i],Buffer.from(item.dataUrl.split(',')[1],'base64'));
           if(await wf.digest(files[i])!==plan.refs[i].sha256)throw Error('参考文件已变化，请重新预检');
+        }
+      }
+      if(!reuse){
+        if(face?.blur){
+          persist(job,'弱化原脸');
+          await swap.detect(face,dir,files.at(-1),false,launch,ffmpeg);
         }
         if(fs.existsSync(raw))fs.renameSync(raw,path.join(dir,'partial-'+randomUUID()+path.extname(raw)));
         persist(job,'生成中');
@@ -271,6 +299,29 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
       persist(job,'检查成片');
       job.qa=manifest.qa=await wf.inspect(home,output,plan.expected);
       if(job.cancelled)throw Error('已取消');
+      if(face?.fix){
+        if(job.qa.issues.length)throw Error('首版未通过技术检查，已停止修复');
+        manifest.original??=store(output,job.project);
+        manifest.fixed=false;
+        const [,,,,prompt,fixed,final]=swap.paths(dir);
+        try{
+          persist(job,'制作面部遮罩');
+          await swap.detect(face,dir,raw,true,launch,ffmpeg);
+          fs.writeFileSync(prompt,face.prompt);
+          fs.rmSync(fixed,{force:true});
+          persist(job,'面部修复');
+          await launch(path.join(home,'bin','tela.exe'),face.args);
+          const repaired=plan.frames>plan.expected.frames?final:fixed;
+          if(repaired!==fixed)await ffmpeg(['-v','error','-i',fixed,'-t',String(plan.expected.frames/24),'-c:v','libx264','-crf','16','-c:a','aac',final]);
+          const qa=await wf.inspect(home,repaired,plan.expected);
+          if(qa.issues.length)throw Error(qa.issues.join('、'));
+          output=repaired;job.qa=manifest.qa=qa;
+          manifest.fixed=true;manifest.fixNote='已修复，保留首版';
+        }catch(error){
+          if(job.cancelled)throw error;
+          manifest.fixNote='面部修复未完成，已保留首版 · '+error.message;
+        }
+      }
       manifest.checkpoint='已检查';
       manifest.outputHash=await wf.digest(output);
       publish(output);
@@ -278,6 +329,10 @@ function createTela({home=defaultHome(),resolveAsset,store,runner}) {
       job.log=(job.log+'\n'+e.message).slice(-3200);
       try{persist(job,job.file?'完成':job.cancelled?'已取消':'失败');}catch{job.log+='\n无法保存任务记录';}
     }finally{
+      if(face)for(const file of swap.paths(dir)){
+        if(!job.file&&manifest.fixed&&manifest.outputHash&&file===(plan.frames>plan.expected.frames?swap.paths(dir)[6]:swap.paths(dir)[5]))continue;
+        try{fs.rmSync(file,{force:true});}catch{/* best effort */}
+      }
       for(const file of files){try{fs.rmSync(file,{force:true});}catch{/* preserve outcome */}}
       delete job.work;
       active=undefined;

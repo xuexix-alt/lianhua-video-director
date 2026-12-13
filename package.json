@@ -816,7 +816,8 @@
     "copyright": "© 2026 莲华视频导演台 · Origin ID LVD-ORIGIN-2026-A7C4-19F2",
     "asar": true,
     "asarUnpack": [
-      "electron/shotDetect.py"
+      "electron/shotDetect.py",
+      "electron/telaFace.py"
     ],
     "extraResources": [
       {

@@ -10,6 +10,7 @@ export function modelWarning(data:Inventory,dir:string,name:string){
   return data?.rows.find(row=>row.key===fileKey(dir,name))?.warning;
 }
 function label(key:string){
+  if(key.includes('viggle_remake'))return key.includes('swap')?'Viggle 换人':'Viggle 编辑';
   if(key.startsWith('text_encoders/'))return '文本编码器';
   if(key.startsWith('vae/'))return key.includes('audio')?'声音解码器':key.includes('image')?'生图解码器':'视频解码器';
   if(key.startsWith('loras/'))return key.includes('pika')?'多参考加速':'LoRA';
@@ -60,9 +61,9 @@ export default function ModelCenter({api,data,form,refresh,close}:Props){
     }catch(e){say(String(e).replace(/^.*Error: /,''));void api.info().then(refresh).catch(()=>{});}
     finally{setBusy(false);report('');}
   }
-  const selected=[fileKey('diffusion_models',form.checkpoint),fileKey('text_encoders',form.encoder)];
+  const selected=[fileKey('diffusion_models',form.checkpoint),fileKey('text_encoders',form.encoder),...(form.loras||[]).map(m=>fileKey('loras',m.name)),...(form.refmods||[]).map(m=>fileKey('refmods',m.name))];
   const mode=form.mode==='image'?'生图':form.mode==='ref'?'多参考':'首尾帧';
-  const needs=[mode+'主模型','文本编码器',form.mode==='image'?'生图解码器':'视频解码器',...(form.audio==='generate'&&form.mode!=='image'?['声音解码器']:[])];
+  const needs=[mode+'主模型','文本编码器',form.mode==='image'?'生图解码器':'视频解码器',...(form.audio!=='none'&&form.mode!=='image'?['声音解码器']:[])];
   const missing=needs.filter(name=>!data.rows.some(r=>r.local&&!r.warning&&label(r.key)===name));
   const visible=data.rows.filter(r=>filter==='全部'||(filter==='本地已装'?r.local:filter==='可下载'? !r.local:alerts.includes(r))).sort((a,b)=>{
     const score=(r:ModelRow)=>selected.includes(r.key)?0:r.warning||r.match==='different'?1:!r.local&&missing.includes(label(r.key))?2:r.local?3:4;
@@ -78,7 +79,7 @@ export default function ModelCenter({api,data,form,refresh,close}:Props){
     <section className="tl-catalog">
       <h3>{mode} · {missing.length?'建议补齐 '+missing.join('、'):'已找到基础组件'}　·　本地 {data.rows.filter(r=>r.local).length} 项</h3>
       <details><summary>选型建议与更新来源</summary><small>12 GB 显存优先选 INT8 主模型、INT4 编码器和 8 GB 预算。文件大小是磁盘占用。生图缺专用解码器时可尝试已有视频解码器。</small>
-      <small>更新源为 ModelScope 上的 Comfy-Org MiniMax-H3 和 H3-Image。仅比对受支持的同名文件，自定义权重保持原样。{data.checked?'上次查询 '+data.checked:'点击检查更新查看可下载的组件。'}</small></details>
+      <small>更新源为 ModelScope 上的 Comfy-Org MiniMax-H3、H3-Image 与 Viggle/Viggle-Remake。仅比对受支持的同名文件，自定义权重保持原样。{data.checked?'上次查询 '+data.checked:'点击检查更新查看可下载的组件。'}</small></details>
       {data.notice&&<p role="alert">{data.notice}</p>}
       <div className="tl-tabs">{['全部','本地已装','需留意','可下载'].map((f,i)=><button key={f} className={'btn small '+(filter===f?'primary':'')} onClick={()=>choose(f)}>{f} {i===2?alerts.length:''}</button>)}
         {!!pending.length&&<button className="btn small" disabled={locked} onClick={()=>run('verify')}>完整核验 {pending.length} 项 · 读取 {gb(pending.reduce((n,r)=>n+r.size,0))}</button>}

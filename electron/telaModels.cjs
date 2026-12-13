@@ -5,8 +5,15 @@ const {pipeline}=require('node:stream/promises');
 const {Writable}=require('node:stream');
 
 const host='https://www.modelscope.cn';
-const video='MiniMax-H3',image='MiniMax-H3-Image';
+const video='Comfy-Org/MiniMax-H3',image='Comfy-Org/MiniMax-H3-Image',viggle='Viggle/Viggle-Remake';
 const sources={
+  'diffusion_models/viggle_remake_swap_pruned_int8_convrot':viggle,
+  'diffusion_models/viggle_remake_edit_pruned_int8_convrot':viggle,
+  'diffusion_models/minimax_h3_ref2va_pruned_bf16':video,
+  'diffusion_models/minimax_h3_fl2va_pruned_bf16':video,
+  'loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16':video,
+  'text_encoders/qwen3vl_32b_minimax_h3_bf16':video,
+  'vae/minimax_h3_video_vae_fp16':video,
   'diffusion_models/minimax_h3_ref2va_pruned_int8_convrot':video,
   'diffusion_models/minimax_h3_fl2va_pruned_int8_convrot':video,
   'diffusion_models/minimax_h3_image_pruned_int8_convrot':image,
@@ -83,7 +90,7 @@ function createManager({root,busy,download}){
       const folder=path.join(base,dir);
       if(!fs.existsSync(folder))continue;
       for(const name of fs.readdirSync(folder,{recursive:true})){
-        if(/\.safetensors$/i.test(name)&&(/h3|singularity/i.test(name)||dir==='refmods'))
+        if(/\.safetensors$/i.test(name)&&(/h3|singularity|viggle_remake/i.test(name)||dir==='refmods'||dir==='loras'))
           keys.add(dir+'/'+name.replaceAll('\\','/'));
       }
     }
@@ -103,18 +110,19 @@ function createManager({root,busy,download}){
   async function check(signal){
     progress='正在查询 ModelScope 的视频和生图仓库…';
     const next=new Map(),errors=[];
-    await Promise.all([video,image].map(async repo=>{
+    await Promise.all([video,image,viggle].map(async repo=>{
       try{
-        const res=await download(host+'/api/v1/models/Comfy-Org/'+repo+'/repo/files?Recursive=true&Revision=master',{signal,cache:'no-store'});
+        const res=await download(host+'/api/v1/models/'+repo+'/repo/files?Recursive=true&Revision=master',{signal,cache:'no-store'});
         if(!res.ok)throw Error('HTTP '+res.status);
         const files=(await res.json()).Data.Files;
         for(const [key,source] of known){
           if(source!==repo)continue;
-          const item=files.find(f=>f.Path===key);
+          const remotePath=repo===viggle?key.replace('diffusion_models/','int8/'):key;
+          const item=files.find(f=>f.Path===remotePath);
           if(!Number.isSafeInteger(item?.Size)||item.Size<=0||!/^[a-f0-9]{64}$/i.test(item.Sha256)){
             errors.push('缺少发布信息 '+path.basename(key));continue;
           }
-          next.set(key,{size:item.Size,sha:item.Sha256.toLowerCase(),url:host+'/models/Comfy-Org/'+repo+'/resolve/master/'+key});
+          next.set(key,{size:item.Size,sha:item.Sha256.toLowerCase(),url:host+'/models/'+repo+'/resolve/master/'+remotePath});
         }
       }catch(e){errors.push(repo+' 查询失败 '+e.message);}
     }));

@@ -71,7 +71,7 @@ export default function VideoRemix({project,settings,update,navigate,send,onTela
       };
       signal.throwIfAborted();
       if(clip) {save(newPlan(asset.id,asset.durationSec),asset);switchVideo(asset.id);}
-      else save({cast:plan.cast.map((c,n)=>n===index?{...c,imageId:asset.id}:c)},asset);
+      else save({cast:plan.cast.map((c,n)=>n===index?{...c,imageId:asset.id,identity:undefined,use:undefined}:c)},asset);
     });
   }
   function generate(vision:boolean) {

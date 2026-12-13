@@ -19,6 +19,8 @@ const form={...telaDefaults(),prompt:draft.prompt,images:['a','b'],clip:'v',seco
 test('one cast member with two angles remains one subject in all windows',()=>{
  const {parts}=telaPlan(form);
  assert.equal(parts.length,7);
+ assert.equal(reviewRows(project,form)[1].use,'front face');
+ assert.ok(parts.slice(1).every(t=>t.includes('Throughout the overlap')));
  assert.ok(parts.every(t=>t.includes('<Picture 1>')&&t.includes('<Picture 2> for front face')&&!t.includes('<Subject 2>')));
  assert.match(draft.prompt,/<Subject 1> stops/);
  const separate=structuredClone(plan);separate.cast[1].identity='separate';
@@ -48,10 +50,20 @@ test('custom overlap is consistent in dry run, coverage and CLI parameters',()=>
  const {frames,parts,windows}=telaPlan(f);
  const render={form:f,frames,prompt:parts.join(' || ')};
  const args=renderArgs({home:'local',encoders:['encoder'],models:[f.checkpoint]},render,['a','b','v'],'dir');
- for(const [flag,v] of Object.entries({'--window-overlap':overlap,'--window-rope':'global','--steps':8,'--cfg':1.3,'--shift':'12/3','--sampler':'euler'}))
+ for(const [flag,v] of Object.entries({'--window-overlap':overlap,'--window-rope':'global','--steps':8,'--cfg':1,'--shift':'12/3','--sampler':'euler'}))
   assert.equal(args[args.indexOf(flag)+1],String(v));
  assert.equal(validate(render,[1,2,3],args,{flags:new Set(args)}),windows.length);
  assert.equal(windows[1].overlap,overlap);
  assert.equal(windows.at(-1)?.endExclusive,713);
+ }
+});
+test('swap applies one identity to manual and automatic windows without editing the master',()=>{
+ const swap={uses:['portrait','side angle'],blur:1,fix:true,skipMulti:true,denoise:0.65};
+ for(const prompt of [form.prompt,'first || second']){
+   const f={...form,prompt,swap};
+   const {parts}=telaPlan(f);
+   assert.ok(parts.every(x=>x.includes('<Picture 1> for portrait')&&x.includes('<Picture 2> for side angle')&&x.includes('<Video 1>')));
+   assert.equal(f.prompt,prompt);
+   assert.equal(reviewRows(project,f)[1].person,1);
  }
 });

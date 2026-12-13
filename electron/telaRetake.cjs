@@ -28,7 +28,7 @@ function retakeSpec(request,parent,project,info) {
   const encoder=info.encoders.includes(parent.form.encoder)?parent.form.encoder:info.encoders.find(e=>/h3/i.test(e));
   if(!encoder)throw Error('需先安装 H3 文本编码器');
   const frames=Math.max(22,Math.ceil((length-5)/17)*17+5);
-  const form={...parent.form,mode:'frame',audio:'none',window:0,seconds:length/24,seed:request.seed,
+  const form={...parent.form,swap:undefined,loras:[],refmods:[],standard25:false,mode:'frame',audio:'none',window:0,seconds:length/24,seed:request.seed,
     images:[],clip:'',checkpoint,encoder,prompt,director:undefined,speed:'normal'};
   if(!Number.isSafeInteger(form.seed)||form.seed< -1||form.seed>2147483647)throw Error('种子范围为 -1 到 2147483647');
   return {form,frames,prompt};
