@@ -1,0 +1,1161 @@
+{
+  "schemaVersion": 1,
+  "presetVersion": "1.0.0",
+  "id": "lianhua-director-deepseek-v1",
+  "name": "莲华导演 · DeepSeek 影视适配",
+  "prompts": [
+    {
+      "identifier": "init",
+      "name": "变量初始化",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "director",
+      "name": "导演总纲",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "style",
+      "name": "影视执行文风",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "quality",
+      "name": "交付质量",
+      "enabled": true,
+      "role": "system",
+      "content": "按当前任务交付，保留锁定的事实、对白、镜头时序和输出结构。",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "mature",
+      "name": "成熟题材指导",
+      "enabled": true,
+      "role": "system",
+      "content": "依据明确的人物年龄与原文关系处理成熟题材。保留非露骨的情绪与互动，不推断年龄或补写私密资料。",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin",
+      "condition": {
+        "type": "mature-content-enabled"
+      }
+    },
+    {
+      "identifier": "official",
+      "name": "官方模型规范",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "task",
+      "name": "专项任务",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "example",
+      "name": "教学范例",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "characters",
+      "name": "人物资料",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::characters::}}",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "world",
+      "name": "场景与道具",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::world::}}",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "history",
+      "name": "前镜与历史",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::history::}}",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin"
+    },
+    {
+      "identifier": "speaker",
+      "name": "说话人",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::speaker::}}",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin",
+      "condition": {
+        "type": "has-dialogue"
+      }
+    },
+    {
+      "identifier": "refs",
+      "name": "参考资产",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::refs::}}",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "builtin",
+      "condition": {
+        "type": "has-reference-assets"
+      }
+    },
+    {
+      "identifier": "contract",
+      "name": "调用方协议",
+      "enabled": true,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": true,
+      "readOnly": true,
+      "source": "builtin"
+    },
+    {
+      "identifier": "input",
+      "name": "本次输入",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": true,
+      "readOnly": true,
+      "source": "builtin"
+    },
+    {
+      "identifier": "afc52836-5d6c-4b69-8bf7-b7295399e93c",
+      "name": "缓存标记",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "init",
+      "description": "原顺序 · init · 仅归档。原文不参与请求。"
+    },
+    {
+      "identifier": "db307187-45d1-4cb4-932f-9f442bb1dfee",
+      "name": "人物分组",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · 标题。原文不参与请求。"
+    },
+    {
+      "identifier": "e0f303b0-7e34-41eb-81c2-29d48b396753",
+      "name": "主视角人物",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::viewpoint::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · viewpoint。原文不参与请求。"
+    },
+    {
+      "identifier": "personaDescription",
+      "name": "视角资料",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "charDescription",
+      "name": "角色描述",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "charPersonality",
+      "name": "性格特征",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "602930cb-d0fd-411a-976d-d724f4065d68",
+      "name": "世界设定起点",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "world",
+      "description": "原顺序 · world · 标题。原文不参与请求。"
+    },
+    {
+      "identifier": "worldInfoBefore",
+      "name": "前置世界资料",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "world",
+      "description": "原顺序 · world · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "worldInfoAfter",
+      "name": "后置世界资料",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "world",
+      "description": "原顺序 · world · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "040c2a1a-c312-4da3-9b77-1cedd86b807a",
+      "name": "世界设定终点",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "world",
+      "description": "原顺序 · world · 标题。原文不参与请求。"
+    },
+    {
+      "identifier": "1db6a31b-4e72-40d2-8995-d24fdc3b6552",
+      "name": "长篇上下文",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "history",
+      "description": "原顺序 · history · 前镜与手选历史。原文不参与请求。"
+    },
+    {
+      "identifier": "ccea8502-4f18-42c2-b186-d05e2f1bddea",
+      "name": "文风分组",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "style",
+      "description": "原顺序 · style · 标题。原文不参与请求。"
+    },
+    {
+      "identifier": "b07ebc29-7b61-4113-ad7f-5a8d9acf0a71",
+      "name": "叙事文风",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "style",
+      "description": "原顺序 · style · 影视执行文风。原文不参与请求。"
+    },
+    {
+      "identifier": "f45f0c3d-d31e-47ed-a80f-fc41f5d0e374",
+      "name": "自定义文风",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "style",
+      "description": "原顺序 · style · 自定义样式。原文不参与请求。"
+    },
+    {
+      "identifier": "prompt_1795419221013_wodc4w0",
+      "name": "成熟题材风格",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "mature",
+      "description": "原顺序 · mature · 题材条件。原文不参与请求。"
+    },
+    {
+      "identifier": "b3dc453b-b109-4503-b17c-a3427071067a",
+      "name": "本次用户输入",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "input",
+      "description": "原顺序 · input · 原文与最终指令。原文不参与请求。"
+    },
+    {
+      "identifier": "6f1f9354-5728-434e-ade6-6fb7f687fffa",
+      "name": "开场任务",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "task",
+      "description": "原顺序 · task · 开场规划。原文不参与请求。"
+    },
+    {
+      "identifier": "chatHistory",
+      "name": "对话历史",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 0,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "history",
+      "description": "原顺序 · history · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "dialogueExamples",
+      "name": "对话示例",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 0,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "example",
+      "description": "原顺序 · example · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "main",
+      "name": "主指导",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 0,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "director",
+      "description": "原顺序 · director · 总纲。原文不参与请求。"
+    },
+    {
+      "identifier": "scenario",
+      "name": "场景资料",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": true,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "world",
+      "description": "原顺序 · world · 标记。原文不参与请求。"
+    },
+    {
+      "identifier": "enhanceDefinitions",
+      "name": "定义增强",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 0,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "quality",
+      "description": "原顺序 · quality · 交付质量。原文不参与请求。"
+    },
+    {
+      "identifier": "nsfw",
+      "name": "辅助提示",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 0,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "mature",
+      "description": "原顺序 · mature · 题材条件。原文不参与请求。"
+    },
+    {
+      "identifier": "jailbreak",
+      "name": "历史后指令",
+      "enabled": false,
+      "role": "system",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 0,
+      "injection_order": 0,
+      "injection_trigger": [],
+      "system_prompt": true,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": true,
+      "source": "imported",
+      "group": "archive",
+      "description": "原顺序 · archive · 仅归档。原文不参与请求。"
+    },
+    {
+      "identifier": "9563a032-a92d-4632-88b2-b502c9f5c822",
+      "name": "互动任务",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "task",
+      "description": "原顺序 · task · 互动调度。原文不参与请求。"
+    },
+    {
+      "identifier": "e89378d8-5e4b-4b60-b5c1-46d9356b4dd7",
+      "name": "成熟题材分组",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "mature",
+      "description": "原顺序 · mature · 标题。原文不参与请求。"
+    },
+    {
+      "identifier": "c9480ad0-5a6f-4c8a-b97e-83dc89ad734b",
+      "name": "自定义成熟文风",
+      "enabled": false,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "mature",
+      "description": "原顺序 · mature · 项目条件文风。原文不参与请求。"
+    },
+    {
+      "identifier": "ad2f612c-5a16-45dc-a535-d7b8c017e620",
+      "name": "主要角色",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::leadCharacter::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · leadCharacter。原文不参与请求。"
+    },
+    {
+      "identifier": "2e33bb9d-0751-4de5-a7ff-3e98ad10142f",
+      "name": "自定义主视角",
+      "enabled": false,
+      "role": "user",
+      "content": "{{getvar::customViewpoint::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · customViewpoint。原文不参与请求。"
+    },
+    {
+      "identifier": "4d68c53d-aebc-4f28-a2d1-8173b5da2e5f",
+      "name": "自定义角色",
+      "enabled": false,
+      "role": "user",
+      "content": "{{getvar::customCharacter::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "characters",
+      "description": "原顺序 · characters · customCharacter。原文不参与请求。"
+    },
+    {
+      "identifier": "9df70d4e-cab9-403b-bb36-7fa599634102",
+      "name": "开场白",
+      "enabled": false,
+      "role": "user",
+      "content": "{{getvar::openingState::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "task",
+      "description": "原顺序 · task · openingState。原文不参与请求。"
+    },
+    {
+      "identifier": "91730929-0c01-423a-96ff-6b7e397bdeef",
+      "name": "初始化",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "init",
+      "description": "原顺序 · init · 变量作用域。原文不参与请求。"
+    },
+    {
+      "identifier": "6e7ddefe-d417-4ce9-8407-8bd1a5ac30c5",
+      "name": "对话任务",
+      "enabled": true,
+      "role": "user",
+      "content": "",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "task",
+      "description": "原顺序 · task · 对白归属。原文不参与请求。"
+    },
+    {
+      "identifier": "7ea07a70-71ed-4e95-9740-da90a6d9a014",
+      "name": "主视角说话人",
+      "enabled": true,
+      "role": "user",
+      "content": "{{getvar::primarySpeaker::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "speaker",
+      "description": "原顺序 · speaker · primarySpeaker。原文不参与请求。",
+      "condition": {
+        "type": "has-dialogue"
+      }
+    },
+    {
+      "identifier": "20d0459d-6306-4fdf-be46-5fcc546dc817",
+      "name": "对手说话人",
+      "enabled": false,
+      "role": "user",
+      "content": "{{getvar::secondarySpeaker::}}",
+      "injection_position": 0,
+      "injection_depth": 4,
+      "injection_order": 100,
+      "injection_trigger": [],
+      "system_prompt": false,
+      "marker": false,
+      "forbid_overrides": false,
+      "readOnly": false,
+      "source": "imported",
+      "group": "speaker",
+      "description": "原顺序 · speaker · secondarySpeaker。原文不参与请求。",
+      "condition": {
+        "type": "has-dialogue"
+      }
+    }
+  ],
+  "sourceFormat": "deepseek-v4.1f-1_1",
+  "prompt_order": [
+    {
+      "character_id": 100001,
+      "order": [
+        {
+          "identifier": "afc52836-5d6c-4b69-8bf7-b7295399e93c",
+          "enabled": false
+        },
+        {
+          "identifier": "9df70d4e-cab9-403b-bb36-7fa599634102",
+          "enabled": false
+        },
+        {
+          "identifier": "db307187-45d1-4cb4-932f-9f442bb1dfee",
+          "enabled": false
+        },
+        {
+          "identifier": "91730929-0c01-423a-96ff-6b7e397bdeef",
+          "enabled": true
+        },
+        {
+          "identifier": "e0f303b0-7e34-41eb-81c2-29d48b396753",
+          "enabled": true
+        },
+        {
+          "identifier": "2e33bb9d-0751-4de5-a7ff-3e98ad10142f",
+          "enabled": false
+        },
+        {
+          "identifier": "ad2f612c-5a16-45dc-a535-d7b8c017e620",
+          "enabled": true
+        },
+        {
+          "identifier": "4d68c53d-aebc-4f28-a2d1-8173b5da2e5f",
+          "enabled": false
+        },
+        {
+          "identifier": "personaDescription",
+          "enabled": false
+        },
+        {
+          "identifier": "charDescription",
+          "enabled": false
+        },
+        {
+          "identifier": "charPersonality",
+          "enabled": false
+        },
+        {
+          "identifier": "602930cb-d0fd-411a-976d-d724f4065d68",
+          "enabled": false
+        },
+        {
+          "identifier": "worldInfoBefore",
+          "enabled": false
+        },
+        {
+          "identifier": "worldInfoAfter",
+          "enabled": false
+        },
+        {
+          "identifier": "040c2a1a-c312-4da3-9b77-1cedd86b807a",
+          "enabled": false
+        },
+        {
+          "identifier": "1db6a31b-4e72-40d2-8995-d24fdc3b6552",
+          "enabled": true
+        },
+        {
+          "identifier": "ccea8502-4f18-42c2-b186-d05e2f1bddea",
+          "enabled": true
+        },
+        {
+          "identifier": "b07ebc29-7b61-4113-ad7f-5a8d9acf0a71",
+          "enabled": true
+        },
+        {
+          "identifier": "f45f0c3d-d31e-47ed-a80f-fc41f5d0e374",
+          "enabled": false
+        },
+        {
+          "identifier": "e89378d8-5e4b-4b60-b5c1-46d9356b4dd7",
+          "enabled": true
+        },
+        {
+          "identifier": "prompt_1795419221013_wodc4w0",
+          "enabled": false
+        },
+        {
+          "identifier": "c9480ad0-5a6f-4c8a-b97e-83dc89ad734b",
+          "enabled": false
+        },
+        {
+          "identifier": "b3dc453b-b109-4503-b17c-a3427071067a",
+          "enabled": false
+        },
+        {
+          "identifier": "6f1f9354-5728-434e-ade6-6fb7f687fffa",
+          "enabled": false
+        },
+        {
+          "identifier": "7ea07a70-71ed-4e95-9740-da90a6d9a014",
+          "enabled": true
+        },
+        {
+          "identifier": "20d0459d-6306-4fdf-be46-5fcc546dc817",
+          "enabled": false
+        },
+        {
+          "identifier": "6e7ddefe-d417-4ce9-8407-8bd1a5ac30c5",
+          "enabled": true
+        },
+        {
+          "identifier": "9563a032-a92d-4632-88b2-b502c9f5c822",
+          "enabled": false
+        },
+        {
+          "identifier": "chatHistory",
+          "enabled": false
+        },
+        {
+          "identifier": "dialogueExamples",
+          "enabled": false
+        },
+        {
+          "identifier": "main",
+          "enabled": false
+        },
+        {
+          "identifier": "scenario",
+          "enabled": false
+        },
+        {
+          "identifier": "enhanceDefinitions",
+          "enabled": false
+        },
+        {
+          "identifier": "nsfw",
+          "enabled": false
+        },
+        {
+          "identifier": "jailbreak",
+          "enabled": false
+        },
+        {
+          "identifier": "init",
+          "enabled": true
+        },
+        {
+          "identifier": "director",
+          "enabled": true
+        },
+        {
+          "identifier": "style",
+          "enabled": true
+        },
+        {
+          "identifier": "quality",
+          "enabled": true
+        },
+        {
+          "identifier": "mature",
+          "enabled": true
+        },
+        {
+          "identifier": "official",
+          "enabled": true
+        },
+        {
+          "identifier": "task",
+          "enabled": true
+        },
+        {
+          "identifier": "example",
+          "enabled": true
+        },
+        {
+          "identifier": "characters",
+          "enabled": true
+        },
+        {
+          "identifier": "world",
+          "enabled": true
+        },
+        {
+          "identifier": "history",
+          "enabled": true
+        },
+        {
+          "identifier": "speaker",
+          "enabled": true
+        },
+        {
+          "identifier": "refs",
+          "enabled": true
+        },
+        {
+          "identifier": "contract",
+          "enabled": true
+        },
+        {
+          "identifier": "input",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "variables": {},
+  "parameters": {
+    "mode": "inherit_provider"
+  },
+  "style": "cinematic-executable",
+  "customStyle": "",
+  "useMatureStyle": false,
+  "matureStyle": "",
+  "extensions": {
+    "SPreset": {
+      "ChatSquash": {
+        "enabled": false,
+        "role": "user",
+        "user_prefix": "\n\nUser:",
+        "char_prefix": "\n\nAssistant:",
+        "squashed_separator_string": "\n",
+        "user_suffix": "",
+        "char_suffix": ""
+      },
+      "FinalRequestProcessing": {
+        "enabled": false
+      },
+      "FixedPresetName": {
+        "enabled": false,
+        "name": "lianhua-director-adapted"
+      },
+      "ForcedPostProcessing": {
+        "enabled": false,
+        "mode": "json"
+      },
+      "LogUpload": {
+        "enabled": false,
+        "local": false,
+        "url": ""
+      },
+      "MacroNest": {
+        "enabled": false
+      },
+      "MessageInjections": {
+        "enabled": false,
+        "items": []
+      },
+      "OutputPreprocessing": {
+        "enabled": false,
+        "consumeToolCalls": false,
+        "toolCallFormatter": "none"
+      },
+      "RegexBinding": {
+        "enabled": false,
+        "regexes": []
+      },
+      "ToolBindings": {
+        "enabled": false,
+        "tools": []
+      }
+    }
+  },
+  "warnings": [
+    "已适配 36 条定义 · 35 项原顺序 · 已移除旧正文与正则，日志上传关闭。"
+  ]
+}

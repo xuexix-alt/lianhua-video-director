@@ -125,3 +125,18 @@ test('all module roles, order, protected data, params and nested secrets',()=>{
  const extra=preset.prompts.find(b=>b.identifier==='module2')!;extra.enabled=false;
  assert.ok(!compile({...base,preset}).messages.some(m=>m.content==='guidance2'));
 });
+
+test('remove mirrored legacy rules and logging from serialized settings and archives',()=>{
+ const settings={RegexBinding:{regexes:[{id:'obsolete-rule'}]},LogUpload:{enabled:true,url:'https://example.invalid/logger'}};
+ const legacy={prompts:[{identifier:'SPresetSettings',content:JSON.stringify(settings)}],
+   prompt_order:[{character_id:100001,order:[]}],extensions:{SPreset:settings,regex_scripts:settings.RegexBinding.regexes}};
+ const {preset}=importLegacyPreset(legacy);
+ assert.doesNotMatch(exportPreset(preset),/obsolete-rule|example.invalid/);
+ assert.equal(settings.LogUpload.enabled,true);
+ assert.equal(settings.RegexBinding.regexes.length,1);
+ const older=JSON.parse(exportPreset(preset));
+ older.rawMetadata.legacy=legacy;
+ older.extensions.SPresetSettings=legacy.prompts;
+ older.extensions.legacySPreset=settings;
+ assert.doesNotMatch(exportPreset(importLegacyPreset(older).preset),/obsolete-rule|example.invalid/);
+});

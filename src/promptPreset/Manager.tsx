@@ -59,9 +59,11 @@ export default function Manager(props:Props){
 }
 function JsonField({label,value,change,disabled}:{label:string;value:unknown;change:(value:any)=>void;disabled?:boolean}){
   const [raw,set]=useState(()=>JSON.stringify(value,null,2));
+  const last=useRef(value);
+  useEffect(()=>{if(last.current!==value){last.current=value;set(JSON.stringify(value,null,2));}},[value]);
   return <label>{label}<textarea rows={5} disabled={disabled} value={raw} onChange={e=>{
     set(e.target.value);
-    try{const v=JSON.parse(e.target.value);if(!v||typeof v!=='object'||Array.isArray(v))throw Error();change(v);e.target.setCustomValidity('');}
+    try{const v=JSON.parse(e.target.value);if(!v||typeof v!=='object'||Array.isArray(v))throw Error();last.current=v;change(v);e.target.setCustomValidity('');}
     catch{e.target.setCustomValidity('请填写有效 JSON 对象');}
   }}/></label>;
 }
@@ -69,7 +71,11 @@ function Editor({project,config,close}:Props&{close:()=>void}){
   const [lib,update]=useState(library);
   const pid=project.id,chapter=JSON.stringify([pid,project.activeChapterId||'']);
   const [id,pick]=useState(()=>active(lib,pid).id);
-  const [idx,select]=useState(0);
+  const [idx,select]=useState(()=>{
+    const initial=active(lib,pid);
+    return initial.sourceFormat==='deepseek-v4.1f-1_1'?Math.max(0,initial.prompt_order[0].order.findIndex(o=>o.identifier==='init')):0;
+  });
+  const [legacy,showLegacy]=useState(false);
   const [group,choose]=useState(0);
   const [tab,go]=useState(0);
   const [task,switchTask]=useState(0);
@@ -94,10 +100,16 @@ function Editor({project,config,close}:Props&{close:()=>void}){
     const next=[...order.order];next.splice(to,0,...next.splice(from,1));
     edit({prompt_order:p.prompt_order.map(x=>x===order?{...x,order:next}:x)});select(to);
   };
-  const focus=(key:string)=>{pick(key);select(0);choose(0);go(0);};
+  const adapted=p.sourceFormat==='deepseek-v4.1f-1_1';
+  const focus=(key:string,src?:Preset)=>{
+    pick(key);showLegacy(false);
+    const target=src||presets.find(v=>v.id===key);
+    select(target?.sourceFormat==='deepseek-v4.1f-1_1'?Math.max(0,target.prompt_order[0].order.findIndex(o=>o.identifier==='init')):0);
+    choose(0);go(0);
+  };
   const add=(src:Preset,name:string)=>{
     const copy={...structuredClone(src),id:crypto.randomUUID(),name};
-    change({presets:[...lib.presets,copy]});focus(copy.id);
+    change({presets:[...lib.presets,copy]});focus(copy.id,copy);
   };
   const drop=()=>{
     if(!confirm('删除此预设？固定到该预设的项目将跟随默认。'))return;
@@ -145,15 +157,20 @@ function Editor({project,config,close}:Props&{close:()=>void}){
     </aside><main key={id}><nav>{['模块顺序','变量与风格','封装与参数','试组装'].map((n,i)=><button key={i} aria-pressed={tab===i} onClick={()=>go(i)}>{n}</button>)}</nav>
       {tab===0&&<div className="pp-grid"><section>
         {p.prompt_order.length>1&&<select value={group} onChange={e=>{choose(+e.target.value);select(0);}}>{p.prompt_order.map((o,i)=><option key={i} value={i}>{o.character_id}</option>)}</select>}
+        {adapted&&<label><input type="checkbox" checked={legacy} onChange={e=>{
+          showLegacy(e.target.checked);
+          if(!e.target.checked&&b?.source==='imported')select(order.order.findIndex(o=>o.identifier==='init'));
+        }}/>显示原预设 35 项</label>}
         {order.order.map((o,i)=>{
           const a=p.prompts.find(v=>v.identifier===o.identifier);
+          if(adapted&&!legacy&&a?.source==='imported')return null;
           return <button key={i} aria-pressed={i===idx} draggable={!builtin} onDragStart={e=>e.dataTransfer.setData('text/plain',String(i))} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();reorder(+e.dataTransfer.getData('text/plain'),i);}} onClick={()=>select(i)}>
             {o.enabled&&a?.enabled?'●':'○'}　{a?.name||o.identifier}</button>;
         })}
         <button disabled={builtin} onClick={()=>{const a=block(crypto.randomUUID(),'自定义指导');edit({prompts:[...p.prompts,a],prompt_order:p.prompt_order.map(x=>x===order?{...x,order:[...x.order,{identifier:a.identifier,enabled:true}]}:x)});select(order.order.length);}}>＋ 添加模块</button>
       </section>
       {b?<section key={b.identifier}><strong>{b.name}</strong><small>{b.description||b.identifier} · {b.source} {b.readOnly?'只读':''} {b.forbid_overrides?'禁止覆盖':''}</small>
-        <div className="pp-row"><button disabled={builtin||idx===0} onClick={()=>reorder(idx,idx-1)}>上移</button><button disabled={builtin||idx===order.order.length-1} onClick={()=>reorder(idx,idx+1)}>下移</button>
+        <div className="pp-row"><button disabled={builtin||idx===0||(adapted&&!legacy&&p.prompts.find(a=>a.identifier===order.order[idx-1]?.identifier)?.source==='imported')} onClick={()=>reorder(idx,idx-1)}>上移</button><button disabled={builtin||idx===order.order.length-1} onClick={()=>reorder(idx,idx+1)}>下移</button>
         <label><input type="checkbox" checked={item.enabled} disabled={locked} onChange={e=>edit({prompt_order:p.prompt_order.map(x=>x===order?{...x,order:x.order.map(o=>o===item?{...o,enabled:e.target.checked}:o)}:x)})}/>本组启用</label></div>
         <fieldset disabled={locked}><label><input type="checkbox" checked={b.enabled} onChange={e=>field({enabled:e.target.checked})}/>模块启用</label>
         <label>名称<input value={b.name} onChange={e=>field({name:e.target.value})}/></label>
@@ -170,6 +187,11 @@ function Editor({project,config,close}:Props&{close:()=>void}){
         {p.style==='custom-style'&&<textarea disabled={builtin} value={p.customStyle} onChange={e=>edit({customStyle:e.target.value})}/>}
         <label><input type="checkbox" disabled={builtin} checked={p.useMatureStyle} onChange={e=>edit({useMatureStyle:e.target.checked})}/>项目允许时使用成熟题材文风</label>
         <textarea disabled={builtin} value={p.matureStyle} onChange={e=>edit({matureStyle:e.target.value})}/>
+        {adapted&&<fieldset><legend>本项目人物槽位</legend>
+          <small>留空时只用本次业务资料。说话人仅在有对白时加入。</small>
+          {[['viewpoint','主视角人物'],['leadCharacter','主要角色'],['primarySpeaker','主视角说话人']].map(([k,title])=>
+            <label key={k}>{title}<input value={String(lib.variables[pid]?.[k]??'')} onChange={e=>change({variables:{...lib.variables,[pid]:{...lib.variables[pid],[k]:e.target.value}}})}/></label>)}
+        </fieldset>}
         <JsonField label="预设变量" value={p.variables} disabled={builtin} change={variables=>edit({variables})}/>
         {[[pid,'项目变量'],[chapter,'章节变量']].map(([k,label])=><JsonField key={k} label={label} value={lib.variables[k]||{}} change={v=>change({variables:{...lib.variables,[k]:v}})}/>)}
         <small>请求变量和运行时值见试组装。项目或章节可设置 historyMessages 数组，每项填写 role、content 和可选的 mature 标记。不要填写密钥或连接地址。</small></section>}

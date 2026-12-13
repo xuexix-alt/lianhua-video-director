@@ -8,10 +8,9 @@ import {importLegacyPreset} from '../src/promptPreset/importer';
 if (process.argv[2]) {
   const raw=JSON.parse(readFileSync(process.argv[2],'utf8').replace(/^\uFEFF/,''));
   const {preset,warnings}=importLegacyPreset(raw);
-  const rows=raw.prompts.map(({identifier,name}:{identifier:string;name:string})=>{
-    const entry=preset.prompts.find(b=>b.source==='imported'&&b.identifier===
-      (defaultPreset().prompts.some(x=>x.identifier===identifier)?'legacy:'+identifier:identifier));
-    return {identifier,name,target:entry?.group??'settings',orders:preset.prompt_order.map(g=>
+  const rows=raw.prompts.map(({identifier}:{identifier:string})=>{
+    const entry=preset.prompts.find(b=>b.source==='imported'&&b.identifier===identifier)??preset.prompts.find(b=>b.identifier==='legacy:'+identifier);
+    return {identifier,name:entry?.name??'SPresetSettings',target:entry?.group??'settings',orders:preset.prompt_order.map(g=>
       g.order.findIndex(i=>i.identifier===entry?.identifier)),originalBodyActive:false};
   });
   console.log(JSON.stringify({rows,warnings},null,2));

@@ -27,6 +27,17 @@ try{
  await page.reload();await btn('提示词预设').click();
  assert.equal(await modal.getByLabel('名称',{exact:true}).first().inputValue(),'导演测试');
  assert.ok(await modal.getByLabel('发送前预览并确认').isChecked());
+ if(process.argv[3]){
+   await modal.locator('input[type=file]').setInputFiles(process.argv[3]);
+   await modal.getByText('显示原预设 35 项').waitFor();
+   await modal.getByText('变量与风格',{exact:true}).click();
+   await modal.getByLabel('主要角色',{exact:true}).fill('船夫拿着蓝色的伞');
+   await modal.getByText('试组装',{exact:true}).click();
+   await modal.getByText('船夫拿着蓝色的伞',{exact:true}).last().waitFor();
+   await btn('保存设置').click();
+   await modal.getByText(/已保存 ·/).waitFor();
+   console.log('Original import, character slot, preview and save passed.');
+ }
  assert.deepEqual(errors,[]);
  console.log('Production preview, clone, default, opt-in and reload passed.');
 }finally{await browser.close();server.httpServer.close();}
