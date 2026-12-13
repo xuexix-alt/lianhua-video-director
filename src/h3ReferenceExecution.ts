@@ -2,6 +2,7 @@ import type { H3IdentityBindings, PromptCharacterParticipation, ReferenceRole } 
 import { buildPromptTranslationDocument } from './promptTranslationDocument';
 import { maskVideoPictureReferenceLiterals } from './videoPictureReferences';
 import { h3KeepsScore, renderH3PerformancePlan, scopeH3CharacterReferences } from './h3PerformancePlan';
+import { getH3PromptContentIssue } from './h3PromptProtocol';
 import { h3TraitPictureLines, renderH3SceneReferenceRetention, renderH3SceneReferenceShots, type H3PictureUse } from './h3TraitPictures';
 import { H3_EXISTING_SOUND_SUMMARY_EN, H3_EXISTING_SOUND_SUMMARY_ZH } from './h3DeliverySections';
 
@@ -261,7 +262,7 @@ export const renderH3ReferenceExecution = (input: H3ReferenceExecutionInput): H3
     for (const entry of identities.performance.characters || []) {
       if (!entry.name || identities.characters.some((character) => character.characterId === entry.characterId)) continue;
       const declaration = new RegExp(`^(?:Voice identity|声音身份): ${escaped(entry.name)} \\(S\\d+\\)(?=[,.。 ，]|$)`, 'u');
-      for (const line of originalDefinitions.split(/\r?\n/u)) if (declaration.test(line.trim())) {
+      for (const line of prompt.split(/\r?\n/u)) if (declaration.test(line.trim())) {
         voiceOnlyLines.add(line);
         const numbers = [...line.matchAll(/<Audio\s+(\d+)>/gu)].map((match) => Number(match[1]));
         if (numbers.length) characterAudio.set(entry.characterId, unique(numbers));
@@ -401,7 +402,27 @@ export const renderH3ReferenceExecution = (input: H3ReferenceExecutionInput): H3
     for (const match of mask(body).matchAll(pattern)) legacyEdits.push({ start: match.index!, end: match.index! + match[0].length, text: '' });
   }
   body = restoreSpeakerLabels(renderNames(renderVoiceTokens(applyEdits(body, legacyEdits), voiceTokens), characters), speakerLabels.labels);
+  const legacyVoiceLines = originalDefinitions.split(/\r?\n/u).map((line) => line.trim())
+    .filter((line) => /^(?:Voice identity|声音身份)\s*[:：].*?\(S\d+\)/u.test(line));
+  const migratedVoiceLines = [...new Set(legacyVoiceLines)].map((line) => renderVoiceTokens(line, voiceTokens));
+  const existingVoiceIds = new Set([...body.matchAll(/^(?:Voice identity|声音身份)\s*[:：].*?\((S\d+)\)/gmu)].map((match) => match[1]));
+  const missingVoiceLines = migratedVoiceLines.filter((line) => {
+    const speaker = line.match(/^(?:Voice identity|声音身份)\s*[:：].*?\((S\d+)\)/u)?.[1];
+    return Boolean(speaker && !existingVoiceIds.has(speaker));
+  });
+  if (missingVoiceLines.length) {
+    const firstShot = /\[Shot\s+1\][^\r\n]*/u.exec(body);
+    if (firstShot) {
+      const insertAt = firstShot.index! + firstShot[0].length;
+      body = body.slice(0, insertAt) + '\n' + missingVoiceLines.join('\n') + body.slice(insertAt);
+    } else {
+      body = missingVoiceLines.join('\n') + '\n' + body;
+    }
+  }
+
   let definitionBody = [applyEdits(originalDefinitions, definitionEdits).trim(), ...extraDefinitions].filter(Boolean).join('\n');
+  definitionBody = definitionBody.split(/\r?\n/u).map((line) => line.trim())
+    .filter((line) => /^<(?:Subject|Picture|Video|Audio)\s+\d+>(?=\s|[:：]|$)/u.test(line)).join('\n');
   const uses: Partial<Record<ReferenceRole, string>> = {
     'first-frame': 'opening composition reference', 'last-frame': 'ending composition reference',
     'middle-frame': 'intermediate composition and continuity reference',
@@ -451,10 +472,19 @@ export const renderH3ReferenceExecution = (input: H3ReferenceExecutionInput): H3
   const bodyTail = /[\r\n]$/u.test(body) ? body : `${body}\n`;
   // Missing legacy sound sections do not mean the shot's existing sounds are
   // muted. Summarize their existing scope without introducing a global bed.
-  const soundText = soundscape ? soundscape.raw + (!music && !/[\r\n]$/u.test(soundscape.raw) ? '\n' : '')
-    : `overall_soundscape:\n${input.language === 'en' ? H3_EXISTING_SOUND_SUMMARY_EN : H3_EXISTING_SOUND_SUMMARY_ZH}\n\n`;
+  const existingSound = soundscape?.body.trim() || '';
+  const fallbackSound = input.language === 'en' ? H3_EXISTING_SOUND_SUMMARY_EN : H3_EXISTING_SOUND_SUMMARY_ZH;
+  const normalizedSound = !existingSound ? fallbackSound
+    : /^N\/A$/iu.test(existingSound) || /[。.!?！？]$/u.test(existingSound) ? existingSound
+      : existingSound + (input.language === 'en' ? '.' : '。');
+  const soundText = 'overall_soundscape:\n' + normalizedSound + '\n\n';
   const musicText = music?.raw || 'non_diegetic_music:\nN/A';
-  const rendered = `subject_definitions:\n${definitionBody}\n\nsummary:\n${renderVoiceTokens(summaryBody, voiceTokens)}\n\nretention_analysis:\n${renderVoiceTokens(retentionBody, voiceTokens)}\n\ndetailed_description:${bodyTail}${soundText}${musicText}`;
+  const rendered = 'subject_definitions:\n' + definitionBody
+    + '\n\nsummary:\n' + renderVoiceTokens(summaryBody, voiceTokens)
+    + '\n\nretention_analysis:\n' + renderVoiceTokens(retentionBody, voiceTokens)
+    + '\n\ndetailed_description:' + bodyTail + soundText + musicText;
+  const contentIssue = getH3PromptContentIssue(rendered);
+  if (contentIssue) throw new Error('H3_REFERENCE_CONTENT_INVALID: ' + contentIssue);
   const renderedEvents = identities.events?.map((event) => {
     if (!event.referenceAnchor) return { ...event };
     const context = eventContextEdits(detailed.body, [event], characters, input.language)[0]?.text || '';

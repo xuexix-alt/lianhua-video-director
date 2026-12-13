@@ -27,14 +27,16 @@ import { VIDEO_DIALOGUE_STAGING_RULE, VIDEO_SPATIAL_CONTINUITY_RULE, VIDEO_WARDR
 import { AUDIO_EXISTING_SCOPE_RULE, AUDIO_H3_DELIVERY_RULE, AUDIO_PROMPT_RULE, AUDIO_TRANSLATION_SCOPE_RULE, DIALOGUE_DELIVERY_RULE, DIALOGUE_LANGUAGE_RULE } from './audioPromptPolicy';
 import {
   H3_DIALOGUE_FORMAT_RULE,
+  H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
   H3_CLIP_TIME_RULE,
   H3_FINAL_BODY_FORMAT_RULE,
+  getH3PromptContentIssue,
   h3DescriptionLanguageRule,
   omitCopiedEnglishExamples,
 } from './h3PromptProtocol';
 import { createH3IdentityDeliveryReader, H3_IDENTITY_BINDINGS_RULE, H3_PERFORMANCE_DELIVERY_RULE, readH3DeliveryEnvelope } from './h3IdentityBindings';
 import { h3KeepsScore, h3MusicRequested, isH3PerformanceEvent, normalizeH3PerformancePlan, renderH3PerformancePlan } from './h3PerformancePlan';
-import { adoptH3ShotPresentation, mergeH3VisualSources, renderCanonicalH3VisualTimeline, type H3VisualSource, type H3VisualTimelineSource } from './h3SharedVisualTimeline';
+import { adoptH3ShotPresentation, h3VisualHandStateIssues, mergeH3VisualSources, renderCanonicalH3VisualTimeline, type H3VisualSource, type H3VisualTimelineSource } from './h3SharedVisualTimeline';
 import { SHOT_BLOCKING_CAMERA_RULE } from './spatialContinuityRules';
 import { restoreH3SegmentVisualIdentities } from './h3SegmentDossier';
 import { H3_SCENE_CAST_RULE, h3SceneCastPresentation, readH3SceneCast, type H3SceneCastMember } from './h3SceneCast';
@@ -323,14 +325,16 @@ const H3_SEGMENT_VISUAL_SOURCE_RULES = [
 const H3_SEGMENT_SPEECH_TASK = [
   '把当前片段的完整 sourceStoryContent、sourceDialogues、逐镜 sourceExcerpt 和已采用的拍摄资料读完，分别交付实际发话与完整可拍内容。原文中实际说出的原话和正在发生的说话计入发话。明确作为声音出现的心声与旁白照原渠道编排。比如「他一边继续讲第三题，一边收书」，speech 的 text 可以是「我们接着看第三题。」，动作写「他把书合上并收起」，同时把这条发话的 eventId 填入该动作的 speechEventId。「她听他讲过」、「她想说但没开口」以及引号标记的器物声都属于各自原有的事件。',
   '如有 originalEvidence，按事件 id 对照 sourceEvents，从原小说对应句辨认已写明的动作和旧稿细化时补出的手势。保留原文明确的用手方式、承托位置与接触顺序。原文只写整理局部时，结合当前持物状态安排操作手；用户改写的段落以本次正文明确指定的动作和用手方式为准。',
+  H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
+  'visualByShot每个镜头必须返回visibleActors和handStates两个数组。visibleActors逐个列出镜头中具名或参与动作的人物（不逐个列出背景群演），使用sceneCast中的同一称呼；没有可见人物时返回空数组。handStates必须与visibleActors一一对应，不得漏人或多列，按人物自身左右填写actor、leftHand、rightHand。画外、遮挡或无法判断时明确标注，不推测。每个action提供handAction布尔值，主动手部或道具操作为true，纯观察、被动道具响动等为false；为true时增加handsAfter对象，必须同时包含leftHand和rightHand，记录该动作结束后的双手状态。动作未改变另一只手时也明确写“仍……”。每个handStates和handsAfter均提供handContacts对象：leftHand/rightHand各为稳定接触对象ID数组（如[\"phone-1\"]、[\"pole-1\"]），空手为[]，遮挡且无法确定为null。跨镜使用相同ID，不随措辞变化改ID。需要先腾空某只手的动作提供requiresFreeHands数组（leftHand/rightHand）；先释放、放下或交接，才能安排该动作。仅原文明确换场或跳时才写handContinuityBreak及原文依据，普通切镜不写。',
   '已有逐字原话时保留原句和语种。原文只有明确的当下发话和话题或沟通目的时，用角色能直接念出的一句短台词落实；词句只用原文能支持的信息，不补具体题目、方法或新情节。同一次发话以原文最明确的逐镜摘录安排一次。早期 sourceDialogues 空白及旧动作分类只代表先前记录范围。整段明确无发话时返回空数组。',
-  '返回JSON对象 {"speechByShot":[{"shotIndex":1,"events":[{"kind":"speech","eventId":"speech-1","dialogueId":"dialogue-1","speakerCharacterIds":["人物ID"],"channel":"on-screen","language":"Chinese","text":"实际台词","startSec":0.5,"endSec":2.5},{"kind":"vocal","eventId":"vocal-1","speakerCharacterIds":["人物ID"],"channel":"on-screen","vocalDescription":"短促低笑","startSec":2.6,"endSec":3.1}]}],"visualByShot":[{"shotIndex":1,"staging":"人物、道具与场地的切入状态","actions":[{"eventId":"visual-1-1","startSec":0.5,"endSec":2,"actor":"小林","movement":"一只手稳住瓶身，另一只手转动瓶盖","visibleResult":"瓶盖离开瓶口并留在手里","expression":"眉眼保持专注，嘴角随动作自然变化","sound":"瓶口轻响","speechEventId":"speech-1"}],"camera":{"framing":"中近景","position":"桌侧","motion":"固定"}}]}。值按本段实际情况填写。用已有角色ID；未建档的明确说话人用原文可确认的称呼。已知的听者写 listenerCharacterIds，发话的语气写 delivery。channel 为 on-screen、off-screen、voiceover 或 inner-voice。发话的 startSec/endSec 直接沿用 shots 的片段从零起算的时间轴，须落入该镜两端之间。发话可与动作重叠。真实跨镜发话才按实际词段接续。可沿用仍有依据的 savedSpeech。',
+  '返回JSON对象 {"speechByShot":[{"shotIndex":1,"events":[{"kind":"speech","eventId":"speech-1","dialogueId":"dialogue-1","speakerCharacterIds":["人物ID"],"channel":"on-screen","language":"Chinese","text":"实际台词","startSec":0.5,"endSec":2.5},{"kind":"vocal","eventId":"vocal-1","speakerCharacterIds":["人物ID"],"channel":"on-screen","vocalDescription":"短促低笑","startSec":2.6,"endSec":3.1}]}],"visualByShot":[{"shotIndex":1,"staging":"人物、道具与场地的切入状态","visibleActors":["小林"],"handStates":[{"actor":"小林","leftHand":"托住瓶身","rightHand":"空手","handContacts":{"leftHand":["bottle-1"],"rightHand":[]}}],"actions":[{"eventId":"visual-1-1","startSec":0.5,"endSec":2,"actor":"小林","movement":"左手稳住瓶身，右手转动瓶盖","handAction":true,"requiresFreeHands":["rightHand"],"visibleResult":"瓶盖离开瓶口并留在手里","handsAfter":{"leftHand":"托住瓶身","rightHand":"握住瓶盖","handContacts":{"leftHand":["bottle-1"],"rightHand":["cap-1"]}},"expression":"眉眼保持专注，嘴角随动作自然变化","sound":"瓶口轻响","speechEventId":"speech-1"}],"camera":{"framing":"中近景","position":"桌侧","motion":"固定"}}]}。值按本段实际情况填写。用已有角色ID；未建档的明确说话人用原文可确认的称呼。已知的听者写 listenerCharacterIds，发话的语气写 delivery。channel 为 on-screen、off-screen、voiceover 或 inner-voice。发话的 startSec/endSec 直接沿用 shots 的片段从零起算的时间轴，须落入该镜两端之间。发话可与动作重叠。真实跨镜发话才按实际词段接续。可沿用仍有依据的 savedSpeech。',
   'visualByShot 按原镜序。staging 写切入时各人的位置、朝向、注视对象、持物和遮挡。shots.direction 与 sceneStaging.participants 提供已建立的具名注视对象；shots.result 和上一镜末态提供连续状态。按本段原文为每个动作窗口写明 actor。movement、visibleResult、expression 用实际执行者的姓名说明谁抬眼、谁反应、谁转头。交替行动或彼此回应时各自署名。人物认出某一特征时，保留认出的对象和反应，把身份细节留在人物资料。',
   '先按原文分清做动作的人和他正在看的人，再为本镜选择 camera 的景别 framing、机位 position、运镜 motion 和可见构图 composition。构图写明观众看到哪位人物的动作、他面朝哪边，以及目标在画面哪侧或画外什么方向。lighting 写实际光源、方向及该机位可见的受光面。creativeDirection 提供本次用户选择的镜头、灯光及额外要求。镜头含 lockedPresentation 时沿用该镜明确锁定的摄影与光影。',
   '例如守门人认出访客并松开抓着门闩的手。若此镜要拍守门人的反应，可从访客肩后偏侧取守门人的中景，画面左缘带到访客的肩背。窗光落在守门人的面颊和手上，守门人看向访客、松开门闩。识别原因可以是访客的眼睛或伤疤，这个反应镜的构图和布光只写机位实际可见的一面。其他场景按各自的动作、视线与用户指定的取景选择。',
   H3_SCENE_CAST_RULE,
   '每个 actions 元素的 movement 写能拍到的动作，visibleResult 只写画面里已经发生变化的具体状态，没有新可见末态时省略。原文中的推测、回忆、身份判断和未发声的心念只供排程理解，需要保留依据时写入 sourceFact。只有原文给了动作或反应，才将该表现写入 movement 或 expression；纯心理句独立存在时沿用现有画面。保留决定动作读法的施力手、接触点、方向、遮挡、视线及物件末态。人物的表情、眉眼、口角、视线变化和其他非说话反应写入 expression，不能因动作重排而省略；expression 只写当时画面可见的状态，不把稳定人物档案或心理判断写成表情。器物、环境声和已有的持续书写等同期声在它发生的动作中写入 sound。并行的「一边继续讲着题，一边用另一只手拧开瓶盖」把 speechEventId 记在实际拧盖动作，发话也可与先前的松笔重叠。已明确握有笔的手在旋盖前先松开笔。staging、movement、visibleResult、expression、sound 都采用可见状态和同期声的具体内容，正在讲、低声说、口型和声线交给 speech。原文某镜只写旁人低头写字时，记录该动作并续接其他人物及道具状态。',
-  '每镜按发生顺序写齐动作，给每个动作独立的 eventId（visual-镜号-动作序号）和段内 startSec/endSec。明确并行发话时，动作的实际接触或变化排入对应发话时窗。原文写到的触感按已具备的接触或反应表现。上一镜放下的物品留在放下的位置，拿在手里的物品留在对应的手里，直至记录到新的物件变化。无动作的镜头用空 actions 数组并保留 staging。',
+  '每镜按发生顺序写齐动作，给每个动作独立的 eventId（visual-镜号-动作序号）和段内 startSec/endSec。明确并行发话时，动作的实际接触或变化排入对应发话时窗。原文写到的触感按已具备的接触或反应表现。上一镜放下的物品留在放下的位置，拿在手里的物品留在对应的手里，直至记录到新的物件变化。无动作的镜头用空 actions 数组，但仍必须提供visibleActors和handStates。',
   'speech.delivery 仅写这一句的音量、语气和语速，如「轻声、平稳」。说话概述或并行动作为 speechEventId 对应的动作资料，delivery 省略这些内容。',
   '有 previousLastShot 时，从中另写 openingVisualState，只交付上一镜结束一刻与本段开场有关的人物位置、姿态、当时可见的表情与视线、手中物和摆设。上段的发话和已经做完的动作不进入本段开始状态。',
   SHOT_BLOCKING_CAMERA_RULE,
@@ -344,8 +348,9 @@ const H3_SCENE_CHARACTER_RULE = [
 ].join('\n');
 
 const H3_SEGMENT_VISUAL_TASK = [
-  '你负责本段逐镜的可拍画面及现场音效。逐镜依据 staging 和 actions 编写该镜事件，保持镜序、切点、时长、景别、机位、运镜和光影。previousVisualEndState 用来承接前段已达到的姿势、表情、视线和道具状态。先写每只手和道具的起始关系，再写接触、变化和有依据的末态。拿笔的手要先放下笔或放松后才能用这只手操作另一件物品。原文只说另一只手时，可以用「握住瓶身的手」与「空着的另一只手」明确分工。每次转镜沿用上一个动作 visibleResult 确定的两手持物与物件位置，发生明确交接或放下动作才改变。camera 和 lighting 只提供构图和受光关系，由已采用的动作确定此刻看见的姿态和持物。',
-  '以 sceneCast 中的同一称呼衔接 staging 和 actions。动作按对应人物写进 visual 事件。程序会把 sceneCast 中的外貌写入正式稿。',
+  '你负责本段逐镜的可拍画面及现场音效。逐镜依据 staging 和 actions 编写该镜事件，保持镜序、切点、时长、景别、机位、运镜和光影。previousVisualEndState 用来承接前段已达到的姿势、表情、视线和道具状态。先写每只手和道具的起始关系，再写接触、变化和有依据的末态。每镜以handStates明确人物自身左右手的切入状态；涉及手部或道具操作的动作以handsAfter明确动作结束时双手状态。拿笔的手要先放下笔或放松后才能用这只手操作另一件物品。原文只说另一只手时，可以用「握住瓶身的手」与「空着的另一只手」明确分工。每次转镜沿用上一个动作visibleResult和handsAfter确定的双手持物与物件位置，发生明确交接或放下动作才改变。camera和lighting只提供构图和受光关系，由已采用的动作确定此刻看见的姿态和持物。',
+  H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
+  '以 sceneCast 中的同一称呼衔接 staging、visibleActors、handStates 和 actions。visibleActors列出本镜具名或参与动作的人物；handStates必须逐一覆盖。动作按对应人物写进 visual 事件。程序会把 sceneCast 中的外貌写入正式稿。',
   '每镜 visualDescription 交付镜头切入状态。空间、光影和摄影在 canonicalPrompt 的对应字段细写，保留资料中的景别、机位、观察对象和遮挡、光源及受光表面，程序将这些字段写入两份稿。空间字段写场地布局和固定摆设；人物持物、姿态和道具末态沿用 staging 和 actions。performance.shots[].events 的 visual 事件逐项沿用原定动作的 eventId、startSec 和 endSec。action.overlapWindow 给出同时发生的段内时间窗。动作过程、结果、表情及同期声采用同一项 action 的 movement、visibleResult、expression 和 sound，换镜时承接该动作的结果。',
   '使用 currentReferences 里的实际参考项和编号。相同 sameEntityGroup 的角色关联图只定义一个 Subject，逐张写明 <Picture N> 的简短用途和需要保持的可见特征，正文持续引用同一主体。按 deliveryMediaMode 交付三个章节 integrated_multimodal_description、overall_soundscape、non_diegetic_music，或六个章节 subject_definitions、summary、retention_analysis、detailed_description、overall_soundscape、non_diegetic_music。正文按 [Shot N] 及已有 At 切点排列。需要写运镜时使用动作、幅度和速度，正文用肯定句写状态与变化。',
   '输出 JSON。canonicalPrompt 与 h3Prompt 都是单个字符串，多个镜头用换行连接。canonicalPrompt 提供主体身份、空间、光影及摄影资料，每镜格式如「【0s-6s】主体：@小林 正在 [保持原有画面]；空间：小林坐在书桌前；光影：台灯照亮纸面；镜头：侧面固定中景；台词：无；音效：无。」动作和现场音效由程序从同一份 performance 事件生成。h3Prompt 用于提供官方章节与参考职责，逐镜内容采用同一份 performance。没有要求配乐时 non_diegetic_music 为 N/A。',
@@ -645,11 +650,19 @@ export const renderDeliveredH3Performance = (delivery: ReturnType<typeof readH3D
   const voiceOnlyCharacters = (performance.characters || []).filter((entry) => entry.name
     && declaredVoiceIds.has(entry.characterId) && !bindings.characters.some((item) => item.characterId === entry.characterId));
   for (const entry of bindings.characters) if (entry.subjectToken) subjectTokens.set(entry.characterId, entry.subjectToken);
-  for (const line of (sections.get('subject_definitions') || '').split(/\r?\n/u)) {
-    const owner = bindings.characters.find((entry) => Boolean(entry.referenceAnchor && line.includes(entry.referenceAnchor))
+  const definitionLines = (sections.get('subject_definitions') || '').split(/\r?\n/u);
+  const voiceIdentityPromptLines = delivery.h3Prompt.split(/\r?\n/u).map((line) => line.trim())
+    .filter((line) => /^(?:Voice identity|声音身份):/u.test(line));
+  for (const line of [...definitionLines, ...voiceIdentityPromptLines]) {
+    const exactOwner = bindings.characters.find((entry) => Boolean(entry.referenceAnchor && line.includes(entry.referenceAnchor))
       || Boolean(entry.subjectToken && line.trimStart().startsWith(entry.subjectToken)));
-    // Only our generated voice-definition form and the exact name in this
-    // plan establish a voice-only owner; aliases and arbitrary prose do not.
+    const subjectAliasMatch = line.trimStart().match(/^<Subject\s+\d+>/u);
+    const aliasOwners = subjectAliasMatch ? bindings.characters.filter((entry) => entry.name
+      && line.slice(line.indexOf(subjectAliasMatch[0]) + subjectAliasMatch[0].length).includes(entry.name)) : [];
+    const aliasOwner = aliasOwners.length === 1 ? aliasOwners[0] : undefined;
+    const owner = exactOwner || aliasOwner;
+    // Exact anchors and unambiguous subject-name aliases recover picture ownership;
+    // voice-only rows are resolved separately from their explicit S-number.
     const voiceOwners = voiceOnlyCharacters.filter((entry) => ['Voice identity: ', '声音身份: '].some((prefix) => {
       const start = `${prefix}${entry.name}`;
       return line.trimStart().startsWith(start) && /^(?:\s+\(S\d+\))?(?:\s*[,，。.]|$)/u.test(line.trimStart().slice(start.length));
@@ -658,11 +671,12 @@ export const renderDeliveredH3Performance = (delivery: ReturnType<typeof readH3D
     if (definitionOwner) {
       if (owner) {
         const numbers = [...line.matchAll(/<Picture\s+(\d+)>/gu)].map((match) => Number(match[1]));
-        if (numbers.length) characterPictures.set(owner.characterId, numbers);
+        if (numbers.length) characterPictures.set(owner.characterId, [...new Set([...(characterPictures.get(owner.characterId) || []), ...numbers])]);
+        if (!exactOwner && aliasOwner) otherDefinitions.push(line);
       }
       const audio = [...line.matchAll(/<Audio\s+(\d+)>/gu)].map((match) => Number(match[1]));
       if (audio.length) characterAudio.set(definitionOwner.characterId, audio);
-    } else if (line.trim()) otherDefinitions.push(line);
+    } else if (line.trim() && definitionLines.includes(line)) otherDefinitions.push(line);
   }
   if (delivery.sceneCast?.length) {
     const cast = h3SceneCastPresentation(delivery.sceneCast, new Set(performance.shots.map(({ shotIndex }) => shotIndex)),
@@ -694,6 +708,8 @@ export const renderDeliveredH3Performance = (delivery: ReturnType<typeof readH3D
     pictureStyle: layout.pictureStyle, durationSec: layout.durationSec,
     preserveSpeechTiming: completeSpeech,
   });
+  const contentIssue = getH3PromptContentIssue(rendered.prompt);
+  if (contentIssue) throw new Error('H3_CONTENT_INVALID: ' + contentIssue);
   const characterParticipation = delivery.characterParticipation ? {
     ...delivery.characterParticipation,
     characters: delivery.characterParticipation.characters.flatMap((entry) => {
@@ -1729,6 +1745,8 @@ export async function generateSingleSegmentPrompt(
             adoptedDirection: contentOverridden ? undefined : direction,
           }];
         }));
+        const handIssues = h3VisualHandStateIssues(visualByShot);
+        if (handIssues.length) throw new Error('H3_HAND_STATE_INVALID: ' + handIssues.join('；') + '请补齐每镜切入双手状态及相关动作后的双手状态，再提交H3正文。');
         openingVisualState = authored.openingVisualState;
       }
     }

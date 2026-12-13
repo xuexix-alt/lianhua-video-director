@@ -27,12 +27,22 @@ export const H3_DIALOGUE_FORMAT_RULE = [
   '新生成或本次明确获准重做的对白使用官方格式 <d>[Chinese]逐字中文原话</d> 或 <d>[English]逐字英文原话</d>。语言标签使用英文语种名；保留原话、标点、说话人和顺序，不翻译台词。每次发话的原话只在<d>内出现一次；说话人编号写在标签外。不把原话改成他说了什么这种叙述。标签外只描述说话人、口型和反应，不复述台词含义。英文稿写成 Name (S1) says: <d>[Chinese]逐字中文原话</d>。',
   '一次发话只来自同一speech事件：动作正文中的“回答了某句”只保留发话前后可见动作，不另引那句话；最终原话由speech.text排入<d>一次，canonical排程不再作为第二套对白重复输出。原文真实再次说同句仍保留独立事件，跨镜续句保留原词段与同一身份；不按相同字符串删去真实重复。',
   '中文对白在原稿未指定方言或特殊口音时使用清楚、自然、可辨识的普通话，在已确认时间窗内以自然语速逐字说完<d>中的原话；已确认口音与特殊语速按原授权保留。不得用喘息、呻吟、临时音节或含混发声代替台词。只有原剧情或用户明确要求耳语、哭腔或喘息时才保留，并让这些表演不盖过字音。',
+  '中文对白排程以约4.5字/秒作为自然语速参考，按句长、停顿和语气留出余量；该数值是规划参考，不是强制加速目标。程序另有独立的对白时窗可行性闸门。',
   'characters.voiceDescription只写有来源依据的稳定声音身份；speech事件delivery只写本句情绪、力度和节奏。同一声音特征不在voiceDescription、delivery、speakerAction和overall_soundscape重复。原剧情明确的笑、哭、咳嗽或喘息只保留在对应事件及其时间内，不代替台词。',
   '每句对白只归属一个明确说话者及已有听者。听者不代说、不做说话口型，但继续保留原稿表情和动作。画内说话者做口型，句后闭口；画外声和已有旁白保持原有类别，不改派给画内人物。没有说出口的小说叙述和内心不写入镜头正文，也不改成旁白或新台词。讲、继续讲且话题已在原文里时写成<d>里的一句，这一拍不是无对白。无对白区间不增加闲聊、旁白或即兴音节。',
   '发话后的闭口状态延续到原定下一次发话，尾镜同样交代所有当前可见人物的正常嘴部状态和继续中的原有动作。用这些正向状态表达发话边界，低声不等于只剩气声，不用新增音乐、连续底噪或长篇禁止清单填满空档。',
   '同一句跨越已确认切镜时保留<scenetrans>和同一声源ID，按原时间分配台词，不重起、不重复、不漏字、不新增切点。翻译已保存稿时保留对白原字和原语种；H3语言标签用英文语种名表示该语种，例如[Chinese]，不改台词内容。',
   DIALOGUE_VOICE_IDENTITY_RULE,
   SPOKEN_CUE_CONTENT_RULE,
+].join('\n');
+
+/** Concise, executable visual language takes priority over literary narration. */
+export const H3_EXECUTABLE_SHOT_LANGUAGE_RULE = [
+  '本规则优先于“自然连贯叙述”的文风要求。镜头正文是拍摄执行说明，不是小说续写：不用比喻、拟人、抒情、悬念渲染、抽象心理或无法直接观察的感受；不写“仿佛、像是、命运般、气氛压迫”等文学修辞。每句话必须能对应画面中可见的人、物、位置、动作或结果。',
+  '每镜按“切入状态—动作执行—接触/位移—动作结果”顺序写。先交代人物在空间中的位置、身体朝向、视线目标、与他人/固定物的相对关系；动作按时间先后写清执行者、动作对象、方向、接触点和结束状态。一句一个主要动作，使用短而明确的陈述句；不重复summary，不在身份介绍中预演后面的动作。',
+  '手部状态是连续性数据，不是可省略的修饰。每镜切入时，对手部或持物关系会影响动作的可见人物，明确人物自身左手、右手各自的位置、姿态、持物和接触点；每个涉及拿、握、抓、托、扶、按、推、拉、递、接、放下、松开或操作道具的动作，明确是哪只手、手掌/手指如何接触、动作结束后双手各在哪里。人物自身左右不等于画面左右。手被裁切、遮挡或无法从资料判断时，明确写画外/遮挡/无法判断，不擅自分配左右手。',
+  '镜头切换时继承上一镜结束时的双手、持物和支撑关系；只有明确的松开、交接、放下或换手动作才改变状态。没有变化时写“仍由右手握住立柱”等具体承接，不只写“保持原状”。手部与道具没有参与本镜动作时，不必机械重复。',
+  '优先使用可执行动词：抬、转、伸、握、松、按、托、移、停、放、接、交、推、拉。表情只写可见变化；不把“紧张、惊讶、犹豫、感到”直接当作动作。不得凭空添加精确厘米、角度、微表情、呼吸或肌肉变化；只有来源或画面证据支持时才具体量化。',
 ].join('\n');
 
 /**
@@ -53,6 +63,7 @@ export const H3_FINAL_BODY_FORMAT_RULE = [
   '每镜只交付一份按实际先后展开的事件序列：开头的身份、服饰和场景说明不提前演完整亲吻、发话、离开或结果，再在后面的时间描述重演。镜头观察目标应跟随当前正在发生的事件与具名说话人，不用未来动作抢占开场焦点；身份与参考映射简洁融入现有字段，不输出另一份动作摘要、旁白名单或重复时间轴。描述必要站位时先区分身体侧别与画面投影，不能把screen-left当作人物自身左侧，也不为说明说话人重复矛盾的左右定位。',
   '必须保留本次格式基准中的section名称与顺序、[Shot N]数量与连续编号、首镜无At、后续镜头严格递增的At MM:SS.mmm切点，以及Subject/Picture/Video/Audio参考标签及其职责；不要独立增加镜头、切点或参考标签。只有本次指令明确授权未确认新稿、对白排程修复或action-retiming动作节奏重排、并要求同时交付canonicalPrompt时，镜数与At基准才是这次同步修正后的canonicalPrompt，不是旧候选草稿。动作节奏重排始终保持当前镜数、全部动作与固定段长，只调整事件时窗及已有镜界；翻译、参考更新、衔接与纯格式修复没有这个授权。',
   'H3结构与描述语言相互独立：官方字段名和标签保持协议原样，字段内的描述使用本次阶段明确指定的语言。由AI负责语义与格式改写，程序不本地重写正文、不截断台词、不凭空补剧情。',
+  H3_EXECUTABLE_SHOT_LANGUAGE_RULE,
 ].join('\n');
 
 /** Drop copyable English example sentences from a Chinese writing instruction.
@@ -271,6 +282,83 @@ const withAdditionalReferenceTags = (protocol: H3PromptProtocol, tags: readonly 
   references: [...new Set([...protocol.references, ...tags.filter((tag) => /^<(?:Subject|Picture|Video|Audio) [1-9]\d*>$/u.test(tag))])].sort(),
 });
 
+const h3SectionBody = (prompt: string, name: string): string => {
+  const matches = findStructuralSections(prompt, findProtectedRanges(prompt));
+  const index = matches.findIndex((match) => match[1] === name);
+  if (index < 0) return '';
+  const current = matches[index];
+  return prompt.slice(current.index! + current[0].length, matches[index + 1]?.index ?? prompt.length).trim();
+};
+
+/** Content assertions complement the section/shot skeleton parser. */
+export const getH3PromptContentIssue = (prompt: string): string | undefined => {
+  const definitions = h3SectionBody(prompt, 'subject_definitions');
+  if (definitions) {
+    const invalid = definitions.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean)
+      .find((line) => !/^<(?:Subject|Picture|Video|Audio)\s+\d+>(?=\s|[:：]|$)/u.test(line));
+    if (invalid) return 'H3 subject_definitions 存在非标签行，必须迁移到镜头正文或删除：' + invalid.slice(0, 80);
+  }
+  const subjectIds = definitions.split(/\r?\n/u).map((line) => line.trim().match(/^<Subject\s+(\d+)>/u)?.[1]).filter((value): value is string => Boolean(value));
+  const duplicateSubject = subjectIds.find((value, index) => subjectIds.indexOf(value) !== index);
+  if (duplicateSubject) return 'H3 subject_definitions 中<Subject ' + duplicateSubject + '>重复定义，必须保留唯一身份定义。';
+  const declared = new Set(subjectIds);
+  const detailed = h3SectionBody(prompt, 'detailed_description') || h3SectionBody(prompt, 'integrated_multimodal_description');
+  const referenceText = detailed.replace(/<d>[\s\S]*?<\/d>|<sound>[\s\S]*?<\/sound>/gu, '')
+    .replace(/[“][^”]*[”]|[「][^」]*[」]|[『][^』]*[』]|"[^"]*"/gu, '');
+  if (h3SectionBody(prompt, 'detailed_description')) for (const match of referenceText.matchAll(/<Subject\s+(\d+)>/gu)) {
+    if (!declared.has(match[1])) return 'H3镜头正文引用了未定义的<Subject ' + match[1] + '>；请统一到subject_definitions中的唯一编号。';
+  }
+
+  const voiceLines = prompt.split(/\r?\n/u).map((line) => line.trim())
+    .filter((line) => /^(?:声音身份|Voice identity)\s*[:：]/u.test(line));
+  const missingVoiceId = voiceLines.find((line) => !/\(S\d+\)/u.test(line));
+  if (missingVoiceId) return 'H3声音身份缺少当前声源编号(Sn)：' + missingVoiceId;
+  const speakerOwners = new Map<string, string>();
+  for (const line of voiceLines) {
+    const match = line.match(/^(?:声音身份|Voice identity)\s*[:：]\s*(.+?)\s+\((S\d+)\)/u);
+    if (!match) continue;
+    const previous = speakerOwners.get(match[2]);
+    if (previous && previous !== match[1].trim()) return 'H3声源编号' + match[2] + '被多个声音身份占用：' + previous + ' / ' + match[1].trim();
+    speakerOwners.set(match[2], match[1].trim());
+  }
+  const voiceCounts = new Map<string, number>();
+  for (const line of voiceLines) {
+    const normalized = line.replace(/^(?:声音身份|Voice identity)\s*[:：]\s*/u, '')
+      .replace(/\s+/gu, ' ').replace(/[，,。.!！?？]+$/u, '').trim();
+    voiceCounts.set(normalized, (voiceCounts.get(normalized) || 0) + 1);
+  }
+  const repeatedVoice = [...voiceCounts.entries()].find(([, count]) => count > 1);
+  if (repeatedVoice) return 'H3声音身份行重复出现' + repeatedVoice[1] + '次：' + repeatedVoice[0];
+
+  const soundscape = h3SectionBody(prompt, 'overall_soundscape');
+  if (soundscape && !/^N\/A$/iu.test(soundscape)) {
+    if (/<d>|<\/d>|\[(?:Chinese|English)\]|(?:台词|对白原文|说话人(?:ID)?|声源ID)\s*[:：]?|声音身份\s*[:：]|Voice identity\s*[:：]|念出[“「]|\bS\d+\b/iu.test(soundscape)) {
+      return 'H3 overall_soundscape 混入对白正文、说话人/声源身份或逐句对白标记；对白与声源分配只保留在对应镜头正文。';
+    }
+    if (!/[。.!?！？]$/u.test(soundscape.trim())) {
+      return 'H3 overall_soundscape 缺少句末标点；请补齐句号或相应终止标点。';
+    }
+  }
+
+  const retention = h3SectionBody(prompt, 'retention_analysis');
+  if (definitions && retention) {
+    const names = new Map<string, string>();
+    for (const line of definitions.split(/\r?\n/u)) {
+      const match = line.trim().match(/^<Subject\s+(\d+)>\s*是\s*(.+)$/u);
+      if (!match) continue;
+      const name = match[2].split(/[，,：:；;。.!?]/u)[0].trim();
+      if (name) names.set(match[1], name);
+    }
+    for (const line of retention.split(/\r?\n/u)) {
+      const match = line.trim().match(/^<Subject\s+(\d+)>.*?[:：]\s*(?:fully_preserved|partially_preserved|attribute_transfer|weak_reference)\s*-\s*([^。.!?；;]+)[。.!?；;]?$/u);
+      if (match && names.get(match[1]) && match[2].trim() === names.get(match[1])) {
+        return 'H3 retention_analysis 中<Subject ' + match[1] + '>只有保留状态和人物名称，缺少具体保留内容；请说明身份、外观、道具或场景关系中实际需要保持的部分。';
+      }
+    }
+  }
+  return undefined;
+};
+
 const getPromptProtocolIssue = (
   prompt: string, formatReferencePrompt: string | undefined, additionalReferenceTags: readonly string[],
   preserveExisting = false,
@@ -279,6 +367,10 @@ const getPromptProtocolIssue = (
   const actualResult = readH3PromptProtocolWithIssue(prompt, expectedResult?.protocol?.sections, preserveExisting);
   if (!actualResult.protocol) return actualResult.issue;
   const actual = actualResult.protocol;
+  if (!preserveExisting) {
+    const contentIssue = getH3PromptContentIssue(prompt);
+    if (contentIssue) return contentIssue;
+  }
   if (!expectedResult) return undefined;
   if (!expectedResult.protocol) return `用于复核的H3格式基准不完整：${expectedResult.issue}`;
   const expected = withAdditionalReferenceTags(expectedResult.protocol, additionalReferenceTags);
@@ -309,7 +401,7 @@ export const getExistingH3PromptProtocolIssue = (
 ): string | undefined => getPromptProtocolIssue(prompt, sourcePrompt, [], true);
 
 export interface RepairH3PromptProtocolOptions {
-  /** Accept the AI's completed text without local content/protocol vetoes. */
+  /** Accept the AI's completed text without a second format-repair call; semantic delivery gates still apply. */
   acceptAiAuthoredContent?: boolean;
   formatReferencePrompt: string;
   /** Explicitly selected input tags absent from the old text-only baseline.
@@ -349,6 +441,8 @@ export const repairH3PromptProtocolWithAi = async ({
   const initialCandidate = candidatePrompt.trim();
   if (acceptAiAuthoredContent) {
     if (!initialCandidate) throw new Error(`AI返回空${language}提示词正文，原有结果保持不变。`);
+    const contentIssue = getH3PromptContentIssue(initialCandidate);
+    if (contentIssue) throw new Error(`H3内容校验未通过：${contentIssue}本次新结果未保存，原有结果保持不变。`);
     if (identityDelivery) identityDelivery.onBindings(identityDelivery.bindings);
     if (participationDelivery) participationDelivery.onParticipation(participationDelivery.participation);
     return initialCandidate;

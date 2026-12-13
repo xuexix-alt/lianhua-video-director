@@ -49,8 +49,7 @@ export const renderH3DeliverySections = (fields: H3DeliverySections, options: H3
   if (options.mode !== 'full-reference') return `integrated_multimodal_description:\n${fields.body}\n\n${audio}`;
   // A legacy body may already contain its identity anchors. Do not duplicate
   // those anchors or invent Subject/Picture mappings to fill these sections.
-  const definitions = fields.subjectDefinitions?.trim() || (en
-    ? 'Use the character and reference identities already stated in the description.' : '人物与参考身份沿用下方正文中的已有说明。');
+  const definitions = fields.subjectDefinitions?.trim() || '';
   const summary = fields.summary?.trim() || (en ? 'The adopted scene unfolds in the following shots.' : '按下方已采用的镜头正文展开场面。');
   const retention = fields.retentionAnalysis?.trim() || (en
     ? 'Retain the identities and reference relationships already stated in the description.' : '保留下方正文中已有的身份与参考关系。');
