@@ -22,6 +22,9 @@
 .pp-layout input:not([type=checkbox]),.pp-layout textarea,.pp-layout select{display:block;width:100%;border:1px solid #82969d60;border-radius:7px;background:var(--panel,#fff);padding:7px 9px;box-sizing:border-box}
 .pp-layout input[type=checkbox]{width:15px;height:15px;vertical-align:middle;accent-color:#087675}
 .pp-layout textarea{resize:vertical}
+.pp-layout input[hidden]{display:none!important}
+.pp-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pp-layout section{padding-top:12px}
 .pp-layout textarea:invalid{border-color:#c74d35}
 .pp-layout .pp-row label{flex:1}
 .pp-window summary{cursor:pointer;padding:8px 0}

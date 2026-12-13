@@ -382,6 +382,7 @@ import packageInfo from "../package.json";
 
 const GITHUB_PROJECT_URL = "https://github.com/zhouyuanfeng102-design/lianhua-video-director";
 import {sceneBindings,telaDuration} from './directorReferences';
+import {scoped as directorPresetScope} from './promptPreset/runtime';
 import PresetManager from './promptPreset/Manager';
 import DirectorWorkspace from './components/DirectorWorkspace';
 const TelaPanel = lazy(() => import("./components/TelaPanel"));
@@ -676,7 +677,7 @@ const textApiForProject = (
 ) => {
   const { board, ...context } = scope;
   const chapterId = context.chapterId ?? board?.chapterId;
-  return withTextApiUsageContext(config, {
+  return withTextApiUsageContext(directorPresetScope(config,project,chapterId), {
     connectionName: "文本 API", ...context,
     projectId: project.id, projectName: project.name,
     chapterId, chapterName: project.sourceDocuments.find((chapter) => chapter.id === chapterId)?.name,
@@ -10752,7 +10753,7 @@ export default function App() {
           onOpenVideoDirector={openVideoDirector}
           onOpenAssets={(kind) => { setVideoAssetStoryboardFilter(""); setAssetLibrarySection(kind); setView("assets"); }} />;
       case "tela":
-        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel key={state.project.id} project={state.project} config={state.settings.textApi}
+        return <Suspense fallback={<p>读取 Tela 引擎…</p>}><TelaPanel key={state.project.id} project={state.project} config={directorPresetScope(state.settings.textApi,state.project,currentChapterId)}
           input={telaInput?.project===state.project.id?telaInput.input:undefined} consumed={()=>setTelaInput(undefined)}
           update={updateProject} navigate={setView}/></Suspense>;
       case "video-remix":

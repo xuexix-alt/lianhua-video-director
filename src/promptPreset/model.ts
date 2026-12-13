@@ -69,9 +69,17 @@ export function validatePreset(p:Preset,prior?:Preset){
   if(p?.schemaVersion!==1||!p.name?.trim()||!p.id||!p.presetVersion||!Array.isArray(p.prompts)||!p.prompt_order?.length)fail('名称、版本或顺序缺失');
   if(!Object.prototype.hasOwnProperty.call(styles,p.style)||!p.variables||!p.parameters||typeof p.customStyle!=='string'||typeof p.matureStyle!=='string')fail('风格或变量无效');
   for(const name of extensionNames)if(typeof p.extensions?.SPreset?.[name]?.enabled!=='boolean')fail(name);
+  if(typeof p.useMatureStyle!=='boolean'||Array.isArray(p.variables)||typeof p.variables!=='object'||typeof p.parameters!=='object')fail('变量或参数类型');
+  const sp=p.extensions.SPreset;
+  if(!Array.isArray(sp.MessageInjections.items)||!Array.isArray(sp.RegexBinding.regexes)||!Array.isArray(sp.ToolBindings.tools))fail('扩展条目应为数组');
+  for(const item of sp.MessageInjections.items as unknown[]){
+    const entry=item as Partial<Block>;
+    if(!entry||typeof entry.content!=='string'||!entry.role||!roles.includes(entry.role)||
+        entry.injection_trigger!==undefined&&!Array.isArray(entry.injection_trigger))fail('动态消息无效');
+  }
   const seen=new Set<string>();
   for(const b of p.prompts){
-    if(!b.identifier||seen.has(b.identifier)||!roles.includes(b.role)||typeof b.content!=='string'||typeof b.name!=='string'||typeof b.enabled!=='boolean'
+    if(typeof b.identifier!=='string'||!b.identifier||seen.has(b.identifier)||!roles.includes(b.role)||typeof b.content!=='string'||typeof b.name!=='string'||typeof b.enabled!=='boolean'
       ||![0,1,2].includes(b.injection_position)||![b.injection_order,b.injection_depth].every(Number.isSafeInteger)||b.injection_depth<0||
       !Array.isArray(b.injection_trigger)||b.taskTypes&&!Array.isArray(b.taskTypes))fail('模块 '+b.identifier);
     seen.add(b.identifier);

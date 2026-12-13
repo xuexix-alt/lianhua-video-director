@@ -59,7 +59,7 @@ export function prepare(input:Input){
   }
   return {...trace,messages,changes,bindings,parameters,fingerprint:fingerprint([messages,parameters])};
 }
-export type Preview=ReturnType<typeof prepare>;
+export type Preview=ReturnType<typeof prepare> & {requestBody?:unknown};
 export function processOutput(text:string,preset?:Preset){
   const ext=preset?.extensions.SPreset;
   let result=text;

@@ -1,5 +1,5 @@
 import {buildDirectorInstruction} from '../directorInstructions';
-import {block,defaultPreset,roles,styles,validatePreset,type Block,type Condition,type Input,type Role,type Scope,type Vars} from './model';
+import {block,defaultPreset,roles,styles,validatePreset,type Condition,type Input,type Role,type Scope,type Vars} from './model';
 
 export type Message={role:Role;content:string;sourceBlockId:string;sourceBlockName:string};
 const dataIds=['characters','history','speaker','world','refs'];
@@ -16,14 +16,17 @@ export function compileDirectorPreset(input:Input){
   const warnings:string[]=[];
   const warn=(s:string)=>{if(!warnings.includes(s))warnings.push(s);};
   const vars:Vars=Object.create(null);
+  const privateKey=(key:string)=>secret.test(key)||(!input.matureContentEnabled&&/mature|nsfw/i.test(key));
+  const clean=(value:unknown):unknown=>value&&typeof value==='object'
+    ?JSON.parse(JSON.stringify(value,(key,v)=>privateKey(key)?undefined:v)):value;
   const origins:Record<string,{scope:Scope;overridden:boolean}>=Object.create(null);
   const set=(scope:Scope,key:string,value:unknown)=>{
-    if(secret.test(key)||(!input.matureContentEnabled&&/mature|nsfw/i.test(key)))return;
-    origins[key]={scope,overridden:!!origins[key]};vars[key]=value;
+    if(privateKey(key))return;
+    origins[key]={scope,overridden:!!origins[key]};vars[key]=clean(value);
   };
   for(const scope of ['preset','project','chapter','request','runtime'] as Scope[]){
     const values=scope==='preset'?preset.variables:input.scopes?.[scope];
-    for(const [k,v] of Object.entries(values||{}))set(scope,k,v);
+    for(const [k,v] of Object.entries(values||{}))if(k!=='historyMessages')set(scope,k,v);
   }
   set('runtime','task',input.task);set('runtime','language',input.descriptionLanguage||'zh');
   set('runtime','mode',input.h3Mode||'');
@@ -63,13 +66,18 @@ export function compileDirectorPreset(input:Input){
     });
   }
   const guidance=buildDirectorInstruction(input);
-  const texts:Record<string,string>={};
+  const texts:Record<string,string>=Object.create(null);
   for(const l of guidance.layers)texts[l.id==='core'?'director':l.id.split('-')[0]]=l.text;
   const contract=input.system.map(s=>s.split(guidance.text).join('').trim()).filter(Boolean);
   const group=preset.prompt_order.find(g=>String(g.character_id)===String(input.characterId))||preset.prompt_order[0];
   const entries=new Map(preset.prompts.map(b=>[b.identifier,b]));
   const orderedBlocks:{id:string;name:string;role:Role;injectionPosition:number;injectionDepth:number;injectionOrder:number;skippedReason?:string}[]=[];
-  const history=(input.history||[]).filter(m=>m.role==='user'||m.role==='assistant').slice(-20)
+  const hist=entries.get('history');
+  let allowHistory=false;
+  try{allowHistory=!!hist?.enabled&&condition(hist.condition)&&group.order.some(x=>x.identifier==='history'&&x.enabled)
+    &&(!hist.taskTypes?.length||hist.taskTypes.includes(input.task))&&(!hist.injection_trigger.length||hist.injection_trigger.includes(input.trigger||input.task))
+    &&(hist.group!=='mature'||input.matureContentEnabled);}catch{/* trace below */}
+  const history=(allowHistory?input.history||[]:[]).filter(m=>m.role==='user'||m.role==='assistant').slice(-20)
     .map(m=>({...m,content:m.content.slice(-2000),sourceBlockId:'history',sourceBlockName:'上下文'}));
   const pending:{at:number;rank:number;msg:Message}[]=[];
   const used=new Set<string>();
@@ -82,7 +90,10 @@ export function compileDirectorPreset(input:Input){
       entries.set(id,b);order.push({identifier:id,enabled:true});
     });
   }
-  const customMature=input.matureContentEnabled&&preset.useMatureStyle&&preset.matureStyle.trim()&&
+  const special=entries.get('mature');
+  let matched=false;
+  try{matched=!!special&&condition(special.condition)&&(!special.taskTypes?.length||special.taskTypes.includes(input.task))&&(!special.injection_trigger.length||special.injection_trigger.includes(input.trigger||input.task));}catch{/* reported by block trace */}
+  const customMature=matched&&input.matureContentEnabled&&preset.useMatureStyle&&preset.matureStyle.trim()&&
     entries.get('mature')?.enabled&&order.some(x=>x.identifier==='mature'&&x.enabled);
   for(const item of order){
     const id=item.identifier;
@@ -98,20 +109,21 @@ export function compileDirectorPreset(input:Input){
     try{if(!condition(b.condition)){trace.skippedReason='条件不满足';continue;}}catch(e){warn(String(e));trace.skippedReason='未知条件';continue;}
     used.add(id);
     const data=dataIds.includes(id)||id.startsWith('injection-')||/\{\{(?:getvar|if)::/.test(b.content);
-    const style=id==='style'&&!customMature?(preset.style==='custom-style'?preset.customStyle:styles[preset.style]):'';
+    if(id==='style'&&customMature){trace.skippedReason='采用项目成熟题材文风';continue;}
+    const style=id==='style'?(preset.style==='custom-style'?preset.customStyle:styles[preset.style]):'';
     const content=[texts[id],style,id==='mature'&&customMature?preset.matureStyle:'',expand(b.content)].filter(Boolean).join('\n').trim();
     if(!content){trace.skippedReason=id==='init'?'变量已初始化':'本任务无对应资料';continue;}
     if(content.includes('<%')){warn('已隔离脚本 '+b.name);trace.skippedReason='不执行脚本';continue;}
     const role=data&&['developer','system'].includes(b.role)?'user':b.role;
     trace.role=role;
-    const at=b.injection_position===1?Math.max(0,history.length-b.injection_depth):b.injection_position===2?history.length+1:0;
+    const at=b.injection_position===1?Math.max(0,history.length-b.injection_depth)+1:b.injection_position===2?history.length+2:0;
     pending.push({at,rank:b.injection_order,msg:{role,content,sourceBlockId:id,sourceBlockName:b.name}});
   }
   const messages:Message[]=[];
   pending.sort((a,b)=>a.at-b.at||a.rank-b.rank);
-  for(let i=0;i<=history.length+1;i++){
+  for(let i=0;i<=history.length+2;i++){
     messages.push(...pending.filter(x=>x.at===i).map(x=>x.msg));
-    if(history[i])messages.push(history[i]);
+    if(history[i-1])messages.push(history[i-1]);
   }
   for(const id of ['contract','input']){
     const name=id==='contract'?'调用方协议':'本次输入';

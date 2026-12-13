@@ -39,6 +39,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replace(/\\/gu, '/');
+          // H3 delivery builds its static task guidance at import time.
+          if (normalized.endsWith('/src/directorInstructions.ts')) return 'director-guidance';
+          if (normalized.includes('/src/promptPreset/')) return 'director-presets';
           if (normalized.includes('/node_modules/lucide-react/')) return 'icons';
           if (
             normalized.includes('/node_modules/react')

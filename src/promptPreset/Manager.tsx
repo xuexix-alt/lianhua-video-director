@@ -3,12 +3,13 @@ import {createPortal} from 'react-dom';
 import {ListFilter,X} from 'lucide-react';
 import {active,library,registerReview,sanitize,saveLibrary,type Gate,type Library} from './runtime';
 import {prepare,type Preview} from './pipeline';
-import {defaultPreset,block,roles,tasks,extensionNames,type Block,type Preset} from './model';
+import {defaultPreset,block,roles,tasks,extensionNames,type Block,type Preset,type Vars} from './model';
 import {exportPreset,importLegacyPreset} from './importer';
 import type {Project,TextApiConfig} from '../types';
 import './manager.css';
 
 const titles=['剧情分析','画面规划','画面改写','镜头规划','H3 交付','长视频'];
+const hints=['只合并选定的历史消息，原始输入和协议保持独立。','仅整理自定义指导的行尾和边缘空白。','通过左侧项目选择器固定，重命名不改变关联。','仅对合法 JSON 做外部空白规范化。','仅记录本机任务、指纹和消息数量，无外部上传。','允许读取预设内嵌套变量，最多 8 层。','动态资料按数据角色注入，不覆盖输出协议。','识别 JSON 代码围栏，不执行工具。','仅作用于用户自建指导。支持文字、字符类和锚点，无重复量词。','只显示工具可用性。当前单次请求不授权工具。'];
 const labels=['历史压缩','请求整理','固定预设','输出规范化','本地调试','嵌套变量','动态消息','输出预处理','正则绑定','工具绑定'];
 const styleNames=['电影化执行','忠实改写','自然对白','文学叙述','自定义'];
 import {styles} from './model';
@@ -22,8 +23,9 @@ function Request({value:v}:{value:Preview}){
   const [copied,set]=useState('');
   return <div className="pp-result">
     <div className="pp-row"><strong>{titles[tasks.indexOf(v.task)]} · {v.messages.reduce((n,m)=>n+m.content.length,0)} 字符</strong>
-      <button onClick={()=>void navigator.clipboard.writeText(JSON.stringify({messages:v.messages.map(({role,content})=>({role,content})),...v.parameters},null,2)).then(()=>set('已复制')).catch(()=>set('请手动复制'))}>{copied||'复制最终请求'}</button></div>
+      <button onClick={()=>void navigator.clipboard.writeText(JSON.stringify(v.requestBody??{messages:v.messages.map(({role,content})=>({role,content})),...v.parameters},null,2)).then(()=>set('已复制')).catch(()=>set('请手动复制'))}>{copied||(v.requestBody?'复制最终请求':'复制模拟请求')}</button></div>
     <small>{v.presetVersion} / {v.fingerprint} · 已隐藏连接信息和图片数据</small>
+    {v.requestBody!=null&&<details><summary>实际请求体 · 已脱敏</summary><pre>{JSON.stringify(v.requestBody,null,2)}</pre></details>}
     {v.warnings.map((w,i)=><p key={i}>{w}</p>)}
     <details><summary>参数和工具 · {String(v.parameters.model||'当前模型')}</summary><pre>{JSON.stringify({parameters:v.parameters,tools:v.bindings,changes:v.changes},null,2)}</pre></details>
     <details><summary>变量 · 来源与覆盖</summary>{Object.entries(v.origins).map(([k,o])=><pre key={k}>{k} · {o.scope}{o.overridden?' · 覆盖前值':''}　{JSON.stringify(v.resolvedVariables[k])}</pre>)}</details>
@@ -86,6 +88,7 @@ function Editor({project,config,close}:Props&{close:()=>void}){
   const change=(patch:Partial<Library>)=>{update({...lib,...patch});mark(true);report('未保存');};
   const edit=(patch:Partial<Preset>)=>{if(!builtin)change({presets:lib.presets.map(x=>x.id===p.id?{...x,...patch}:x)});};
   const field=(patch:Partial<Block>)=>{if(!locked)edit({prompts:p.prompts.map(x=>x===b?{...x,...patch}:x)});};
+  const extension=(key:typeof extensionNames[number],patch:Vars)=>edit({extensions:{...p.extensions,SPreset:{...sp,[key]:{...sp[key],...patch}}}});
   const reorder=(from:number,to:number)=>{
     if(builtin||from<0||to<0||to>=order.order.length||from>=order.order.length)return;
     const next=[...order.order];next.splice(to,0,...next.splice(from,1));
@@ -158,7 +161,9 @@ function Editor({project,config,close}:Props&{close:()=>void}){
         <label>内容 · 内置规则按任务自动加载<textarea rows={5} value={b.content} onChange={e=>field({content:e.target.value})} placeholder="可补充指导或使用 {{getvar::变量名}}"/></label>
         <label>注入位置<select value={b.injection_position} onChange={e=>field({injection_position:+e.target.value})}><option value="0">历史前</option><option value="1">历史指定深度</option><option value="2">历史后</option></select></label>
         <div className="pp-row">{(['injection_depth','injection_order'] as const).map((k,i)=><label key={k}>{i?'优先顺序':'历史深度'}<input type="number" min="0" value={b[k]} onChange={e=>field({[k]:+e.target.value})}/></label>)}</div>
-        <label>触发任务 · 逗号分隔<input value={b.injection_trigger.join(',')} onChange={e=>field({injection_trigger:e.target.value?e.target.value.split(','):[]})}/></label>
+        <small>触发任务 · 不选则跟随全部任务</small>
+        <div className="pp-choices">{tasks.map((t,i)=><label key={t}><input type="checkbox" checked={b.injection_trigger.includes(t)} onChange={e=>field({injection_trigger:e.target.checked?[...b.injection_trigger,t]:b.injection_trigger.filter(v=>v!==t)})}/>{titles[i]}</label>)}</div>
+        <label>主题范围<select value={b.group||''} onChange={e=>field({group:e.target.value})}><option value="">通用</option><option value="mature">仅成熟题材开启时</option>{b.group&&b.group!=='mature'&&<option>{b.group}</option>}</select></label>
         <JsonField label="声明式条件" value={b.condition||{type:'always'}} change={condition=>field({condition})}/></fieldset>
         <small>拖动决定同位置、同优先顺序的先后。调用方协议和原始输入始终保留。</small></section>:<p>缺少模块定义</p>}</div>}
       {tab===1&&<section><label>文风<select disabled={builtin} value={p.style} onChange={e=>edit({style:e.target.value})}>{Object.keys(styles).map((x,i)=><option key={x} value={x}>{styleNames[i]}</option>)}</select></label>
@@ -167,11 +172,18 @@ function Editor({project,config,close}:Props&{close:()=>void}){
         <textarea disabled={builtin} value={p.matureStyle} onChange={e=>edit({matureStyle:e.target.value})}/>
         <JsonField label="预设变量" value={p.variables} disabled={builtin} change={variables=>edit({variables})}/>
         {[[pid,'项目变量'],[chapter,'章节变量']].map(([k,label])=><JsonField key={k} label={label} value={lib.variables[k]||{}} change={v=>change({variables:{...lib.variables,[k]:v}})}/>)}
-        <small>请求变量和运行时值见试组装。不要填写密钥或连接地址。</small></section>}
+        <small>请求变量和运行时值见试组装。项目或章节可设置 historyMessages 数组，每项填写 role、content 和可选的 mature 标记。不要填写密钥或连接地址。</small></section>}
       {tab===2&&<section><p>默认继承接口参数。仅支持将 max_tokens 调低，模式设为 override。其他参数保持原值。</p>
         <JsonField disabled={builtin} label="参数" value={p.parameters} change={parameters=>edit({parameters})}/>
         {extensionNames.map((k,i)=><details key={k}><summary>{labels[i]} · {k}</summary>
-          <JsonField disabled={builtin} label={k==='FixedPresetName'?'项目固定使用左侧选择器':k==='LogUpload'?'local 开启本机摘要，禁止外传':k==='ToolBindings'?'未授权工具不会执行':'配置 JSON'} value={sp[k]} change={v=>edit({extensions:{...p.extensions,SPreset:{...sp,[k]:v}}})}/></details>)}</section>}
+          <small>{hints[i]}</small>
+          {k!=='FixedPresetName'&&<fieldset disabled={builtin}>
+            <label><input type="checkbox" checked={k==='LogUpload'?!!sp[k].local:sp[k].enabled} onChange={e=>extension(k,{[k==='LogUpload'?'local':'enabled']:e.target.checked})}/>启用{labels[i]}</label>
+            {k==='RegexBinding'&&Array.isArray(sp[k].regexes)&&<button onClick={()=>extension(k,{regexes:[...(sp[k].regexes as unknown[]),{scriptName:'自定义规则',findRegex:'',replaceString:'',placement:'guidance',disabled:false}]})}>＋ 添加正则</button>}
+            {k==='MessageInjections'&&Array.isArray(sp[k].items)&&<button onClick={()=>extension(k,{items:[...(sp[k].items as unknown[]),{content:'',role:'user',enabled:true,injection_position:2,injection_order:100}]})}>＋ 添加资料消息</button>}
+            <JsonField key={String(sp[k].enabled)+String(sp[k].local)+String((sp[k].items as unknown[])?.length)+String((sp[k].regexes as unknown[])?.length)} label="详细配置" value={sp[k]} change={v=>edit({extensions:{...p.extensions,SPreset:{...sp,[k]:v}}})}/>
+          </fieldset>}
+        </details>)}</section>}
       {tab===3&&<section><label>模拟任务 · 实际协议以发送前预览为准<select value={task} onChange={e=>switchTask(+e.target.value)}>{titles.map((s,i)=><option value={i} key={i}>{s}</option>)}</select></label>
         <textarea placeholder="输入测试素材，不会发送" value={sample} onChange={e=>write(e.target.value)}/>{preview()}</section>}
     </main></div></Shell>;

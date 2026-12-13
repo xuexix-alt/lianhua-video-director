@@ -131,6 +131,7 @@ import {
   validateMasterTimelineSegmentGrid,
 } from '../masterTimeline';
 import { DEFAULT_FIRST_PERSON_SUBJECT } from '../semanticEvents';
+import {requestPlan,framingFlag} from '../promptPreset/runtime';
 import { STORY_ANALYSIS_SKILL } from '../storyAnalysisSkill';
 import { buildDirectorInstruction } from '../directorInstructions';
 import { SEMANTIC_SEGMENT_SOURCE_AUTHORITY, semanticSegmentStoryContent, type SemanticSegmentSourceContext } from '../semanticSequencePlan';
@@ -1192,20 +1193,37 @@ export const requestTextModel = async (
     systemLayers: requestedLayers,
     userPrompt,
     finalInstruction,
-  }, options?.nsfwEnabled);
+  }, framingFlag(config,requestedLayers,options?.nsfwEnabled));
   const systemPromptLayers = framed.systemLayers;
   const finalUserPrompt = [framed.userPrompt, framed.finalInstruction].filter(Boolean).join('\n\n');
   const referenceImages = textModelReferenceImages(options?.referenceImages);
+  const local=isLocalTextProvider(config.provider);
+  const bridge = typeof window !== 'undefined' ? (window as Window & { lianhuaDesktop?: DesktopHttpBridge }).lianhuaDesktop : undefined;
+  const streamRequested = Boolean(options?.onTextDelta && !isClaude && (!bridge?.request || bridge.onModelResponseChunk));
+  const jsonRule=local&&options?.jsonObject?['只返回一个 JSON 对象，不带 Markdown。']:[];
+  let preset:ReturnType<typeof requestPlan>;
+  try{
+    preset=requestPlan(config,[...systemPromptLayers,...jsonRule],finalUserPrompt,{
+      images:referenceImages.length,stream:local?!!options?.onTextDelta:streamRequested,
+      ...(!local&&!isClaude?openAIOutputOptions(config,referenceImages.length>0):{}),
+      ...(options?.jsonSchema?{schema:options.jsonSchema.schema}:options?.jsonObject?{format:'json_object'}:{})
+    },options?.nsfwEnabled);
+  }catch(e){throw Error('导演预设组装失败 · '+String(e));}
+  const prepared=preset?.plan.messages;
+  const systems=prepared?.filter(m=>m.role==='system').map(m=>m.content)||[...systemPromptLayers,...jsonRule];
+  const chat=prepared?.filter(m=>!isClaude||m.role!=='system').slice(0,-1).map(({role,content})=>({role,content}));
+  const finish=(value:string)=>preset?.finish(value)??value;
   if (isLocalTextProvider(config.provider)) {
+    const operation: Extract<LocalCodexOperation, { kind: 'text' }> = {
+      kind: 'text', model: config.model,
+      system: systems.join('\n\n'),
+      prompt: prepared?prepared.filter(m=>m.role!=='system').map(m=>m.content).join('\n\n'):finalUserPrompt, images: referenceImages.map(image => image.dataUrl),
+      imageDetail: options?.imageDetail, outputSchema: options?.jsonSchema?.schema,
+    };
+    if(preset)await preset.confirm(signal,{...operation,images:referenceImages.map((_,i)=>'<Picture '+(i+1)+'>')});
     const usageRequest = signal?.aborted ? undefined : beginTextApiRequest(config);
     let status: TextApiUsageRecord['status'] = 'succeeded';
     try {
-      const operation: Extract<LocalCodexOperation, { kind: 'text' }> = {
-        kind: 'text', model: config.model,
-        system: [...systemPromptLayers, ...(options?.jsonObject ? ['只返回一个 JSON 对象，不带 Markdown。'] : [])].join('\n\n'),
-        prompt: finalUserPrompt, images: referenceImages.map(image => image.dataUrl),
-        imageDetail: options?.imageDetail, outputSchema: options?.jsonSchema?.schema,
-      };
       const response = config.provider === 'local_antigravity'
         ? await requestLocalAntigravity<'text'>(operation, signal, options?.onTextDelta)
         : await requestLocalCodex<'text'>(operation, signal);
@@ -1213,7 +1231,7 @@ export const requestTextModel = async (
       const text = response.text.trim();
       if (!text) throw new TextModelResponseError('empty_content', config.provider === 'local_antigravity'
         ? '本机 Antigravity 没有返回正文。' : '本机 Codex 没有返回正文。');
-      return text;
+      return finish(text);
     } catch (error) {
       status = error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed';
       throw error;
@@ -1248,16 +1266,17 @@ export const requestTextModel = async (
     ? {
         model: config.model.trim(),
         temperature: config.temperature,
-        max_tokens: config.maxTokens,
-        system: systemPromptLayers.join('\n\n'),
-        messages: [{ role: 'user', content: userContent }],
+        max_tokens: preset?.plan.parameters.max_tokens??config.maxTokens,
+        system: systems.join('\n\n'),
+        messages: [...(chat||[]),{ role: 'user', content: userContent }],
       }
     : {
         model: config.model.trim(),
         temperature: config.temperature,
         ...openAIOutputOptions(config, referenceImages.length > 0),
+        ...(preset?{max_tokens:preset.plan.parameters.max_tokens}:{}),
         messages: [
-          ...systemPromptLayers.map((content) => ({ role: 'system', content })),
+          ...(chat??systemPromptLayers.map((content) => ({ role: 'system', content }))),
           { role: 'user', content: userContent },
         ],
         ...(shouldDisableThinking ? { thinking: { type: 'disabled' } } : {}),
@@ -1270,8 +1289,15 @@ export const requestTextModel = async (
             } } }
           : options?.jsonObject ? { response_format: { type: 'json_object' } } : {})
       };
-  const bridge = typeof window !== 'undefined' ? (window as Window & { lianhuaDesktop?: DesktopHttpBridge }).lianhuaDesktop : undefined;
-  const streamRequested = Boolean(options?.onTextDelta && !isClaude && (!bridge?.request || bridge.onModelResponseChunk));
+  const requestBody=streamRequested?{...body,stream:true}:body;
+  if(preset){
+    const previewContent=referenceImages.length
+      ? [{type:'text',text:finalUserPrompt},...referenceImages.map((image,i)=>isClaude
+          ? {type:'image',source:{type:'base64',media_type:image.mediaType,data:'<Picture '+(i+1)+'>'}}
+          : {type:'image_url',image_url:{url:'<Picture '+(i+1)+'>',detail:options?.imageDetail}})]
+      : finalUserPrompt;
+    await preset.confirm(signal,{...requestBody,messages:[...body.messages.slice(0,-1),{role:'user',content:previewContent}]});
+  }
   const streamDecoder = streamRequested ? createTextStreamDecoder(options?.onTextDelta) : undefined;
   const usageRequest = signal?.aborted ? undefined : beginTextApiRequest(config);
   let usageStatus: TextApiUsageRecord['status'] = 'succeeded';
@@ -1282,7 +1308,7 @@ export const requestTextModel = async (
       method: 'POST',
       headers,
       signal,
-      body: JSON.stringify(streamRequested ? { ...body, stream: true } : body),
+      body: JSON.stringify(requestBody),
       ...(streamDecoder ? { onTextChunk: (chunk: string) => streamDecoder.push(chunk) } : {}),
     });
   } catch (error) {
@@ -1317,7 +1343,7 @@ export const requestTextModel = async (
   // This caller deliberately delegates content and completeness to the model.
   // Provider flags still diagnose an absent answer; readable output is exposed
   // without a local rejection or another request.
-  if (options?.acceptAvailableText && text) return text;
+  if (options?.acceptAvailableText && text) return finish(text);
   // Only provider protocol fields establish a refusal. Never infer one from
   // answer wording or echo the refusal, reasoning, request, or response body.
   const hasRefusal = (typeof message?.refusal === 'string' && Boolean(message.refusal.trim()))
@@ -1343,7 +1369,7 @@ export const requestTextModel = async (
     }
     throw new TextModelResponseError('empty_content', '文本模型没有返回可用内容：接口响应缺少正文。');
   }
-  return text;
+  return finish(text);
   } catch (error) {
     usageStatus = error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed';
     throw error;
