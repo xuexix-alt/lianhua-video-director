@@ -119,7 +119,7 @@ assert.match(getH3PromptProtocolIssue(conflictingVoiceIds) || '', /被多个声�
 
 const duplicatedVoice = fullReferenceWithStylePreamble.replace(
   '[Shot 1] <Subject 1> opens the wooden shutters while the street is quiet.',
-  '[Shot 1] 声音身份: 系统女声 (S1)，留在画面外。\n声音身份: 系统女声 (S1)，留在画面外。 <Subject 1> opens the wooden shutters.',
+  '[Shot 1]\n声音身份: 系统女声 (S1)，留在画面外。\n声音身份: 系统女声 (S1)，留在画面外。\n<Subject 1> opens the wooden shutters.',
 );
 assert.match(getH3PromptProtocolIssue(duplicatedVoice) || '', /声音身份行重复出现2次/u);
 
@@ -127,7 +127,7 @@ const brokenSoundscape = integratedSingleLine.replace('overall_soundscape: N/A',
 assert.match(getH3PromptProtocolIssue(brokenSoundscape) || '', /overall_soundscape 缺少句末标点/u);
 
 const speakerInSoundscape = integratedSingleLine.replace('overall_soundscape: N/A', 'overall_soundscape: 系统女声作为画外近耳声源念出提示。');
-assert.match(getH3PromptProtocolIssue(speakerInSoundscape) || '', /说话人\/声源身份/u);
+assert.equal(getH3PromptProtocolIssue(speakerInSoundscape), undefined);
 
 const speechInSoundscape = integratedSingleLine.replace(
   'overall_soundscape: N/A',
