@@ -64,7 +64,7 @@ export function validateH3HandContacts(shots: readonly H3ContactShot[]): string[
       }
       current.set(actor, contacts);
     }
-    const actions = Array.isArray(shot.actions) ? [...shot.actions] : [];
+    const actions: H3ContactAction[] = Array.isArray(shot.actions) ? [...shot.actions] : [];
     // Preserve source order if an event lacks a clock; otherwise respect the actual timeline.
     if (actions.every((action) => action && Number.isFinite(action.startSec))) {
       actions.sort((a, b) => a.startSec! - b.startSec!);
@@ -83,9 +83,10 @@ export function validateH3HandContacts(shots: readonly H3ContactShot[]): string[
         if (Number.isFinite(action.endSec)) busyUntil.set(actor, Math.max(busy ?? -Infinity, action.endSec!));
       }
       if (action.requiresFreeHands !== undefined) {
-        if (!Array.isArray(action.requiresFreeHands) || action.requiresFreeHands.some((side) => !sides.includes(side))) {
+        if (!Array.isArray(action.requiresFreeHands) || action.requiresFreeHands.some((side: unknown) => !sides.some((valid) => valid === side))) {
           issues.push('第' + shot.shotIndex + '镜 ' + action.eventId + ' requiresFreeHands 无效。');
-        } else for (const side of action.requiresFreeHands) {
+        } else for (const side of sides) {
+          if (!action.requiresFreeHands.includes(side)) continue;
           const contact = before?.[side];
           if (contact === null || contact === undefined) issues.push('H3_HAND_FREE_UNKNOWN: 第' + shot.shotIndex + '镜 ' + action.eventId + ' ' + actor + sideName(side) + '是否空闲尚未确认，不能直接假定空手。');
           else if (contact.length) issues.push('H3_HAND_OCCUPIED: 第' + shot.shotIndex + '镜 '
