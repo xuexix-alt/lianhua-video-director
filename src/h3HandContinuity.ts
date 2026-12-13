@@ -13,6 +13,8 @@ export interface H3ContactAction {
   eventId: string;
   handsAfter?: { handContacts?: H3HandContacts };
   requiresFreeHands?: readonly H3HandSide[];
+  startSec?: number;
+  endSec?: number;
 }
 export interface H3ContactShot {
   shotIndex: number;
@@ -62,16 +64,31 @@ export function validateH3HandContacts(shots: readonly H3ContactShot[]): string[
       }
       current.set(actor, contacts);
     }
-    for (const action of Array.isArray(shot.actions) ? shot.actions : []) {
+    const actions = Array.isArray(shot.actions) ? [...shot.actions] : [];
+    // Preserve source order if an event lacks a clock; otherwise respect the actual timeline.
+    if (actions.every((action) => action && Number.isFinite(action.startSec))) {
+      actions.sort((a, b) => a.startSec! - b.startSec!);
+    }
+    const busyUntil = new Map<string, number>();
+    for (const action of actions) {
       if (!action || typeof action.actor !== 'string') continue;
       const actor = action.actor.trim();
       const before = current.get(actor);
+      if (action.handsAfter || action.requiresFreeHands?.length) {
+        if (!before) issues.push('H3_HAND_ACTOR_UNKNOWN: 第' + shot.shotIndex + '镜 ' + action.eventId + ' 缺少行动者的初始接触状态。');
+        const busy = busyUntil.get(actor);
+        if (busy !== undefined && Number.isFinite(action.startSec) && action.startSec! < busy - 0.001) {
+          issues.push('H3_HAND_ACTION_OVERLAP: 第' + shot.shotIndex + '镜 ' + action.eventId + ' 与同一人物上一项双手状态变更重叠，请合并并行动作或明确先后。');
+        }
+        if (Number.isFinite(action.endSec)) busyUntil.set(actor, Math.max(busy ?? -Infinity, action.endSec!));
+      }
       if (action.requiresFreeHands !== undefined) {
         if (!Array.isArray(action.requiresFreeHands) || action.requiresFreeHands.some((side) => !sides.includes(side))) {
           issues.push('第' + shot.shotIndex + '镜 ' + action.eventId + ' requiresFreeHands 无效。');
         } else for (const side of action.requiresFreeHands) {
           const contact = before?.[side];
-          if (contact && contact.length) issues.push('H3_HAND_OCCUPIED: 第' + shot.shotIndex + '镜 '
+          if (contact === null || contact === undefined) issues.push('H3_HAND_FREE_UNKNOWN: 第' + shot.shotIndex + '镜 ' + action.eventId + ' ' + actor + sideName(side) + '是否空闲尚未确认，不能直接假定空手。');
+          else if (contact.length) issues.push('H3_HAND_OCCUPIED: 第' + shot.shotIndex + '镜 '
             + action.eventId + ' ' + actor + sideName(side) + '仍接触' + label(contact) + '，不能执行需要空手的动作；先记录释放或交接。');
         }
       }
