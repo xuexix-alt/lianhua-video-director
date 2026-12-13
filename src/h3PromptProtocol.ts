@@ -305,7 +305,7 @@ export const getH3PromptContentIssue = (prompt: string): string | undefined => {
   const detailed = h3SectionBody(prompt, 'detailed_description') || h3SectionBody(prompt, 'integrated_multimodal_description');
   const referenceText = detailed.replace(/<d>[\s\S]*?<\/d>|<sound>[\s\S]*?<\/sound>/gu, '')
     .replace(/[“][^”]*[”]|[「][^」]*[」]|[『][^』]*[』]|"[^"]*"/gu, '');
-  for (const match of referenceText.matchAll(/<Subject\s+(\d+)>/gu)) {
+  if (h3SectionBody(prompt, 'detailed_description')) for (const match of referenceText.matchAll(/<Subject\s+(\d+)>/gu)) {
     if (!declared.has(match[1])) return 'H3镜头正文引用了未定义的<Subject ' + match[1] + '>；请统一到subject_definitions中的唯一编号。';
   }
 
@@ -332,7 +332,7 @@ export const getH3PromptContentIssue = (prompt: string): string | undefined => {
 
   const soundscape = h3SectionBody(prompt, 'overall_soundscape');
   if (soundscape && !/^N\/A$/iu.test(soundscape)) {
-    if (/<d>|<\/d>|\[(?:Chinese|English)\]|(?:台词|对白原文|说话人(?:ID)?|声源ID)\s*[:：]?|系统女声|声音身份|Voice identity|旁白|念出[“「]|\bS\d+\b/iu.test(soundscape)) {
+    if (/<d>|<\/d>|\[(?:Chinese|English)\]|(?:台词|对白原文|说话人(?:ID)?|声源ID)\s*[:：]?|声音身份\s*[:：]|Voice identity\s*[:：]|念出[“「]|\bS\d+\b/iu.test(soundscape)) {
       return 'H3 overall_soundscape 混入对白正文、说话人/声源身份或逐句对白标记；对白与声源分配只保留在对应镜头正文。';
     }
     if (!/[。.!?！？]$/u.test(soundscape.trim())) {
