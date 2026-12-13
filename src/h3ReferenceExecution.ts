@@ -402,7 +402,9 @@ export const renderH3ReferenceExecution = (input: H3ReferenceExecutionInput): H3
     for (const match of mask(body).matchAll(pattern)) legacyEdits.push({ start: match.index!, end: match.index! + match[0].length, text: '' });
   }
   body = restoreSpeakerLabels(renderNames(renderVoiceTokens(applyEdits(body, legacyEdits), voiceTokens), characters), speakerLabels.labels);
-  const migratedVoiceLines = [...voiceOnlyLines].map((line) => renderVoiceTokens(line, voiceTokens));
+  const legacyVoiceLines = originalDefinitions.split(/\r?\n/u).map((line) => line.trim())
+    .filter((line) => /^(?:Voice identity|声音身份)\s*[:：].*?\(S\d+\)/u.test(line));
+  const migratedVoiceLines = [...new Set(legacyVoiceLines)].map((line) => renderVoiceTokens(line, voiceTokens));
   const existingVoiceIds = new Set([...body.matchAll(/^(?:Voice identity|声音身份)\s*[:：].*?\((S\d+)\)/gmu)].map((match) => match[1]));
   const missingVoiceLines = migratedVoiceLines.filter((line) => {
     const speaker = line.match(/^(?:Voice identity|声音身份)\s*[:：].*?\((S\d+)\)/u)?.[1];
