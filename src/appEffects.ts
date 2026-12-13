@@ -24,7 +24,10 @@ import type {
   VideoSequencePlan,
   Workflow,
 } from './types';
+import type { VideoPromptFormat } from './videoGenerationTypes';
 import { sourceContentHash } from './sourceIntegrity';
+import { hasCurrentModelPrompt } from './modelPromptOutput';
+import { anchorWithoutWornClothes, appearanceWithoutWornClothes, continuityLockForOpeningClothing, openingClothingFromPriorStory } from './continuity';
 import { characterVoiceIdentityFacts, type CurrentCharacterVoiceFacts } from './characterVoiceFacts';
 import { replaceChapterSourceDocument } from './chapters';
 import { reconcileChapterEntities, type ChapterEntityConflict } from './chapterEntities';
@@ -32,7 +35,7 @@ import { isDossierFieldConfirmed, preserveConfirmedCharacterFields, CHARACTER_DO
 import { readProjectStoryDraft } from './storyDraft';
 import { normalizeDirectorLookDraft, type DirectorLookDraft } from './directorLookDraft';
 import { directorStylePresets, formatDirectorStyleSummary } from './directorStyles';
-import { AUDIO_EXISTING_SCOPE_RULE, AUDIO_PROMPT_RULE, DIALOGUE_DELIVERY_RULE, DIALOGUE_LANGUAGE_RULE,
+import { AUDIO_EXISTING_SCOPE_RULE, AUDIO_PROMPT_RULE, H3_CONTINUITY_REPAIR_AUDIO_RULE, DIALOGUE_DELIVERY_RULE, DIALOGUE_LANGUAGE_RULE,
   LEGACY_DIALOGUE_VOICE_IDENTITY_RULE_V1_8_9 } from './audioPromptPolicy';
 import {
   MOSE_JIANGHU_NSFW_ANATOMICAL_DETAIL_RULES,
@@ -58,9 +61,11 @@ import {
   VIDEO_DIALOGUE_STAGING_RULE, VIDEO_SPATIAL_CONTINUITY_RULE,
   VIDEO_STAGING_REVIEW_RULE, VIDEO_STAGING_TRANSCRIPTION_RULE, VIDEO_PROMPT_FOCUS_RULE, VIDEO_WARDROBE_SCOPE_RULE,
   VIDEO_SEQUENCE_TEXT_HANDOFF_RULE,
+  VIDEO_SEEDANCE_SEQUENCE_TEXT_HANDOFF_RULE,
   stripLegacyVideoQuotaRules,
 } from './videoConversionRules';
-import { sequencePromptHandoffEvidence, type SequencePromptHandoffContext } from './sequencePromptHandoff';
+import { retargetSequenceStoryboards, sequencePromptHandoffEvidence, type SequencePromptHandoffContext } from './sequencePromptHandoff';
+import { retargetVideoTaskSegmentIndexes } from './videoTailReference';
 import { publicVideoContinuityLock, selectedVideoPrivateFacts } from './videoPrivateScope';
 import { MAX_PLANNED_SEQUENCE_SEGMENT_DURATION_SEC } from './sequenceDurationContract';
 import {
@@ -350,6 +355,8 @@ export interface StoryboardDraftConversionInput {
   sourceStoryContent?: string;
   /** Previous segment's final text, never a generated video/frame dependency. */
   sequenceHandoff?: SequencePromptHandoffContext;
+  /** Story text from earlier segments only. Opening clothes come from this, not the dossier. */
+  priorStoryContent?: string;
   /** Saved identity facts; AI interprets these alongside source dialogue and audio cues. */
   characters?: readonly Character[];
   currentCharacterVoiceFacts?: CurrentCharacterVoiceFacts;
@@ -391,8 +398,10 @@ export const convertStoryboardDraftToFinal = async (
     throw new Error('当前分段缺少上一段最终提示词，不能仅修复上下段衔接。');
   }
   const preserveConfirmedAudio = refreshConfirmedPrompt || limitedRepair;
+  const seedanceHandoff = input.sequenceHandoff?.promptFormat === 'seedance';
+  const handoffRule = seedanceHandoff ? VIDEO_SEEDANCE_SEQUENCE_TEXT_HANDOFF_RULE : VIDEO_SEQUENCE_TEXT_HANDOFF_RULE;
   const limitedRepairRule = continuityRepair
-    ? '本次明确仅修复上下段衔接（adjacent-segment-continuity-only）：savedCanonicalPrompt 是已保存的公共执行稿，只修改首镜 openingTiming.currentOpeningWindow 内不足一秒的动作末态接力，以及紧邻开场确受影响的站位、朝向或道具状态表达；0.80秒前进入本段原有新内容。保留首镜的后续内容及其余镜头、固定镜数、起止值、切点、既定摄影、完整原话、原说话人和声音安排。不从完整剧情重新编写整段，不重播上段已完成事件，不改已有配乐或补选声线。上面的新稿、自检、原文理解或参考资料规则只能服务这项有限修复，不能扩大改写权限。返回完整逐镜正文，未涉及部分沿用 savedCanonicalPrompt。'
+    ? `本次明确仅修复上下段衔接（adjacent-segment-continuity-only）。以 savedCanonicalPrompt 为基准。${seedanceHandoff ? '只修改首镜 openingTiming.currentOpeningWindow 内不足一秒的动作末态接力，以及紧邻开场确受影响的站位、朝向或道具状态表达；0.80秒前进入本段原有新内容。' : '把首镜中已完成的动作化为零秒时已经成立的状态。未完成的动作从上段末态接出，同时保留同一时窗里属于本段的新动作和原定对白。'}保留首镜后续内容及其余镜头、镜数、起止值、切点、摄影、原话、说话人和声音安排。返回完整逐镜正文，未涉及部分沿用 savedCanonicalPrompt，不从完整剧情重新编写整段。`
     : dialogueRepair
       ? '本次明确仅修复已有公共分镜的对白（current-segment-dialogue-repair-within-confirmed-schedule）：以 savedCanonicalPrompt 为已保存执行稿，仅按当前剧情证据修正对白遗漏、完整原话、唯一说话人、发话时段、口型与听者，以及受这些修正直接影响的镜内动作时序。固定镜数、镜头起止和切点、既定摄影、已有事件与结果保持，不借修复对白重新编排动作、选择声线或改配乐。本转换入口只在既定镜界内修复，不授予重新分段或重排切点的权限；其他正文原样保留。返回完整逐镜正文。'
       : '';
@@ -493,10 +502,10 @@ export const convertStoryboardDraftToFinal = async (
         previousPromptKind: input.sequenceHandoff.previousPromptKind,
         previousSegmentId: input.sequenceHandoff.previousSegmentId,
         previousStoryboardId: input.sequenceHandoff.previousStoryboardId,
-        finalPromptSource: 'sequenceHandoff.previousFinalPrompt',
+        finalPromptSource: !seedanceHandoff && input.sequenceHandoff.previousLastShot ? 'sequenceHandoff.previousLastShot' : 'sequenceHandoff.previousFinalPrompt',
         openingTimingSource: 'sequenceHandoff.openingTiming',
         evidenceUsage: 'read-only-terminal-state-not-full-shot-replay',
-        finalShot: input.sequenceHandoff.previousLastShot,
+        ...(seedanceHandoff ? { finalShot: input.sequenceHandoff.previousLastShot } : {}),
         plannedExitState: input.sequenceHandoff.previousExitState,
       } : neighboringShotFacts(shotPlanFacts[index - 1]),
       nextShot: neighboringShotFacts(shotPlanFacts[index + 1]),
@@ -507,6 +516,12 @@ export const convertStoryboardDraftToFinal = async (
       ...(!segmentRegenerate ? { localStructureDraft: entry.prompt } : {}),
     };
   });
+  const openingClothing = openingClothingFromPriorStory(
+    input.priorStoryContent || '',
+    (input.characters || []).map((character) => character.name),
+    sourceStoryContent,
+  );
+  const openingByName = new Map(openingClothing.map((item) => [item.name, item.opening]));
   const characterIdentityFacts = (input.characters || []).map((character) => ({
     ...characterVoiceIdentityFacts(character),
     id: character.id,
@@ -523,11 +538,14 @@ export const convertStoryboardDraftToFinal = async (
     race: character.race,
     morphology: character.morphology,
     bodyPlan: character.bodyPlan,
-    appearance: character.appearance,
-    outfit: character.outfit,
+    appearance: openingByName.has(character.name)
+      ? appearanceWithoutWornClothes(character.appearance || '')
+      : character.appearance,
+    personality: character.personality,
+    ...(openingByName.has(character.name)
+      ? { openingClothing: openingByName.get(character.name), anchor: anchorWithoutWornClothes(character.anchor || '') }
+      : { outfit: character.outfit, anchor: character.anchor, negativeContinuity: character.negativeContinuity }),
     signatureProps: character.signatureProps,
-    anchor: character.anchor,
-    negativeContinuity: character.negativeContinuity,
   }));
   const continuityContext = {
     continuityIn: input.draft.continuityIn,
@@ -562,7 +580,8 @@ export const convertStoryboardDraftToFinal = async (
   ].join('\n\n');
   // Shared rules occur once. User-authored additions survive; obsolete factory
   // dialogue-cutting clauses cannot override the current source contract.
-  const audioContractRule = preserveConfirmedAudio ? AUDIO_EXISTING_SCOPE_RULE : AUDIO_PROMPT_RULE;
+  const audioContractRule = continuityRepair && !seedanceHandoff ? H3_CONTINUITY_REPAIR_AUDIO_RULE
+    : preserveConfirmedAudio ? AUDIO_EXISTING_SCOPE_RULE : AUDIO_PROMPT_RULE;
   const sharedRules = [DEFAULT_VIDEO_CONVERSION_SYSTEM, DEFAULT_VIDEO_CONVERSION_OUTPUT,
     VIDEO_ACTION_CHOREOGRAPHY_RULE, VIDEO_ACTION_CHOREOGRAPHY_PRESERVATION_RULE, VIDEO_ACTION_CHOREOGRAPHY_TRANSLATION_RULE,
     STORY_CAUSALITY_RULE,
@@ -572,7 +591,7 @@ export const convertStoryboardDraftToFinal = async (
     VIDEO_CONVERSION_STORY_RULE, VIDEO_DIALOGUE_RULE, VIDEO_LOCAL_TIME_RULE, VIDEO_SCENE_STYLE_RULE, VIDEO_CONTINUOUS_SCENE_STYLE_RULE,
     VIDEO_DIALOGUE_STAGING_RULE, LEGACY_DIALOGUE_VOICE_IDENTITY_RULE_V1_8_9, VIDEO_SPATIAL_CONTINUITY_RULE,
     VIDEO_STAGING_REVIEW_RULE, VIDEO_STAGING_TRANSCRIPTION_RULE, VIDEO_PROMPT_FOCUS_RULE, VIDEO_WARDROBE_SCOPE_RULE,
-    ...(input.sequenceHandoff ? [VIDEO_SEQUENCE_TEXT_HANDOFF_RULE] : []),
+    ...(input.sequenceHandoff ? [handoffRule] : []),
     VIDEO_CONVERSION_FORMAT_RULE, VIDEO_CONVERSION_EXAMPLE, VIDEO_CONTINUOUS_CONVERSION_EXAMPLE, AUDIO_PROMPT_RULE, DIALOGUE_DELIVERY_RULE, DIALOGUE_LANGUAGE_RULE,
     MOSE_JIANGHU_NSFW_DETAIL_RULES, MOSE_JIANGHU_NSFW_PROMPT_RULE,
     MOSE_JIANGHU_NSFW_WRITING_RULES, MOSE_JIANGHU_NSFW_ANATOMICAL_DETAIL_RULES,
@@ -597,7 +616,7 @@ export const convertStoryboardDraftToFinal = async (
     VIDEO_DIALOGUE_STAGING_RULE, VIDEO_SPATIAL_CONTINUITY_RULE,
     VIDEO_STAGING_TRANSCRIPTION_RULE, VIDEO_PROMPT_FOCUS_RULE, VIDEO_WARDROBE_SCOPE_RULE,
     scopedNsfwVideoActionRule,
-    ...(input.sequenceHandoff ? [VIDEO_SEQUENCE_TEXT_HANDOFF_RULE] : []),
+    ...(input.sequenceHandoff ? [handoffRule] : []),
     segmentRegenerate
       ? `按sourceStoryContent及本轮shotEvidence重写本段，保持给定镜数和时间边界。逐镜先明确人物相互距离、队形、所处地标、移动的停点，以及每个人随事件变化的视线目标。${NAMED_APPROACH_CAMERA_RULE}`
       : '源头分镜是本次摄影与排程的唯一决策依据：保持给定镜数、时间边界、景别、机位、运镜、观察对象及注意交接，不重新规划全片，不因导演风格或运镜选择为空另选摄影。先阅读 sourceStoryContent 全文，再由你自行识别人物本名、别名、代词指向、画面主体、画外说话人及完整对白。plannedSubject 是先前计划，不是允许名单；若名称或代词与原剧情不符，由你依据全文澄清身份，不借身份澄清改换镜头，不能因名称不在项目人物表中拒绝结果。',
@@ -608,7 +627,7 @@ export const convertStoryboardDraftToFinal = async (
     segmentRegenerate
       ? '将原文支持的路径写进本镜空间、动作和结果。按本镜选定的观察位置与取景表达人物的实际进度。脚在画外、固定扶手入画时，可以用肩相对扶手的升降交代进度。到达原文指定的停点时，若有同层等候的人，可用两人的相对高度交代已经到达。'
       : '镜头字段保真传递plannedCamera及源头已经明确的轴线侧别、观察对象和跟随轨迹，不自行新选或更换机位、景别与运镜。空间/动作正文继续承担真实距离、进退、动作强度和武器接触，使视线与武器仍针对具名对手；不能把镜头推近写成人物瞬间靠近，或把跟拍写成角色转身追着摄影机打斗。缺少摄影细节时不借补格式发明新的跟随、移焦或切镜。每镜传递源头已有末态，不仅在全局声明轴线连续。身份资料只在需要辨认人物时简述，避免每镜重复整份外貌挤掉攻防过程。',
-    ...(input.sequenceHandoff ? ['首镜 previousShot.evidenceKind=previous-segment-final-prompt 时，用上段最终文字推断切换一刻已经达到的可见状态。首镜起笔写具体站位、朝向和道具接触，随后立即写sourceStoryContent中的本段新动作或对白。'] : []),
+    ...(input.sequenceHandoff ? ['首镜从剧情里已经成立、并且这一镜没有改回去的样子写起，包括衣着或赤裸、站位、朝向和手里的东西。上一段成稿如果把这个结果漏掉，仍按剧情写进人物身份，不把漏掉的衣服写回去。随后立即写sourceStoryContent中的本段新动作或对白。'] : []),
     'referenceBindings 和每镜 referenceAssetIds 只说明已有引用关系，实际用途以提供的 currentReferences 名称、角色和责任说明为准；没有真实像素时不能声称看到了人物站位、口型或朝向，参考图缺少某人物不能证明该人物不存在。不得为适配参考图改变原故事说话人或凭空添加转身。',
     '在本次回答内完成内容自检和必要修正：检查是否误认人物、遗漏情节或对白、改变说话者、违背物种外貌或声音情绪；以完整剧情为准修正后按当前输出约定交付完整逐镜稿，不另行输出审核说明。不会由本地词面匹配决定内容正误。',
     'sourceLocationStatus=unlocated 只表示出处未精确定位，不代表没有剧情；sourceExcerpt/sourceStart/sourceEnd 仅供查找，plannedAction 和 localStructureDraft 是镜头计划而不是原文，不得以它们代替 sourceStoryContent 全文。',
@@ -642,7 +661,7 @@ export const convertStoryboardDraftToFinal = async (
     continuityContext,
     ...(input.sequenceHandoff ? { sequenceHandoff: sequencePromptHandoffEvidence(input.sequenceHandoff) } : {}),
     referenceBindings,
-    globalContinuityFacts: publicVideoContinuityLock(input.draft.globalLock || ''),
+    globalContinuityFacts: continuityLockForOpeningClothing(publicVideoContinuityLock(input.draft.globalLock || ''), openingClothing, input.characters || []),
     requiredVisualStyleAtoms,
     ...selectedVideoStyleFields(input.draft),
   }, ['characterIdentityFacts', 'currentCharacterVoiceFacts', 'globalContinuityFacts', 'sourceStoryContent']));
@@ -728,7 +747,7 @@ export const convertStoryboardDraftToFinal = async (
       continuityContext,
       ...(input.sequenceHandoff ? { sequenceHandoff: sequencePromptHandoffEvidence(input.sequenceHandoff) } : {}),
       referenceBindings,
-      globalContinuityFacts: publicVideoContinuityLock(input.draft.globalLock || ''),
+      globalContinuityFacts: continuityLockForOpeningClothing(publicVideoContinuityLock(input.draft.globalLock || ''), openingClothing, input.characters || []),
       requiredVisualStyleAtoms,
       ...selectedVideoStyleFields(input.draft),
     });
@@ -1582,16 +1601,19 @@ export const resolveSequenceSegmentPromptAction = (
   storyboards: readonly Storyboard[],
   planId: string,
   context: OfficialH3ProjectContext,
-  format: 'h3' | 'seedance' = 'h3',
+  format: 'h3' | 'seedance' | 'wan3' | 'happywan' = 'h3',
   project?: Project,
 ): SequenceSegmentPromptAction => {
-  if (format === 'seedance') {
+  if (format === 'seedance' || format === 'wan3' || format === 'happywan') {
     // A saved public storyboard is a checkpoint even if its target writer or
     // translation was interrupted. Reuse it without repeating paid planning.
     const storyboard = segment?.status !== 'stale' ? storyboardForSegment(segment, storyboards, planId) : undefined;
     if (!storyboard) return { action: 'generate-storyboard' };
-    if (!project || !hasCurrentSeedancePrompt(project, storyboard)) return { action: 'refresh-official', storyboard };
-    return hasCurrentSeedancePrompt(project, storyboard, 'en')
+    const ready = (language: 'zh' | 'en') => !project ? false
+      : format === 'seedance' ? hasCurrentSeedancePrompt(project, storyboard, language)
+        : hasCurrentModelPrompt(project, storyboard, format, language);
+    if (!ready('zh')) return { action: 'refresh-official', storyboard };
+    return ready('en')
       ? { action: 'complete', storyboard }
       : { action: 'translate-english', storyboard };
   }
@@ -1611,9 +1633,11 @@ export const resolveSequenceSegmentPromptAction = (
 export const sequenceSegmentPromptStatusLabel = (
   segment: Pick<VideoSegment, 'status' | 'failureReason'>,
   action: SequenceSegmentPromptAction['action'],
-  format: 'h3' | 'seedance' = 'h3',
+  format: 'h3' | 'seedance' | 'wan3' | 'happywan' = 'h3',
 ): string => {
-  if (action === 'refresh-official') return format === 'seedance' ? 'Seedance 提示词需刷新' : '提示词需刷新';
+  if (action === 'refresh-official') return format === 'seedance' ? 'Seedance 提示词需刷新'
+    : format === 'wan3' ? 'Wan 3.0 提示词需刷新'
+      : format === 'happywan' ? 'HappyWan 提示词需刷新' : '提示词需刷新';
   if (action === 'translate-english') return '中文已就绪 · 英文待完成';
   if (action === 'complete') return '已完成';
   if (segment.status === 'generating') return '生成中';
@@ -1634,6 +1658,42 @@ const segmentWithGenerationState = (
   if (failureReason?.trim()) next.failureReason = failureReason.trim();
   else delete next.failureReason;
   return next;
+};
+
+/** A small split used to drop the next storyboard and leave later segment numbers behind. */
+export const healShiftedSequenceLinks = (project: Project): Project => {
+  let plansChanged = false;
+  const sequencePlans = project.sequencePlans.map((plan) => {
+    let changed = false;
+    const segments = plan.segments.map((segment) => {
+      if (segment.storyboardId?.trim()) return segment;
+      const matches = project.storyboards.filter((board) => board.sequencePlanId === plan.id && board.segmentId === segment.id);
+      if (matches.length !== 1) return segment;
+      changed = true;
+      const hasPrompt = Boolean(matches[0].officialPromptZh?.trim() || matches[0].finalPrompt?.trim());
+      const promote = hasPrompt && (segment.status === 'stale' || segment.status === 'planned');
+      return {
+        ...segment, storyboardId: matches[0].id,
+        ...(promote ? { status: 'ready' as const, failureReason: undefined } : {}),
+      };
+    });
+    if (!changed) return plan;
+    plansChanged = true;
+    return { ...plan, segments };
+  });
+  let storyboards = project.storyboards;
+  let generationTasks = project.generationTasks;
+  let linkedChanged = false;
+  for (const plan of sequencePlans) {
+    const view = { ...project, sequencePlans, storyboards, generationTasks };
+    const nextBoards = retargetSequenceStoryboards(view, plan);
+    const nextTasks = retargetVideoTaskSegmentIndexes(generationTasks, plan);
+    if (nextBoards !== storyboards || nextTasks !== generationTasks) linkedChanged = true;
+    storyboards = nextBoards;
+    generationTasks = nextTasks;
+  }
+  if (!plansChanged && !linkedChanged) return project;
+  return { ...project, sequencePlans, storyboards, generationTasks };
 };
 
 /**
@@ -1714,7 +1774,7 @@ export const pendingSequencePromptSegmentIds = (
   plan: Pick<VideoSequencePlan, 'id' | 'segments'>,
   storyboards: readonly Storyboard[],
   contextForStoryboard: (storyboard: Storyboard) => OfficialH3ProjectContext,
-  format: 'h3' | 'seedance' = 'h3',
+  format: 'h3' | 'seedance' | 'wan3' | 'happywan' = 'h3',
   project?: Project,
 ): string[] => [...plan.segments]
   .sort((left, right) => left.index - right.index)
@@ -1788,9 +1848,8 @@ export interface SequencePromptManifestSegment {
   continuityPack?: string;
   status: string;
   promptStatus: 'ready' | 'pending';
-  /** Exact prompt selected for export. Legacy callers prefer current H3;
-   * explicit Seedance callers receive only current Seedance delivery. */
-  promptFormat: 'h3' | 'seedance' | 'canonical' | 'derived' | 'pending';
+  /** Exact prompt selected for export. A selected format never falls back to another target. */
+  promptFormat: 'h3' | 'seedance' | 'wan3' | 'happywan' | 'canonical' | 'derived' | 'pending';
   finalPrompt: string;
   /** Saved canonical source retained explicitly for compatibility/auditing. */
   canonicalPrompt?: string;
@@ -1798,6 +1857,8 @@ export interface SequencePromptManifestSegment {
   officialH3Prompt?: string;
   /** Explicitly selected Seedance delivery; never a canonical fallback. */
   seedancePrompt?: string;
+  /** Explicitly selected Wan 3.0 or HappyWan delivery. */
+  modelPrompt?: string;
   /** Individual local shot prompts retained for lossless derived exports. */
   shotPrompts?: string[];
 }
@@ -1851,10 +1912,15 @@ const savedCurrentOfficialH3Prompt = (board: SequencePromptBoard): string => {
   }
 };
 
+type SequenceExportPromptFormat = Exclude<VideoPromptFormat, 'ordinary'>;
+
+const sequenceExportFormatLabel = (format: SequenceExportPromptFormat): string => format === 'seedance' ? 'Seedance'
+  : format === 'wan3' ? 'Wan 3.0' : format === 'happywan' ? 'HappyWan' : 'H3';
+
 export const buildSequencePromptManifest = (
   plan: VideoSequencePlan,
   storyboards: readonly SequencePromptBoard[],
-  format: 'h3' | 'seedance' = 'h3',
+  format: SequenceExportPromptFormat = 'h3',
   project?: Project,
 ): SequencePromptManifest => {
   const semantic = isSemanticSequencePlan(plan);
@@ -1887,6 +1953,8 @@ export const buildSequencePromptManifest = (
       const officialH3Prompt = resultIsCurrent && board ? savedCurrentOfficialH3Prompt(board) : '';
       const seedancePrompt = resultIsCurrent && board && project && format === 'seedance'
         && hasCurrentSeedancePrompt(project, board as Storyboard) ? board.seedance25Output!.promptZh : '';
+      const modelPrompt = resultIsCurrent && board && project && (format === 'wan3' || format === 'happywan')
+        && hasCurrentModelPrompt(project, board as Storyboard, format) ? board.modelPromptOutputs?.[format]?.promptZh || '' : '';
       const shotPrompts = resultIsCurrent && Array.isArray(board?.shots)
         ? board.shots
             .map((shot) => String(shot.prompt || ''))
@@ -1901,11 +1969,12 @@ export const buildSequencePromptManifest = (
         : resultIsCurrent
           ? composeDerivedLocalPrompt(shotPrompts.map((prompt) => ({ prompt })))
           : '';
-      const finalPrompt = format === 'seedance' ? seedancePrompt : legacySelectedPrompt;
+      const finalPrompt = format === 'seedance' ? seedancePrompt
+        : format === 'wan3' || format === 'happywan' ? modelPrompt : legacySelectedPrompt;
       const promptFormat: SequencePromptManifestSegment['promptFormat'] = !finalPrompt
         ? 'pending'
-        : format === 'seedance'
-          ? 'seedance'
+        : format === 'seedance' || format === 'wan3' || format === 'happywan'
+          ? format
           : officialH3Prompt
             ? 'h3'
             : canonicalPrompt
@@ -1938,6 +2007,7 @@ export const buildSequencePromptManifest = (
         ...(canonicalPrompt ? { canonicalPrompt } : {}),
         ...(officialH3Prompt ? { officialH3Prompt } : {}),
         ...(seedancePrompt ? { seedancePrompt } : {}),
+        ...(modelPrompt ? { modelPrompt } : {}),
         ...(shotPrompts.length ? { shotPrompts } : {}),
       };
     });
@@ -1972,7 +2042,7 @@ export const buildSequencePromptManifest = (
 export const buildSequencePromptText = (
   plan: VideoSequencePlan,
   storyboards: readonly SequencePromptBoard[],
-  format: 'h3' | 'seedance' = 'h3',
+  format: SequenceExportPromptFormat = 'h3',
   project?: Project,
 ): string => {
   const manifest = buildSequencePromptManifest(plan, storyboards, format, project);
@@ -1990,14 +2060,14 @@ export const buildSequencePromptText = (
       `原文指纹：${manifest.plan.sourceContentHash || '缺失'}`,
       '规划使用的完整原文快照：',
       manifest.plan.sourceStoryContent || '',
-      `注：原文、事件和对白归属用于记录分段来源；视频生成使用各段最终 ${format === 'seedance' ? 'Seedance' : 'H3'} 提示词。`,
+      `注：原文、事件和对白归属用于记录分段来源；视频生成使用各段最终 ${sequenceExportFormatLabel(format)} 提示词。`,
     ] : [
       `总分镜 ID：${manifest.plan.masterStoryboardId || '待生成'}`,
       `总提示词状态：${manifest.plan.masterPromptStatus === 'ready' ? '已生成' : '待生成'}`,
       `总分镜镜头数：${manifest.plan.masterShotCount}`,
       '全片总视频提示词：',
       manifest.plan.masterFinalPrompt || '[待生成]',
-      `注：以上为 canonical 全片源稿，仅用于全片来源与兼容，不作为单段 ${format === 'seedance' ? 'Seedance' : 'H3'} 执行稿。`,
+      `注：以上为 canonical 全片源稿，仅用于全片来源与兼容，不作为单段 ${sequenceExportFormatLabel(format)} 执行稿。`,
     ]),
   ];
   const sections = manifest.segments.map((segment) => [
@@ -2020,10 +2090,13 @@ export const buildSequencePromptText = (
     ]),
     `入场状态：${segment.entryState || '无'}`,
     `出场状态：${segment.exitState || '无'}`,
-    `提示词格式：${segment.promptFormat === 'h3' ? 'H3 官方交付稿' : segment.promptFormat === 'seedance' ? 'Seedance 交付稿' : segment.promptFormat === 'canonical' ? 'canonical 源稿' : segment.promptFormat === 'derived' ? '派生镜头稿' : '待生成'}`,
+    `提示词格式：${segment.promptFormat === 'h3' ? 'H3 官方交付稿' : segment.promptFormat === 'seedance' ? 'Seedance 交付稿'
+      : segment.promptFormat === 'wan3' ? 'Wan 3.0 交付稿' : segment.promptFormat === 'happywan' ? 'HappyWan 交付稿'
+        : segment.promptFormat === 'canonical' ? 'canonical 源稿' : segment.promptFormat === 'derived' ? '派生镜头稿' : '待生成'}`,
     '最终提示词：',
     segment.finalPrompt || '[待生成]',
-    ...(segment.canonicalPrompt && (segment.promptFormat === 'h3' || segment.promptFormat === 'seedance')
+    ...(segment.canonicalPrompt && (segment.promptFormat === 'h3' || segment.promptFormat === 'seedance'
+      || segment.promptFormat === 'wan3' || segment.promptFormat === 'happywan')
       ? ['canonical 源稿（兼容保留）：', segment.canonicalPrompt]
       : []),
     ...(segment.shotPrompts?.length

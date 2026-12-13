@@ -1,3 +1,4 @@
+import { buildDirectorInstruction } from './directorInstructions';
 import type {
   PromptAdapterInput,
   PromptReferenceInput,
@@ -112,6 +113,7 @@ export const SEEDANCE_ENGLISH_TRANSLATION_RULE = [
   VIDEO_ACTING_CAMERA_TRANSLATION_RULE.replace('已确认中文H3', '已确认中文sourcePrompt')
     .replace('不改变H3 section、参考标签、[Shot N]和At切点', '不改变 Seedance 自然语言章节、实际参考标记和已确认时间轴'),
   AUDIO_TRANSLATION_SCOPE_RULE.replace('不把镜内声音提升或重复到overall_soundscape', '不把镜内声音提升为整段或重复铺设')
+    .replace('源稿 [Shot 1] 开头', '源稿开头')
     .replace('H3字段、切点和原语言对白保持不变。', 'Seedance 章节、已确认起止时间和原语言对白保持不变。'),
   DIALOGUE_VOICE_IDENTITY_TRANSLATION_RULE,
   VOICE_PROFILE_TRANSLATION_PRESERVATION_RULE,
@@ -398,7 +400,8 @@ export const generateOfficialSeedancePrompt = async ({ input, request, isCurrent
   const { creativeDirection: _creativeDirection, directorStyleSummary, visualStyle,
     extraRequirement: _extraRequirement, ...adoptedSourceEvidence } = input.sourceEvidence || {};
   const selectedPictureStyle = typeof visualStyle === 'string' ? visualStyle.trim() : '';
-  const selectedDirectorStyle = typeof directorStyleSummary === 'string' ? directorStyleSummary.trim() : '';
+  // Only the confirmed storyboard can contribute style to expression. Planning menus are not adopted shots.
+  const selectedDirectorStyle = Number(adoptedSourceEvidence.confirmedShotCount)>0 && typeof directorStyleSummary === 'string' ? directorStyleSummary.trim() : '';
   const expressionSourceEvidence: Record<string, unknown> = {
     ...adoptedSourceEvidence,
     ...(selectedPictureStyle ? { selectedPictureStyle } : {}),
@@ -436,7 +439,7 @@ export const generateOfficialSeedancePrompt = async ({ input, request, isCurrent
     JSON.stringify(input.sourceEvidence || ''),
     ...(input.constraints || []),
   ) ? MOSE_JIANGHU_NSFW_VIDEO_ACTION_RULE : '';
-  const response = await request([seedanceChineseWriterRule(Boolean(input.stagingAuthority)), ADOPTED_VIDEO_EXPRESSION_RULE, VIDEO_SCENE_CONTEXT_RULE, nsfwVideoActionRule,
+  const response = await request([buildDirectorInstruction({task:'seedance-delivery'}).text, seedanceChineseWriterRule(Boolean(input.stagingAuthority)), ADOPTED_VIDEO_EXPRESSION_RULE, VIDEO_SCENE_CONTEXT_RULE, nsfwVideoActionRule,
     input.executionContext ? 'executionContext只提供已选视频连接的事实，与稿件格式独立。unknown表示未获知，模型或工作流名称不证明能力；不虚构参考媒体、不因此改剧情、动作、次数或固定时长，不把这些内部连接字段写进正文。' : '',
   ].filter(Boolean).join('\n\n'),
     `<seedance_source_data>\n${JSON.stringify(evidence, null, 2).replace(/</gu, '\\u003c').replace(/>/gu, '\\u003e')}\n</seedance_source_data>\n依据以上当前证据返回完整 Seedance 中文成稿。`);

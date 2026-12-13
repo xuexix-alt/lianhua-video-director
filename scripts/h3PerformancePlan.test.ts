@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { estimateSpeechSec, H3SpeechTooLongError, h3PerformanceSpeakerTokens, normalizeH3DialogueLanguageTags, normalizeH3PerformancePlan, parseH3PerformancePlan, renderH3PerformancePlan } from '../src/h3PerformancePlan';
+import { estimateSpeechSec, H3SpeechTooLongError, h3PerformanceSpeakerTokens, normalizeH3DialogueLanguageTags, normalizeH3PerformancePlan, omitIdentityAlreadyWritten, parseH3PerformancePlan, renderH3PerformancePlan } from '../src/h3PerformancePlan';
 import { H3_EXISTING_SOUND_SUMMARY_ZH } from '../src/h3DeliverySections';
 import { H3_IDENTITY_BINDINGS_RULE, H3_PERFORMANCE_DELIVERY_RULE } from '../src/h3IdentityBindings';
 import { DIALOGUE_PERFORMANCE_TIMING_RULE } from '../src/audioPromptPolicy';
@@ -53,7 +53,7 @@ assert.match(H3_PERFORMANCE_DELIVERY_RULE, /后出现于本段的事件继续写
 assert.match(H3_PERFORMANCE_DELIVERY_RULE, /最后一镜在本段已确认的事件窗口内写出最后一个已分配事件的当前结果/u);
 assert.match(H3_PERFORMANCE_DELIVERY_RULE, /人已经靠着家具时，第一句用身体写出接触高度：后腰抵着的边留在腰的高度/u);
 assert.match(H3_PERFORMANCE_DELIVERY_RULE, /手里的衣领是这一套的衣领/u);
-assert.match(H3_IDENTITY_BINDINGS_RULE, /写上的是已经穿在身上的那一套/u);
+assert.match(H3_IDENTITY_BINDINGS_RULE, /写上的是这一镜开场时还在身上的那一套/u);
 
 test('a model written line is kept and not followed by a wordless stamp', () => {
   const line = '这道第三题，先看这一步。';
@@ -119,12 +119,12 @@ const segment5: H3PerformancePlan = {
   ...segment4, timeBase: 'clip', descriptionLanguage: 'en', characters: segment4.characters?.map((entry) => ({ ...entry, visualDescription: entry.characterId === 'shalltear' ? 'a woman in red armor' : 'the established visual identity', voiceDescription: 'the established voice' })),
   shots: [
     { shotIndex: 1, startSec: 0, visualDescription: 'The three characters face each other.', events: [
-      { eventId: 'intro', kind: 'speech', dialogueId: 'b1-d9', speakerCharacterIds: ['wolf'], startSec: 0.5, endSec: 4.1, channel: 'on-screen', language: 'Chinese', text: '请问二位是？' },
-      { eventId: 'declaration', kind: 'speech', dialogueId: 'b1-d10', speakerCharacterIds: ['shalltear'], listenerCharacterIds: ['wolf'], startSec: 4.6, endSec: 7.8, channel: 'on-screen', language: 'Chinese', text: '我们是受共同前来此地的伟大君王命令，来此支配你们的。' },
+      { eventId: 'intro', kind: 'speech', dialogueId: 'b1-d9', speakerCharacterIds: ['wolf'], startSec: 0.5, endSec: 2.1, channel: 'on-screen', language: 'Chinese', text: '请问二位是？' },
+      { eventId: 'declaration', kind: 'speech', dialogueId: 'b1-d10', speakerCharacterIds: ['shalltear'], listenerCharacterIds: ['wolf'], startSec: 2.4, endSec: 7.8, channel: 'on-screen', language: 'Chinese', text: '我们是受共同前来此地的伟大君王命令，来此支配你们的。' },
     ] },
     { shotIndex: 2, startSec: 8.2, visualDescription: 'The red armor remains in view.', events: [
       { eventId: 'repeat', kind: 'speech', dialogueId: 'b1-d11', speakerCharacterIds: ['wolf'], listenerCharacterIds: ['shalltear'], startSec: 9, endSec: 10.2, channel: 'on-screen', language: 'Chinese', text: '支配？' },
-      { eventId: 'command', kind: 'speech', dialogueId: 'b1-d12', speakerCharacterIds: ['shalltear'], listenerCharacterIds: ['wolf'], startSec: 10.6, endSec: 14.4, channel: 'on-screen', language: 'Chinese', text: '没错，我们的君王是为了支配你们而来的，下跪低头吧。', delivery: 'calm and commanding',
+      { eventId: 'command', kind: 'speech', dialogueId: 'b1-d12', speakerCharacterIds: ['shalltear'], listenerCharacterIds: ['wolf'], startSec: 10.6, endSec: 15.6, channel: 'on-screen', language: 'Chinese', text: '没错，我们的君王是为了支配你们而来的，下跪低头吧。', delivery: 'calm and commanding',
         reactions: [{ characterId: 'wolf', description: 'keeps an attentive gaze', presence: 'visible' }, { characterId: 'aura', description: 'watches the exchange', presence: 'visible' }] },
     ] },
   ],
@@ -135,7 +135,7 @@ test('segment 5 renders the complete command with its owner, lip action and sile
   const command = rendered.events.find((event) => event.dialogueId === 'b1-d12')!.referenceAnchor!;
   assert.doesNotMatch(command, /贝里尤洛 keeps their mouth closed/u);
   assert.doesNotMatch(command, /The camera shows a readable view of 夏提雅's mouth|This torso remains connected from these shoulders to these hips/u);
-  assert.match(command, /From 10\.60 to 14\.40 seconds of this clip, 夏提雅 \(S2\), the established voice, says:/u);
+  assert.match(command, /From 10\.60 to 15\.60 seconds of this clip, 夏提雅 \(S2\), the established voice, says:/u);
   assert.doesNotMatch(command, /lips move with the words|speaks on-screen/u);
   assert.match(command, /<d>\[Chinese\] 没错，我们的君王是为了支配你们而来的，下跪低头吧。<\/d>/u);
   assert.doesNotMatch(command, /夏提雅 keeps the chest and eyes toward 贝里尤洛/u);
@@ -183,9 +183,9 @@ test('reference image order changes pictures only; subjects, voices, exact dialo
 test('explicit voiceover, internal voice, non-verbal voice and simultaneous speech retain their channels', () => {
   const plan: H3PerformancePlan = { version: 1, timeBase: 'clip', characters: [{ characterId: 'narrator', name: '叙述者', presence: 'offscreen', visualDescription: '', voiceDescription: 'the established narration voice' }],
     shots: [{ shotIndex: 1, startSec: 0, visualDescription: 'The existing scene remains visible.', events: [
-      { eventId: 'n', kind: 'speech', dialogueId: 'n1', speakerCharacterIds: ['narrator'], startSec: 0, endSec: 1, channel: 'voiceover', language: 'Chinese', text: '夜幕降临。' },
-      { eventId: 'g', kind: 'vocal', speakerCharacterIds: ['wolf'], startSec: 1, endSec: 2, channel: 'off-screen', vocalDescription: 'a short authored gasp' },
-      { eventId: 'i', kind: 'speech', dialogueId: 'i1', speakerCharacterIds: ['aura'], startSec: 2, endSec: 3, channel: 'inner-voice', language: 'Chinese', text: '原来如此。' },
+      { eventId: 'n', kind: 'speech', dialogueId: 'n1', speakerCharacterIds: ['narrator'], startSec: 0, endSec: 1.3, channel: 'voiceover', language: 'Chinese', text: '夜幕降临。' },
+      { eventId: 'g', kind: 'vocal', speakerCharacterIds: ['wolf'], startSec: 1.3, endSec: 2, channel: 'off-screen', vocalDescription: 'a short authored gasp' },
+      { eventId: 'i', kind: 'speech', dialogueId: 'i1', speakerCharacterIds: ['aura'], startSec: 2, endSec: 3.3, channel: 'inner-voice', language: 'Chinese', text: '原来如此。' },
       { eventId: 'u', kind: 'speech', dialogueId: 'u1', speakerCharacterIds: ['wolf', 'aura'], startSec: 4, endSec: 5, channel: 'on-screen', language: 'Chinese', text: '好。' },
     ] }], overallSoundscape: 'N/A', nonDiegeticMusic: 'N/A' };
   const rendered = renderH3PerformancePlan({ plan, characters, language: 'en', mode: 'full-reference',
@@ -380,7 +380,7 @@ test('a repeated line is spoken again and a late line stays inside the clip', ()
     version: 1, timeBase: 'clip', descriptionLanguage: 'zh',
     characters: [{ characterId: 'qian', visualDescription: '白发女子' }],
     shots: [{ shotIndex: 1, startSec: 0, visualDescription: '殿内仍是原来的光。', events: [
-      { eventId: 'a', kind: 'speech', dialogueId: 'a', speakerCharacterIds: ['qian'], startSec: 1, endSec: 2, channel: 'on-screen', language: 'Chinese', text: '还要多久。' },
+      { eventId: 'a', kind: 'speech', dialogueId: 'a', speakerCharacterIds: ['qian'], startSec: 1, endSec: 2.6, channel: 'on-screen', language: 'Chinese', text: '还要多久。' },
       { eventId: 'b', kind: 'speech', dialogueId: 'b', speakerCharacterIds: ['qian'], startSec: 16, endSec: 18, channel: 'on-screen', language: 'Chinese', text: '还要多久。' },
     ] }],
     overallSoundscape: 'N/A', nonDiegeticMusic: 'N/A',
@@ -737,6 +737,28 @@ test('reference subject aliases are canonicalized and non-label definitions are 
   assert.doesNotMatch(rendered.prompt.split('subject_definitions:')[1]?.split('summary:')[0] || '', /声音身份|Identity:|画面风格/u);
   assert.equal(rendered.prompt.match(/画面风格：/gu)?.length, 1);
   assert.match(rendered.prompt, /<Subject 7> 是这处空间/u);
+});
+
+test('a second appearance copy is left out when 人物身份 already has it', () => {
+  const mubai = '约二十岁青年男性，身高约178厘米，身形清瘦挺拔，仰躺在床褥上，胸口朝上';
+  const master = '女性，外观25岁，身高178cm，身姿高挑修长，跨坐在沐白髋两侧，脸朝下';
+  const shot = [
+    '画面风格：真人写实电影质感，通透明亮的自然主光。',
+    `沐白，${mubai}，冷艳师傅跨坐其髋两侧。`,
+    `冷艳师傅，${master}。`,
+    '床褥上，沐白仰躺在床尾一侧。两人相接处被冷艳师傅的髋部遮住。沐白腹股沟糊满白色精液。',
+    '床侧偏冷艳师傅正面方向。中景。固定。',
+  ].join('');
+  const kept = omitIdentityAlreadyWritten(shot, [
+    { name: '沐白', visualDescription: mubai },
+    { name: '冷艳师傅', visualDescription: master },
+  ]);
+  assert.match(kept, /画面风格：真人写实电影质感/u);
+  assert.match(kept, /糊满白色精液/u);
+  assert.match(kept, /中景。固定/u);
+  assert.doesNotMatch(kept, /身高约178厘米|身高178cm/u);
+  const onlyInShot = omitIdentityAlreadyWritten(`冷艳师傅，${master}。床褥上，两人相接。`, []);
+  assert.match(onlyInShot, /身高178cm/u, 'without a printed identity the appearance sentence stays');
 });
 
 console.log(`h3PerformancePlan: ${groups} groups passed`);

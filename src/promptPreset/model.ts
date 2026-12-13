@@ -1,6 +1,6 @@
 import type {DirectorInstructionOptions} from '../directorInstructions';
 
-export const tasks=['story-analysis','visual-planning','visual-rewrite','shot-planning','h3-delivery','long-video'] as const;
+export const tasks=['story-analysis','visual-planning','visual-rewrite','shot-planning','h3-delivery','long-video','seedance-delivery','wan3-delivery','happywan-delivery'] as const;
 export const roles=['system','developer','user','assistant'] as const;
 export type Role=typeof roles[number];
 export type Condition={type:string;value?:string;key?:string;equals?:unknown;conditions?:Condition[];condition?:Condition};

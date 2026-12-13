@@ -42,7 +42,7 @@ export const parseH3PerformancePlan = (value: unknown): H3PerformancePlan | unde
     || typeof value.overallSoundscape !== 'string' || typeof value.nonDiegeticMusic !== 'string'
     || !Array.isArray(value.shots) || !value.shots.length) return undefined;
   if (value.characters !== undefined && (!Array.isArray(value.characters) || !value.characters.every((entry) => object(entry)
-    && typeof entry.characterId === 'string' && typeof entry.visualDescription === 'string'
+    && typeof entry.characterId === 'string' && optionalString(entry.visualDescription)
     && optionalString(entry.name) && (entry.presence === undefined || entry.presence === 'visible' || entry.presence === 'offscreen')
     && optionalString(entry.voiceDescription)))) return undefined;
   if (!value.shots.every((shot) => object(shot) && finite(shot.shotIndex) && finite(shot.startSec)
@@ -145,9 +145,49 @@ export const normalizeH3DialogueLanguageTags = (prompt: string): string => promp
     return match;
   },
 );
+/** Garment words in a style line are read as clothes on the body. */
+export const pictureStyleWithoutWardrobe = (value: string): string => value
+  .replace(/(?:轻薄)?(?:修仙)?衣衫半透光与?/gu, '')
+  .replace(/(?:thin\s+translucent\s+)?cultivation\s+robes?(?:\s+and\s+)?/giu, '')
+  .replace(/[、，,]{2,}/gu, '、')
+  .replace(/\s{2,}/gu, ' ')
+  .trim();
+
+/** Drop shot clauses already printed in 人物身份. A clause with any new fact stays. */
+export const omitIdentityAlreadyWritten = (
+  shot: string,
+  identities: readonly { name?: string; visualDescription?: string }[],
+): string => {
+  const sources = identities.map((item) => (item.visualDescription || '').trim()).filter((text) => text.length >= 8);
+  if (!sources.length || !shot.trim()) return shot;
+  const names = identities.map((item) => (item.name || '').trim()).filter((name) => name.length >= 2)
+    .sort((left, right) => right.length - left.length);
+  const covered = (clause: string): boolean => {
+    const text = clause.replace(/^[，,、；;\s]+|[，,、；;。！？!?\s]+$/gu, '').trim();
+    return text.length >= 4 && sources.some((source) => source.includes(text));
+  };
+  return shot.split(/(?<=[。！？!?])/u).flatMap((sentence) => {
+    const parts = sentence.split(/(?<=[，,、；;])/u);
+    const kept = parts.filter((part) => !covered(part));
+    if (kept.length === parts.length) return [sentence];
+    const meaningful = kept.filter((part) => {
+      const text = part.replace(/^[，,、；;\s]+|[，,、；;。！？!?\s]+$/gu, '').trim();
+      return text.length >= 4 && !names.includes(text);
+    });
+    if (!meaningful.length) return [];
+    const residue = meaningful.join('')
+      .replace(/^[，,、；;\s]+/u, '')
+      .replace(/[，,、；;]{2,}/gu, '，')
+      .trim();
+    if (!residue) return [];
+    const substance = names.reduce((text, name) => text.split(name).join(''), residue).replace(/[，,、；;。！？!?\s]/gu, '');
+    return substance.length >= 4 ? [residue] : [];
+  }).join('');
+};
+
 /** Color, material, light and texture only. A custom name with no such clauses stays whole. */
 export const h3PictureStyleLine = (value: string | undefined, en: boolean): string => {
-  const raw = (value || '').trim().replace(/^(?:画面风格|视觉风格|Picture style)\s*[:：]\s*/u, '');
+  const raw = pictureStyleWithoutWardrobe((value || '').trim().replace(/^(?:画面风格|视觉风格|Picture style)\s*[:：]\s*/u, ''));
   if (!raw) return '';
   const parts = raw.split(/[；;]/u).map((part) => part.trim()).filter(Boolean);
   const kept = parts.filter((part) => /^(?:色彩|材质|光影|质感)\s*[:：]/u.test(part));
@@ -413,7 +453,10 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
       if (voiceEvents.some((event) => event.channel === 'on-screen' && event.speakerCharacterIds.includes(entry.characterId)
         || event.reactions?.some((reaction) => reaction.characterId === entry.characterId && reaction.presence === 'visible'))) return true;
       if (voiceEvents.some((event) => event.channel === 'off-screen' && event.speakerCharacterIds.includes(entry.characterId))) return false;
-      // Older documents can only locate a visual identity from their adopted visual prose.
+      // Legacy plans may identify a silent performer only by ID. Explicit presence wins above.
+      if (voiceEvents.some(event => event.reactions?.some(r => r.characterId === entry.characterId && r.presence === 'offscreen'))) return false;
+      if (shot.events.some(event => event.kind === 'visual' && event.silentCharacterIds?.includes(entry.characterId))) return true;
+      // Fall back to adopted visual prose.
       return Boolean(entry.name && (shot.visualDescription.includes(entry.name)
         || shot.events.some((event) => event.kind === 'visual' && event.description.includes(entry.name))));
     });
@@ -659,7 +702,11 @@ export const renderH3PerformancePlan = (input: RenderH3PerformancePlanInput): Re
   }
   const shots = plan.shots.map((shot, index) => {
     const marker = `[Shot ${shot.shotIndex}]${index ? ` At ${cutTime(shot.startSec)}` : ''}`;
-    const visual = quoteVisibleText(shot.visualDescription);
+    const visual = quoteVisibleText(omitIdentityAlreadyWritten(shot.visualDescription, (plan.characters || []).flatMap((entry) => {
+      const visualDescription = entry.visualDescription?.trim() || '';
+      if (visualDescription.length < 8 || offscreenOnly(entry.characterId)) return [];
+      return [{ name: entry.name || name(entry.characterId), visualDescription }];
+    })));
     const identitiesHere = fullReference ? '' : renderedCharacters
       .filter((entry) => !offscreenOnly(entry.characterId) && identityShotIndex.get(entry.characterId) === index)
       .map((entry) => entry.referenceAnchor).filter(Boolean).join('\n');

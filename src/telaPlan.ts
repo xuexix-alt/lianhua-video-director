@@ -2,7 +2,7 @@ import {renderH3DeliverySections} from './h3DeliverySections';
 export type TelaMode = 'image' | 'ref' | 'frame';
 export type TelaSpeed = 'normal' | 'pika' | 'turbo';
 export interface TelaForm {
-  director?:{imported?:{anchors:string;master:string;fields:(Record<string,string>|undefined)[]};local:string;carries:string[];sources:string[];ranges?:{start:number;end:number;label:string;reset:boolean}[]};
+  director?:{imported?:{anchors:string;master:string;fields:(Record<string,string>|undefined)[]};local:string;carries:string[];ends?:string[];sources:string[];ranges?:{start:number;end:number;label:string;reset:boolean}[]};
   mode:TelaMode; prompt:string; size:string; seconds:number; window:number; blend:'auto'|'pin'|'average'|'warmup';
   overlap?:number;rope?:'local'|'global';steps?:number;cfg?:number;sampler?:string;shift?:string;
   swap?:{uses:string[];blur:number;fix:boolean;denoise:number;skipMulti:boolean};
@@ -19,6 +19,7 @@ export type RenderPlan={
   engine:{version:string;sha256:string};models:{name:string;bytes:number}[];args:string[];seed:number;
   swap?:TelaForm['swap'] & {args?:string[];prompt?:string};
   expected:{image:boolean;size:string;frames:number;audio:boolean};retake?:Retake;
+  ranges?:NonNullable<TelaForm['director']>['ranges'];
   prompt:string;promptHash:string;refs:{name:string;sha256:string}[];
 };
 export type TelaReview={decision:'通过'|'需返工';note:string;at:number};
@@ -120,8 +121,8 @@ function planWindows(form:TelaForm) {
         const start=Math.round(time*24);
         if(k&&start<w.firstNew)carry[k]=director.carries[i]||'';
         if(k&&start===w.firstNew){
-          carry[k]='';
           reset[k]=!!director.ranges?.[i]?.reset;
+          carry[k]=reset[k]?'':director.ends?.[i-1]||director.carries[i-1]||'';
         }
       });
     }
@@ -132,7 +133,7 @@ function planWindows(form:TelaForm) {
   const parts=windows.map((w,k)=>{
     const lines:string[]=[];
     if(k&&reset[k])lines.push('Hold the preceding composition until the cut.');
-    else if(k)lines.push(['Continue the preceding movement with the same cast, positions, lighting and momentum. Only ambient sound carries over.',carry[k]].filter(Boolean).join(' '));
+    else if(k)lines.push(['Continue the preceding movement with the same cast, positions, lighting and momentum. Keep the established wardrobe, gaze, hand contact and props. Resume at the current phase without replaying completed actions. Only ambient sound carries over.',carry[k]].filter(Boolean).join(' '));
     if(k&&!reset[k]&&form.mode==='ref'&&form.clip&&form.images.length&&split?.[1].includes('<Subject ')){
       lines[0]+=' Throughout the overlap, retain the assigned subjects from the pictures. Follow <Video 1> for movement and framing while preserving the same faces, hair and proportions.';
     }

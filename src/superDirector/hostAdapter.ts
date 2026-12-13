@@ -13,7 +13,7 @@ const TASKS = {
 } as const satisfies Record<string, DirectorTask>;
 
 export interface HostDirectorPlanningInput {
-  targetPromptFormat?: 'h3' | 'seedance';
+  targetPromptFormat?: 'h3' | 'seedance' | 'wan3' | 'happywan';
   directorStyleId?: string;
   requiredShotCount?: number;
   hasReferences?: boolean;

@@ -1,3 +1,5 @@
+import { buildVideoSceneContext } from '../src/videoSceneContext';
+import { priorSegmentStoryText } from '../src/continuity';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -97,6 +99,9 @@ const fixture = (selectedSegmentIndex = 1) => {
   const dependencies: Record<string, unknown> = {
     ...effects, ...official, ...handoff, ...semantic, ...versions, officialH3ContextForStoryboard, sourceContentHash, getSingleSegmentReferences,
     busy: false, sequenceBatchRunning: false, stateRef, sequencePromptRefreshRef: operationRef, workspaceEpochRef: { current: 1 },
+    priorSegmentStoryText, buildVideoSceneContext,
+    textApiForProject: (config: unknown) => config,
+    generationPromptFormatRef: {current:'h3'},
     activePlanIdRef: { current: plan.id }, activeSequencePlan: plan,
     activeSegmentId: plan.segments[selectedSegmentIndex].id, activeSequenceSegment: plan.segments[selectedSegmentIndex],
     activeSequencePlanReadyForGeneration: true, sequenceSettingsOpen: false, productionMode: 'sequence',

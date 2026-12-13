@@ -1,3 +1,4 @@
+import * as overlaySettings from '../src/superDirector/overlaySettings';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -20,6 +21,7 @@ import type { AppState, Project, Storyboard } from '../src/types';
 const source = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('App.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const names = [
+  'normalizeGenerationPromptFormat',
   'withProjectLibrary', 'parseDirectorSettingsFingerprint',
   'durationPresetForSeconds', 'restoreChapterUiState',
   'commitState', 'updateDirectorLookDraft', 'syncWorkspaceUiState', 'restoreSequenceDirectorSettings',
@@ -98,6 +100,7 @@ const probe = (initial: AppState) => {
       }
     }
     Object.assign(dependencies, {
+      ...overlaySettings,
       ...ui, state: stateRef.current, stateRef, workspaceEpochRef, undoStack, redoStack,
       directorLookDraftEpoch: workspaceEpochRef.current,
       activeSequencePlan: undefined, activeDirectorWorkflow, normalizeGridDirectorInputMode,

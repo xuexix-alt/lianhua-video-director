@@ -18,7 +18,7 @@ export const DIRECTOR_OFFICIAL_SOURCE = {
 } as const;
 
 export type DirectorInstructionTask = 'story-analysis' | 'visual-planning' | 'visual-rewrite'
-  | 'shot-planning' | 'h3-delivery' | 'long-video';
+  | 'shot-planning' | 'h3-delivery' | 'long-video' | 'seedance-delivery' | 'wan3-delivery' | 'happywan-delivery';
 export type DirectorH3Mode = 't2va' | 'i2va' | 'fl2va' | 'l2va' | 'ref2va';
 export type DirectorExampleId = 'source-facts' | 'hand-object' | 'shot-action' | 'base-format' | 'reference-format' | 'base-format-zh' | 'reference-format-zh' | 'window-carry';
 export interface DirectorInstructionOptions {
@@ -49,6 +49,9 @@ const TASK: Record<DirectorInstructionTask, string> = {
   'visual-rewrite': '【本次任务：画面改写】只改授权范围；沿用既有事件、人物、对白及前后状态。忠实模式不补未确认动作；允许细化时区分补充调度与原文事实。不预先设计摄影或视频秒数。',
   'shot-planning': '【本次任务：镜头规划】沿用已确认镜数与时间边界；在任务允许的情况下规划动作时间、机位、景别及可见末态。结构化状态、对白和镜头字段沿用当前协议。',
   'h3-delivery': '【本次任务：H3交付】将已确认的导演执行稿转写为当前模式的格式，不新增剧情、不改变已锁定切点或人物身份。外层JSON和中间中文稿沿用调用方协议，最终英文稿按官方规则。',
+  'seedance-delivery': 'Seedance 成稿：按已绑定的媒体和时间段描述动作，保留每段时长与人物对应关系。',
+  'wan3-delivery': 'Wan 3.0 成稿：按时间顺序描述可见动作、起止状态和运镜，仅引用实际提供的素材。',
+  'happywan-delivery': 'HappyWan 成稿：明确动作主体、运动方向和画面变化，遵守当前参考清单与格式。',
   'long-video': '【本次任务：长视频改写】保持镜头/片段顺序、参考编号和已锁定状态；当前窗口只描述自己的新内容及必要承接，区分已完成动作与未完成动作。由外层编译器负责字段、切点和窗口分隔，不自行输出第二份完整提示词。',
 };
 
@@ -152,6 +155,9 @@ function selectExample(options: DirectorInstructionOptions): DirectorExampleId {
     case 'story-analysis': return 'source-facts';
     case 'visual-planning':
     case 'visual-rewrite': return 'hand-object';
+    case 'seedance-delivery':
+    case 'wan3-delivery':
+    case 'happywan-delivery':
     case 'shot-planning': return 'shot-action';
     case 'long-video': return 'window-carry';
     case 'h3-delivery':

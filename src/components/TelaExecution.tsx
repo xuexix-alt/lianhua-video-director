@@ -1,9 +1,11 @@
+import {reviewTelaContinuity} from '../telaPreflight';
 import {useEffect,useRef,useState} from 'react';
 import {telaWindows} from '../telaPlan';
 import type {RenderPlan,TelaBridge,TelaJob,TelaReview} from '../telaPlan';
 
 function Manifest({plan:p}:{plan:RenderPlan}){
   const target=p.expected;
+  const warnings=reviewTelaContinuity(p);
   const arg=(key:string)=>p.args.includes(key)?p.args[p.args.indexOf(key)+1]:undefined;
   const knots=arg('--knots');
   return <>
@@ -21,6 +23,8 @@ function Manifest({plan:p}:{plan:RenderPlan}){
       {p.swap.fix&&<><small>修复强度 {p.swap.denoise} · 保留首版</small><pre>{p.swap.prompt}</pre><pre>{JSON.stringify(p.swap.args)}</pre></>}
     </details>}
     <small>{p.models.map(m=>m.name).join('　/　')}</small>
+    {warnings.length>0&&<details open><summary>导演助手 · 接续提醒 {warnings.length} 项（仅本机检查）</summary>
+      <ul>{warnings.map(note=><li key={note}>{note}</li>)}</ul></details>}
     {p.refs.length>0&&<details open><summary>参考顺序 · {p.refs.length}</summary>
       {p.refs.map((r,i)=><small key={i}>{i+1}. {r.name} · {r.sha256.slice(0,12)}</small>)}</details>}
     <details><summary>完整提示词 · {p.prompt.length} 字</summary><pre>{p.prompt}</pre></details>

@@ -44,7 +44,7 @@ for(const task of tasks)for(const on of [false,true]){
   assert.equal(plan.messages.filter(m=>m.sourceBlockId==='mature').length,Number(on));
   assert.doesNotMatch(JSON.stringify(plan.messages),/getChatMessages|<%|SPresetSettings/);
 }
-console.log('36 definitions, 35 order entries, 10 extensions, 3 regex copies, roundtrip and 12 task variants passed.');
+console.log('36 definitions, 35 order entries, 10 extensions, 3 regex copies, roundtrip and '+(tasks.length*2)+' task variants passed.');
 if(process.argv[3]){
   // Portable copy only carries the adapted modules, never the private archive.
   delete preset.rawMetadata;
