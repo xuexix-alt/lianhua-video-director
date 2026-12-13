@@ -2,7 +2,7 @@ import type { StoryPreparationWarning } from './storyPreparationReview';
 import { normalizeBattleSceneStaging, type BattleSceneStaging } from './battleScenePlanning';
 import { normalizeSceneStaging, normalizeSceneStagingList, type SceneStaging } from './sceneStaging';
 
-export const STORY_VISUAL_ENGINE_VERSION = 'story-scene-4.0';
+export const STORY_VISUAL_ENGINE_VERSION = 'story-scene-4.1';
 export type StoryVisualDetailMode = 'faithful' | 'detailed';
 
 export interface StoryVisualSourceQuote {
