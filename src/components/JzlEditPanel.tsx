@@ -1,3 +1,4 @@
+import { readJzlOriginalSkill } from '../jzlSkillSource';
 import { useEffect, useRef, useState } from 'react';
 import type { AppSettings, Project, ViewKey } from '../types';
 import type { VideoGenerationDraft } from '../videoGenerationTypes';
@@ -37,13 +38,17 @@ export default function JzlEditPanel({project,settings,initialVideoId,onBack,nav
   const [source,setSource]=useState('');
   const [target,setTarget]=useState('');
   const [builtin,setBuiltin]=useState(false);
+  const [skillSource,setSkillSource]=useState<'original'|'summary'|'custom'>('original');
+  const [customSkill,setCustomSkill]=useState('');
+  const [usedSkill,setUsedSkill]=useState('');
+  const [phase,setPhase]=useState('');
   const [prompt,setPrompt]=useState('');
   const [approved,setApproved]=useState('');
   const [candidateKey,setCandidateKey]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const ctrl=useRef<AbortController>();
-  const settingsKey=JSON.stringify([workflowId,videoId,skillId,pictureIds,audioMode,audioId,windowSec,mp,source,target,builtin]);
+  const settingsKey=JSON.stringify([workflowId,videoId,skillId,pictureIds,audioMode,audioId,windowSec,mp,source,target,builtin,skillSource,customSkill]);
   const key=JSON.stringify([settingsKey,prompt]);
   const issues=validateJzlPrompt(prompt,pictureIds.length,audioMode);
   const sourceIssues=[
@@ -58,14 +63,27 @@ export default function JzlEditPanel({project,settings,initialVideoId,onBack,nav
   ].filter(Boolean);
   useEffect(()=>()=>ctrl.current?.abort(),[]);
   async function generate(){
-    const c=new AbortController();ctrl.current=c;setBusy(true);setError('');setApproved('');setCandidateKey('');setPrompt('');
+    const c=new AbortController();ctrl.current=c;setBusy(true);setError('');setApproved('');setCandidateKey('');setPrompt('');setUsedSkill('');setPhase('正在准备专项规则');
     try{
       if(!settings.textApi.enabled)throw Error('请启用文本模型 API，或手动输入六段式提示词。');
-      const result=await requestTextModel(settings.textApi,jzlPromptRules(skillId,audioMode,pictureIds.length),JSON.stringify({source,target,pictures:pictureIds.map((id,i)=>({label:'Picture '+(i+1),name:images.find(a=>a.id===id)?.name})),audioMode}),c.signal,{disableThinking:true,onTextDelta:delta=>{if(!c.signal.aborted)setPrompt(old=>old+delta);}});
+      let fullSkill='';
+      if(skillSource==='original'){
+        if(!settings.comfyuiVideo?.enabled)throw Error('读取原版 Skill 需要已启用的 JZL ComfyUI 连接；也可明确选择摘要或导入文件。');
+        setPhase('正在读取服务器原版 Skill');
+        fullSkill=await readJzlOriginalSkill(settings.comfyuiVideo,skillId,c.signal);
+        setUsedSkill('服务器原版 · '+skill.file+' · '+fullSkill.length+' 字符');
+      }else if(skillSource==='custom'){
+        if(!customSkill.trim())throw Error('请导入自定义 Skill Markdown');
+        fullSkill=customSkill;setUsedSkill('用户导入 · '+fullSkill.length+' 字符');
+      }else setUsedSkill('莲华内置摘要规则');
+      c.signal.throwIfAborted();setPhase('正在流式生成六段式候选稿');
+      const guard=jzlPromptRules(skillId,audioMode,pictureIds.length);
+      const system=fullSkill?[guard,'【专项 Skill 全文】',fullSkill,'【本次素材与声音模式约束优先】',guard].join('\n\n'):guard;
+      const result=await requestTextModel(settings.textApi,system,JSON.stringify({source,target,pictures:pictureIds.map((id,i)=>({label:'Picture '+(i+1),name:images.find(a=>a.id===id)?.name})),audioMode}),c.signal,{disableThinking:true,onTextDelta:delta=>{if(!c.signal.aborted)setPrompt(old=>old+delta);}});
       c.signal.throwIfAborted();setPrompt(result.trim());setCandidateKey(settingsKey);
       const invalid=validateJzlPrompt(result,pictureIds.length,audioMode);if(invalid.length)setError('候选稿需要修正：'+invalid.join('；'));
     }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:String(e));}
-    finally{if(ctrl.current===c){setBusy(false);ctrl.current=undefined;}}
+    finally{if(ctrl.current===c){setBusy(false);setPhase('');ctrl.current=undefined;}}
   }
   function deliver(){
     if(!workflow||!video||sourceIssues.length||(!builtin&&(approved!==key||issues.length)))return;
@@ -114,10 +132,14 @@ export default function JzlEditPanel({project,settings,initialVideoId,onBack,nav
           <label>视频文本<textarea value={source} onChange={e=>setSource(e.target.value)} placeholder="明确源片对象、动作、位置及需要改动的内容；不要复述不需要修改的画面。"/></label>
           <label>图片文本 / 目标要求<textarea value={target} onChange={e=>setTarget(e.target.value)} placeholder="Picture 1 对应谁 / 什么；需要保留和修改什么。未提供的信息由参考素材决定。"/></label>
           <div className="rm-row"><button className={'btn '+(!builtin?'primary':'')} onClick={()=>setBuiltin(false)}>莲华预审模式</button><button className={'btn '+(builtin?'primary':'')} onClick={()=>setBuiltin(true)}>JZL 原始 Skill 模式</button></div>
-          <small>{builtin?'由服务器本地 LLM 使用原版完整 Skill；此模式不能在莲华预审最终稿，失败回退行为由原插件决定。':'使用莲华现有文本 API，按专项规则流式生成候选六段式提示词；规则为源码摘要，不是完整原版 Skill。'}</small>
+          <small>{builtin?'由服务器本地 LLM 使用原版完整 Skill；此模式不能在莲华预审最终稿，失败回退行为由原插件决定。':'使用莲华现有文本 API 生成候选稿；默认从 JZL 服务器读取原版完整 Skill，失败不会静默使用摘要。'}</small>
         </section>
         {!builtin&&<section><h3>05 · 流式提示词与审阅</h3>
+          <label>规则来源<select value={skillSource} onChange={e=>setSkillSource(e.target.value as typeof skillSource)}><option value="original">服务器原版完整 Skill（推荐）</option><option value="summary">莲华内置规则摘要</option><option value="custom">导入自定义 Skill</option></select></label>
+          {skillSource==='custom'&&<label>自定义 Skill (.md / .txt)<input type="file" accept=".md,.txt,text/plain,text/markdown" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>128000){setError('Skill 文件不能超过128KB');return;}void file.text().then(text=>{setCustomSkill(text);setError('');},()=>setError('无法读取 Skill 文件'));}}/>{customSkill&&<small>已读取 {customSkill.length} 字符</small>}</label>}
+          <small>仅将规则、素材名称和用户描述发送给配置的文本模型，不上传原视频或图片。</small>
           <button className="btn" disabled={!source.trim()||pictureIds.length<skill.minImages} onClick={()=>void generate()}>生成候选提示词</button>
+          {usedSkill&&<small>{usedSkill}</small>}
           <textarea className="jzl-prompt" aria-label="H3 最终提示词" value={prompt} onChange={e=>{setPrompt(e.target.value);setCandidateKey(settingsKey);setApproved('');}} placeholder="可以流式生成，也可以粘贴或手工修正完整 H3 六段式。"/>
           {prompt&&<small>{candidateKey!==settingsKey?'编辑条件已改变，请重新生成或人工修订后确认。':issues.length?issues.join('；'):'六段式格式、素材编号检查通过；内容仍需人工审阅。'}</small>}
           <button className="btn" disabled={!!issues.length||candidateKey!==settingsKey} onClick={()=>setApproved(key)}>{approved===key?'已确认当前稿':'确认当前稿'}</button>
@@ -128,7 +150,7 @@ export default function JzlEditPanel({project,settings,initialVideoId,onBack,nav
         </section>
       </main>
     </fieldset>
-    {busy&&<section role="status"><div className="rm-row">正在生成候选稿…<button className="btn small" onClick={()=>ctrl.current?.abort()}>取消</button></div><pre className="jzl-stream">{prompt}</pre></section>}
+    {busy&&<section role="status"><div className="rm-row">{phase||'正在生成候选稿'}…<button className="btn small" onClick={()=>ctrl.current?.abort()}>取消</button></div><pre className="jzl-stream">{prompt}</pre></section>}
     {error&&<p role="alert">{error}</p>}
   </div>;
 }
