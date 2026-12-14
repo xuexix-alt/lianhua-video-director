@@ -114,7 +114,7 @@ export default function JzlEditPanel({project,settings,initialVideoId,onBack,nav
           <label>视频文本<textarea value={source} onChange={e=>setSource(e.target.value)} placeholder="明确源片对象、动作、位置及需要改动的内容；不要复述不需要修改的画面。"/></label>
           <label>图片文本 / 目标要求<textarea value={target} onChange={e=>setTarget(e.target.value)} placeholder="Picture 1 对应谁 / 什么；需要保留和修改什么。未提供的信息由参考素材决定。"/></label>
           <div className="rm-row"><button className={'btn '+(!builtin?'primary':'')} onClick={()=>setBuiltin(false)}>莲华预审模式</button><button className={'btn '+(builtin?'primary':'')} onClick={()=>setBuiltin(true)}>JZL 原始 Skill 模式</button></div>
-          <small>{builtin?'由服务器原版完整 Skill 在提交后生成提示词；此模式不能在莲华预审最终稿，失败回退行为由原插件决定。':'使用莲华现有文本 API，按专项规则流式生成候选六段式提示词；规则为源码摘要，不是完整原版 Skill。'}</small>
+          <small>{builtin?'由服务器本地 LLM 使用原版完整 Skill；此模式不能在莲华预审最终稿，失败回退行为由原插件决定。':'使用莲华现有文本 API，按专项规则流式生成候选六段式提示词；规则为源码摘要，不是完整原版 Skill。'}</small>
         </section>
         {!builtin&&<section><h3>05 · 流式提示词与审阅</h3>
           <button className="btn" disabled={!source.trim()||pictureIds.length<skill.minImages} onClick={()=>void generate()}>生成候选提示词</button>
