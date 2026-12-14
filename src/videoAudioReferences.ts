@@ -99,7 +99,7 @@ const labelledDialogue = (prompt: string, labels: string[]): boolean => labels.s
   const timing = `(?:(?:At\\s+)?${clock}(?:\\s*[-–—~至]\\s*${clock})?\\s*(?:[（(][^\\n）)]*[）)]\\s*)?)?`;
   const qualifiers = '(?:\\s*[（(][^\\n）)]*[）)])*';
   const cue = '(?:说道|说|问|答|回答|喊|低语|says?|asks?|replies?|answers?|whispers?)';
-  const line = new RegExp(`(?:^|[\\n。.!?；;])\\s*(?:[-*•]\\s*)?${timing}${name}${qualifiers}\\s*(?:${cue}\\s*)?[:：]\\s*(?:[“"「『]([^”"」』\\n]+)[”"」』]|<d>([^<]+)</d>)`, 'gimu');
+  const line = new RegExp(`(?:^|[\\n。.!?！？；;]|[。.!?！？][”"」』])\\s*(?:[-*•]\\s*)?${timing}${name}${qualifiers}\\s*(?:${cue}\\s*)?[:：]\\s*(?:[“"「『]([^”"」』\\n]+)[”"」』]|<d>([^<]+)</d>)`, 'gimu');
   for (const match of prompt.matchAll(line)) if (audibleDialogue(match[1] || match[2])) return true;
   // H3 speaker tokens count only beside a nonempty dialogue, never in a subject definition or silent cast list.
   const tag = new RegExp(`<s>\\s*${name}\\s*</s>\\s*(?:[:：]\\s*)?<d>([^<]+)</d>`, 'gimu');

@@ -1,3 +1,4 @@
+import { createVideoReconcileSelector } from '../src/videoDirectorState';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -76,7 +77,7 @@ const fixture = () => {
       });
       stores.push(store); return store;
     },
-    VideoGenerationEngine: FakeEngine,
+    createVideoReconcileSelector, VideoGenerationEngine: FakeEngine,
     preflightVideoBatchManagedReferences: async (...args: unknown[]) => { preflights.push(args); },
     saveStateAsync: async (state: AppState) => { persisted.push(state); return { ok: true }; },
     window: { lianhuaDesktop: bridge },

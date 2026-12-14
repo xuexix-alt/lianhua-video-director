@@ -361,7 +361,9 @@ export function VideoTaskCard({ task, assets, runtime: fallbackRuntime, runtimeS
   const chainMember = Boolean(snapshot?.batchCompletionOrder || snapshot?.previousTail || snapshot?.batchPredecessorTaskId);
   const continuePreparation = chainMember && stage === 'failed' && task.videoJob?.preparation?.phase === 'preparing'
     && !task.remoteTaskId && !task.resultUrl && !task.resultAssetId && task.status !== 'unknown' && !cancelledBeforePost && !state?.cancellationPending;
-  const failedChainSubmission = chainMember && stage === 'failed' && task.videoJob?.preparation?.phase !== 'preparing'
+  // A cancelled queue label can mask a terminal remote failure. Only an
+  // unresolved submission may still offer a query in that case.
+  const failedChainSubmission = chainMember && (stage === 'failed' || explicitlyStopped && task.status === 'failed' && task.videoJob?.stage === 'failed') && task.videoJob?.preparation?.phase !== 'preparing'
     && task.status !== 'unknown' && !state?.downloadError && !cloudSucceeded && !legacyComfyPreviewFailure;
   const asset = assets.find((item) => item.id === task.resultAssetId);
   // The generation-task page is a status/queue surface, not a media player.

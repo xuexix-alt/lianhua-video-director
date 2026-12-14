@@ -4,7 +4,7 @@ import React from 'react';
 import ts from 'typescript';
 import type { VideoGenerationSettingsProps } from '../src/components/VideoGenerationSettings';
 import type { VideoWorkflowManagerProps } from '../src/components/VideoWorkflowManager';
-import { importComfyVideoWorkflow, parseComfyVideoWorkflow } from '../src/comfyuiVideo';
+import { effectiveComfyVideoParameterBindings, importComfyVideoWorkflow, parseComfyVideoWorkflow } from '../src/comfyuiVideo';
 import { createInitialState } from '../src/storage';
 import type { AppSettings } from '../src/types';
 import { formatUserFacingError } from '../src/userFacingError';
@@ -109,7 +109,7 @@ function harness(initial = fixture(), modelFetcher?: (config: VideoTaskApiConfig
   const RunningHub = () => null;
   const dependencies = {
     React, Copy: Icon, Film: Icon, FolderOpen: Icon, RefreshCw: Icon, Save: Icon, Settings2: Icon, Trash2: Icon, Upload: Icon, X: Icon,
-    VideoWorkflowManager: Manager, RunningHubVideoSettings: RunningHub, defaultRunningHubVideoConfig,
+    EnvironmentPicker: () => null, VideoWorkflowManager: Manager, RunningHubVideoSettings: RunningHub, defaultRunningHubVideoConfig,
     RhTvBridgeSettings: () => null, defaultRhTvApi,
     formatUserFacingError, importComfyVideoWorkflow, assertNoEmbeddedVideoCredentials, defaultMiniMaxH3VideoApi, defaultMiniMaxVideoApi, defaultRunningHubVideoApi,
     videoApiSubmitEndpoint, defaultComfyVideoConfig, isVideoWorkflowReady, uniqueVideoWorkflowName,
@@ -202,7 +202,7 @@ function managerHarness(props: VideoWorkflowManagerProps) {
   let cursor = 0;
   let tree: React.ReactElement;
   const dependencies = {
-    React, importComfyVideoWorkflow, parseComfyVideoWorkflow, ...videoWorkflowLibrary,
+    React, EnvironmentCheck: () => null, effectiveComfyVideoParameterBindings, importComfyVideoWorkflow, parseComfyVideoWorkflow, ...videoWorkflowLibrary,
     useEffect: () => {},
     useState: (initialValue: any) => {
       const index = cursor++;
@@ -227,7 +227,7 @@ function managerHarness(props: VideoWorkflowManagerProps) {
     click: (label: string) => { const node = required('button', label); assert.ok(!node.props.disabled, `${label} is enabled`); node.props.onClick!(); render(); },
     change: (label: string, value: string) => { required('input', label).props.onChange!({ target: { value } }); render(); },
     importFile: (text: () => Promise<string>, name: string) => {
-      required('input', '导入视频工作流 API JSON 文件').props.onChange!({ target: { value: name, files: [{ name, size: workflowJson.length, text }] } }); render();
+      required('input', '导入视频工作流 JSON 文件').props.onChange!({ target: { value: name, files: [{ name, size: workflowJson.length, text }] } }); render();
     },
     settle: async () => { await new Promise<void>((resolve) => setImmediate(resolve)); render(); },
     text: () => textOf(tree),

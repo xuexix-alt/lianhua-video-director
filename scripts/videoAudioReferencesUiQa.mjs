@@ -241,6 +241,7 @@ export async function runVideoAudioReferencesUiAssertions(page, outputDirectory)
   stages.push('project defaults update inherited drafts and explicit none clears stale prompt bindings without adding narration');
 
   await page.getByRole('tab', { name: '长剧情批量', exact: true }).click();
+  await select('批量提示词格式').selectOption('ordinary');
   await page.waitForFunction(() => document.querySelectorAll('.vd-batch-row').length === 3);
   for (const index of [1, 2, 3]) {
     const settings = page.locator(`.vd-batch-row[data-segment-id="aq-segment-${index}"] > details.vd-batch-row-settings`);
@@ -306,6 +307,11 @@ export async function runVideoAudioReferencesUiAssertions(page, outputDirectory)
   for (const [mode, theme] of [['light', 'classic'], ['dark', 'blue']]) {
     await page.evaluate(({ mode, theme }) => { document.documentElement.dataset.colorMode = mode; document.documentElement.dataset.colorTheme = theme; }, { mode, theme });
     await editor('第 1 段').scrollIntoViewIfNeeded();
+    await editor('第 1 段').evaluate(async element=>{
+      const input=element.querySelector('select');
+      getComputedStyle(input).backgroundColor;
+      await Promise.all(input.getAnimations().map(animation=>animation.finished));
+    });
     const layout = await editor('第 1 段').evaluate((element) => {
       const input = element.querySelector('select'); const style = getComputedStyle(input);
       return { background: style.backgroundColor, color: style.color, overflow: document.documentElement.scrollWidth - innerWidth,

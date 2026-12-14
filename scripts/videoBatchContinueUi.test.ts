@@ -1,14 +1,15 @@
+import { chapterIdForTask } from '../src/chapters';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import ts from 'typescript';
 import { createInitialState } from '../src/storage';
-import { isImageGenerationTask, isVideoGenerationTask, isAutofillGenerationTask, isVisibleGenerationTask } from '../src/generationTasks';
+import { isImageGenerationTask, isImagePromptReverseTask, isVideoGenerationTask, isAutofillGenerationTask, isVisibleGenerationTask } from '../src/generationTasks';
 import { videoTaskBatchStatus } from '../src/videoTaskBatchStatus';
 import { runningHubRemoteSucceeded } from '../src/videoResultRecovery';
 import { formatUserFacingError } from '../src/userFacingError';
 import { videoTaskHasUnresolvedSubmission } from '../src/videoGenerationQueue';
-import { inspectVideoBatchDeletion } from '../src/videoBatchDeletion';
+import { inspectVideoBatchDeletion, inspectVideoTaskDeletion } from '../src/videoBatchDeletion';
 
 // Run the actual task-center JSX and event handlers. Hooks/controller I/O are
 // isolated; there is no desktop profile, network call or real paid generation.
@@ -60,8 +61,8 @@ const fixture = () => {
       if (!previous || deps.some((value, index) => !Object.is(value, previous.deps[index]))) {
         previous?.cleanup?.(); hooks[at] = { deps, cleanup: effect() };
       } },
-    useVideoRuntimes: () => ({}), isImageGenerationTask, isVideoGenerationTask, isAutofillGenerationTask, isVisibleGenerationTask,
-    videoTaskBatchStatus, runningHubRemoteSucceeded, formatUserFacingError, videoTaskHasUnresolvedSubmission, inspectVideoBatchDeletion,
+    chapterIdForTask, useVideoRuntimes: () => ({}), isImageGenerationTask, isImagePromptReverseTask, isVideoGenerationTask, isAutofillGenerationTask, isVisibleGenerationTask,
+    videoTaskBatchStatus, runningHubRemoteSucceeded, formatUserFacingError, videoTaskHasUnresolvedSubmission, inspectVideoBatchDeletion, inspectVideoTaskDeletion,
     VideoExecutionControls: 'aside',
     Card: 'section', Button: 'button', Badge: 'span', Empty: 'aside', SectionHeading: 'header', VideoTaskCard: 'article',
   };

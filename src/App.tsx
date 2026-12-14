@@ -1,3 +1,5 @@
+import { H3_REF } from "./directorInstructions";
+import { JZL_SKILLS, jzlNeedsAudio } from "./jzlVideoEditor";
 import { hasImageApiAddress, hasTextApiConnection, isLocalImageBackend, isLocalTextProvider, requestLocalCodex } from "./localCodex";
 import { updateVideoDirectorChapterDraft, withCurrentVideoDirectorDrafts } from './videoDirectorState';
 import { askChapterEntityResolutions, applyChapterEntityResolutions } from "./components/ChapterEntityConflictDialog";
@@ -25239,6 +25241,18 @@ function RulesView(ctx: AppContext) {
               </div>
               {currentConverter && (
                 <div className="rule-editor">
+                  <details className="small-text">
+                    <summary>H3 全参考交付规则与 24 项编辑摘要（只读）</summary>
+                    <p>普通 Ref2VA 生成时，系统按本次引用加入以下规则。纯文本和首尾帧模式另用三字段。</p>
+                    <p style={{ whiteSpace: "pre-line" }}>{H3_REF}</p>
+                    <p>视频改编 → H3 全能编辑中，选择「莲华内置规则摘要」时只使用当前一项。服务器原版和导入文件单独使用。</p>
+                    {JZL_SKILLS.map(([id, label, category, rule, minimum]) => (
+                      <details key={id}>
+                        <summary>{id} · {label} · {category} · {minimum ? "至少 " + minimum + " 张图" : "可无图"}{jzlNeedsAudio(id) && " · 参考音频"}</summary>
+                        <p>{rule}</p>
+                      </details>
+                    ))}
+                  </details>
                   <Field label="转换器名称">
                     <input
                       value={currentConverter.name}

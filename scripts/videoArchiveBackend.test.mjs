@@ -35,7 +35,7 @@ const makeZip = (entries, options = {}) => {
 };
 let mp4;
 const realMp4 = (directory) => {
-  if (!mp4) { const target = path.join(directory, 'synthetic-source.mp4'); execFileSync(path.join(root, 'build/media-tools/win32-x64/ffmpeg.exe'), ['-v', 'error', '-nostdin', '-f', 'lavfi', '-i', 'color=c=blue:s=64x48:r=5:d=0.6', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=24000:duration=0.6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', target], { windowsHide: true }); mp4 = fs.readFileSync(target); }
+  if (!mp4) { const target = path.join(directory, 'synthetic-source.mp4'); execFileSync(process.env.LIANHUA_FFMPEG_PATH || path.join(root, 'build/media-tools/win32-x64/ffmpeg.exe'), ['-v', 'error', '-nostdin', '-f', 'lavfi', '-i', 'color=c=blue:s=64x48:r=5:d=0.6', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=24000:duration=0.6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', target], { windowsHide: true }); mp4 = fs.readFileSync(target); }
   return mp4;
 };
 const loadMain = (t) => {

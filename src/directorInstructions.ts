@@ -57,7 +57,13 @@ const TASK: Record<DirectorInstructionTask, string> = {
 
 const H3_COMMON = '【H3官方约束摘要】最终正式描述采用英文，原语言的实际对白、歌词和画面文字不翻译。保持当前模式字段和标签一致；发声主体使用稳定编号，完整对白留在对应镜头内；全局声景概括环境和实际音效，配乐独立处理。使用可见可听的视听信息，按既定时长组织镜头。';
 const H3_BASE = '普通模式核心字段依次为 integrated_multimodal_description、overall_soundscape、non_diegetic_music。画风在首镜开头；首镜和后续切点遵循现有协议。';
-const H3_REF = '全参考模式字段依次为 subject_definitions、summary、retention_analysis、detailed_description、overall_soundscape、non_diegetic_music。画风置于detailed_description首镜之前。引用实际输入资产，区分保留、修改和仅作参考的内容，主体标签保持唯一对应。';
+export const H3_REF = [
+  '全参考模式字段依次为 subject_definitions、summary、retention_analysis、detailed_description、overall_soundscape、non_diegetic_music。画风置于detailed_description首镜之前。',
+  '按本次真实编号逐项定义来源与用途。同一人物的多图共用一个 Subject，合照按已指定的不同主体分别对应。图中模特、背景或姿势仅在明确指定时采用。只有文字说明时按说明引用，未知外观交给素材。',
+  'summary 概括本次目标。retention_analysis 逐项写明生效镜头、沿用特征与允许变化。整体保留用 fully_preserved，部分保留用 partially_preserved，仅借某种属性用 attribute_transfer。服装图只供指定服装，场景图只供环境，风格图只供渲染，动作参考只驱动指定表演。组合引用各自生效。',
+  '逐镜在实际出现处落实对应关系，按剧情保持人数与出入画。遮挡后重现延续同一身份、手与道具接触和运动方向。保留项用 remain、preserving 等正向结果句。运镜按已定动作、幅度和速度写，机位固定向下转用 Tilt Down，整机下降用 Pedestal Down。',
+  '音色参考只提供指定声音属性，台词和歌词沿用已确认原文。一次性声音留在发生镜头，全局声景只概括跨镜听感，无配乐写 N/A。',
+].join('\n');
 const H3_MODE: Record<DirectorH3Mode, string> = {
   t2va: H3_BASE + ' 由文字建立完整视听时间线，不虚构参考图。',
   i2va: H3_BASE + ' 从实际首帧状态向后发展，保持首帧中已确认的主体和场景。',
@@ -90,7 +96,7 @@ const EXAMPLES: Record<DirectorExampleId, DirectorExample> = {
     'integrated_multimodal_description:',
     '[Shot 1] Live-action realism. A fixed medium shot from the front-left frames an adult woman beside a closed door. Her right hand grips the handle and her left hand holds a book against her chest. A bell rings at 2 seconds. She turns her head toward the door, keeping both hands in place. The door remains closed.',
     'overall_soundscape:',
-    'Quiet indoor room tone and one brief doorbell chime.',
+    'Quiet indoor room tone.',
     'non_diegetic_music:',
     'N/A'
   ].join('\n') },
@@ -108,7 +114,7 @@ const EXAMPLES: Record<DirectorExampleId, DirectorExample> = {
     'Live-action realism with neutral indoor lighting.',
     '[Shot 1] A fixed medium shot from the front-left frames <Subject 1> beside the door inside <Subject 2>. Her right hand grips the handle and her left hand holds a book against her chest. At 2 seconds, a bell rings. She turns her head toward the door, maintaining both hand contacts. The door remains closed.',
     'overall_soundscape:',
-    'Quiet indoor room tone and a brief doorbell chime.',
+    'Quiet indoor room tone.',
     'non_diegetic_music:',
     'N/A'
   ].join('\n') },
@@ -117,7 +123,7 @@ const EXAMPLES: Record<DirectorExampleId, DirectorExample> = {
     'integrated_multimodal_description:',
     '[Shot 1] 电影写实。侧前方固定中景，林宁站在关闭的门旁。右手握门把，左手把书贴在胸前。第2秒门铃响一次，她把头转向门口，双手保持原位。门保持关闭。',
     'overall_soundscape:',
-    '室内环境底声，门铃短响一次。',
+    '安静的室内环境底声。',
     'non_diegetic_music:',
     'N/A'
   ].join('\n') },
@@ -135,7 +141,7 @@ const EXAMPLES: Record<DirectorExampleId, DirectorExample> = {
     '电影写实，室内自然光。',
     '[Shot 1] 侧前方固定中景，<Subject 1> 林宁站在<Subject 2>的门旁。右手握门把，左手持书贴在胸前。第2秒门铃响一次，她转头望向门口，双手保持原位。门保持关闭。',
     'overall_soundscape:',
-    '室内环境底声，门铃短响一次。',
+    '安静的室内环境底声。',
     'non_diegetic_music:',
     'N/A'
   ].join('\n') },

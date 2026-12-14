@@ -1,3 +1,4 @@
+import { audioRetainModes } from '../src/videoAudioReferences';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import React from 'react';
@@ -10,7 +11,7 @@ import { formatSafeErrorDiagnostics, getSafeErrorDiagnostics } from '../src/erro
 import { videoProviderErrorDiagnostics, videoTaskDiagnosticEntries, videoTaskErrorOptions } from '../src/videoTaskErrorDiagnostics';
 import { TaskErrorDetails, type TaskErrorDetailsProps } from '../src/components/TaskErrorDetails';
 import { frozenVideoReferenceAsset } from '../src/videoProvenance';
-import { formatVideoElapsed, videoExecutionElapsedMs } from '../src/videoDirectorDraft';
+import { formatVideoElapsed, videoExecutionElapsedMs, videoPromptFormatLabel } from '../src/videoDirectorDraft';
 import { videoTailTaskPresentation } from '../src/videoTailReference';
 import { canRecoverRunningHubResult, runningHubRemoteSucceeded } from '../src/videoResultRecovery';
 import { canRecoverComfyPreviewResult } from '../src/comfyuiVideo';
@@ -23,16 +24,16 @@ import { createVideoRuntimeStore } from '../src/videoRuntimeStore';
 const source = readFileSync(new URL('../src/components/VideoDirectorView.tsx', import.meta.url), 'utf8');
 const parsed = ts.createSourceFile('VideoDirectorView.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declarations = parsed.statements.filter((node) => (
-  ts.isFunctionDeclaration(node) && node.name?.text === 'VideoTaskCard'
+  ts.isFunctionDeclaration(node) && (node.name?.text === 'VideoTaskCard' || node.name?.text === 'videoTaskReuseAvailable')
   || ts.isVariableStatement(node) && node.declarationList.declarations.some((entry) =>
     ['imageRoles', 'imageRoleLabel', 'stageLabels'].includes(entry.name.getText(parsed)))
 ));
-assert.equal(declarations.length, 4, 'the actual task card and its display constants must remain covered');
+assert.equal(declarations.length, 5, 'the actual task card and its display constants must remain covered');
 const compiled = ts.transpileModule(declarations.map((node) => node.getText(parsed).replace(/^export\s+/u, '')).join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None, jsx: ts.JsxEmit.React },
 }).outputText;
 const dependencies = {
-  React,
+  React, videoPromptFormatLabel, audioRetainModes,
   useState: <T,>(initial: T | (() => T)) => [typeof initial === 'function' ? (initial as () => T)() : initial, () => {}],
   useEffect: () => {},
   useVideoTaskRuntime: (taskId: string, store?: VideoTaskCardProps['runtimeStore'], fallback?: VideoTaskCardProps['runtime']) => store ? store.getTaskSnapshot(taskId) : fallback,

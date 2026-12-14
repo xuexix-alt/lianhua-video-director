@@ -1,3 +1,4 @@
+import { isJzlMapping } from './jzlVideoEditor';
 import { importComfyVideoWorkflow, normalizeComfyVideoWorkflowJson, parseComfyVideoWorkflow } from './comfyuiVideo';
 import { assertNoEmbeddedVideoCredentials } from './videoGenerationApi';
 import type { ComfyVideoConfig, ComfyVideoInputBinding, ComfyVideoWorkflowPreset } from './videoGenerationTypes';
@@ -129,8 +130,9 @@ export const inspectVideoWorkflowWarnings = (workflow: ComfyVideoWorkflowPreset)
       destinations.add(destination);
     } catch (cause) { warnings.push(`${label}：${cause instanceof Error ? cause.message : '无效映射。'}`); }
   };
-  const dynamic=(binding:ComfyVideoInputBinding,kind:string,index:number)=>workflow.mapping.easyH3Media?.nodeId===binding.nodeId
-    &&binding.inputName===kind+'_'+(index+1);
+  const dynamic=(binding:ComfyVideoInputBinding,kind:string,index:number)=>isJzlMapping(workflow.mapping)
+    ? binding.nodeId===workflow.mapping.videos?.[0].nodeId && binding.inputName==='jzl_'+kind+'_'+(index+1)
+    : workflow.mapping.easyH3Media?.nodeId===binding.nodeId && binding.inputName===kind+'_'+(index+1);
   workflow.mapping.images.forEach((binding, index) => !dynamic(binding,'image',index)&&check(binding, `可选图片槽 ${index + 1}`));
   workflow.mapping.videos?.forEach((binding, index) => !dynamic(binding,'video',index)&&check(binding, '视频槽 '+(index+1)));
   Object.entries(workflow.mapping.parameters || {}).forEach(([name, binding]) => check(binding, `可选参数 ${name}`));

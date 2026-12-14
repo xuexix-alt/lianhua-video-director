@@ -112,8 +112,14 @@ try {
     },
     cancelWorkbenchJob: async (jobId) => service.cancel(jobId, 123),
   };
-  engine = new VideoGenerationEngine({ getState: () => state, setState: (updater) => { state = updater(state); }, desktop,
-    onRuntime: () => {}, pollIntervalMs: 15, persistState: async () => atomicWriteFile(projectFile, JSON.stringify(state)) });
+  // The app autosaves project changes independently of the engine journal.
+  // Exercise the fast-autosave case here. videoGenerationTailBatch covers a stalled save.
+  const saveProject = () => atomicWriteFile(projectFile, JSON.stringify(state));
+  engine = new VideoGenerationEngine({ getState: () => state, setState: (updater) => {
+    state = updater(state);
+    saveProject();
+  }, desktop,
+    onRuntime: () => {}, pollIntervalMs: 15, persistState: async () => saveProject() });
   const input: VideoBatchStartInput = { projectId: ownerId, label: '真实三段尾帧链', concurrency: 3, items: [1, 2, 3].map((number) => ({
     itemKey: `segment-${number}:en`, draft: { name: `第${number}段`, prompt: `Segment ${number}, continue the same action`, backend: 'api', parameters: {},
       source: { storyboardId: `board-${number}`, sequencePlanId: 'chain-plan', segmentId: `segment-${number}`, segmentIndex: number, language: 'en' },

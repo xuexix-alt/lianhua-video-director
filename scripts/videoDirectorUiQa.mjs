@@ -46,6 +46,8 @@ const run = async () => {
   context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   page = await context.newPage();
   page.setDefaultTimeout(15_000);
+  await page.route(url=>url.origin===new URL(baseUrl).origin && ['/v1/models','/openapi.json','/v1/openapi.json','/docs/video-api/openapi.json'].includes(url.pathname),
+    route=>route.fulfill({json:{data:[{id:'qa-local-video'}],paths:{}}}));
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(({ origin }) => {
@@ -73,7 +75,8 @@ const run = async () => {
     window.lianhuaDesktop = {
       videoRequest: async (request) => {
         if (!request.url.startsWith(origin)) throw new Error('QA rejected a non-local video endpoint');
-        if (Object.hasOwn(request, 'timeoutMs') || Object.hasOwn(request, 'timeout')) throw new Error('Video request unexpectedly added a timeout');
+        const statusQuery = request.url === origin + '/qa-video/qa-video-1' && (request.method || 'GET') === 'GET';
+        if (Object.hasOwn(request, 'timeout') || (statusQuery ? request.timeoutMs !== 20000 : Object.hasOwn(request, 'timeoutMs'))) throw new Error('Unexpected video timeout policy');
         window.__videoQa.requests.push({ url: request.url, method: request.method || 'GET', body: request.body });
         if (request.url.includes('/qa-comfy/history/')) return json({});
         if (request.url.endsWith('/qa-comfy/queue')) return json({ queue_running: [], queue_pending: [[1, 'qa-comfy-pending']] });
@@ -113,7 +116,7 @@ const run = async () => {
       return { id, name: id === 'qa-character' ? '测试人物图' : '测试构图图', type: id === 'qa-character' ? 'character' : 'reference', role, referenceRole: role, mediaType: 'image', dataUrl: canvas.toDataURL('image/png'), width: 128, height: 96, source: 'upload', tags: ['隔离UI测试'], createdAt: now, updatedAt: now };
     };
     const scene = { id: 'qa-scene', title: '门口对白', content: '林澜：“别走，我有话要说。”韩竹：“我会等你。”', summary: '门口对白', characterIds: [], propIds: [], storyboardIds: ['qa-board-2', 'qa-board-3'], createdAt: now, updatedAt: now };
-    const board = { id: 'qa-board-2', sceneId: scene.id, sourceStoryTitle: '测试长剧情', workflow: 'drama', inputMode: 'text_reference', durationSec: 6, durationPreset: 'custom', shotMode: 'exact', shotCount: 1, pace: 'standard', aspectRatio: '16:9', resolution: '1080p', audioMode: 'stereo', stylePresetId: state.settings.defaultStylePresetId, ruleSetId: state.settings.defaultRuleSetId, converterPresetId: 'generic-video', targetModelId: 'custom', globalLock: '', globalReferenceAssetIds: ['qa-character'], finalPrompt: zh, englishPrompt: en, officialPromptZh: zh, officialPromptEn: en, shots: [{ id: 'qa-shot', index: 1, startSec: 0, endSec: 6, purpose: '门口对白', subject: '林澜和韩竹', action: '林澜叫住韩竹，韩竹停步', camera: '中景固定', transition: '自然衔接', lighting: '自然光', sound: '第1秒林澜：“别走，我有话要说。”第4秒韩竹：“我会等你。”', result: '两人停步对视', referenceAssetIds: ['qa-character'], prompt: zh, locked: false }], sequencePlanId: 'qa-sequence', segmentId: 'qa-segment-2', segmentIndex: 2, segmentCount: 3, createdAt: now, updatedAt: now };
+    const board = { id: 'qa-board-2', sceneId: scene.id, sourceStoryTitle: '测试长剧情', workflow: 'drama', inputMode: 'text_reference', durationSec: 6, durationPreset: 'custom', shotMode: 'exact', shotCount: 1, pace: 'standard', aspectRatio: '16:9', resolution: '1080p', audioMode: 'stereo', stylePresetId: state.settings.defaultStylePresetId, ruleSetId: state.settings.defaultRuleSetId, converterPresetId: 'generic-video', targetModelId: 'custom', globalLock: '', globalReferenceAssetIds: ['qa-character'], finalPrompt: zh, englishPrompt: en, ordinaryEnglishPrompt: en, ordinaryEnglishPromptSource: zh, shots: [{ id: 'qa-shot', index: 1, startSec: 0, endSec: 6, purpose: '门口对白', subject: '林澜和韩竹', action: '林澜叫住韩竹，韩竹停步', camera: '中景固定', transition: '自然衔接', lighting: '自然光', sound: '第1秒林澜：“别走，我有话要说。”第4秒韩竹：“我会等你。”', result: '两人停步对视', referenceAssetIds: ['qa-character'], prompt: zh, locked: false }], sequencePlanId: 'qa-sequence', segmentId: 'qa-segment-2', segmentIndex: 2, segmentCount: 3, createdAt: now, updatedAt: now };
     const queuedComfyTask = {
       id: 'qa-comfy-pending-task', kind: 'video', storyboardId: board.id, targetId: 'qa-comfy-workflow', status: 'submitted', remoteTaskId: 'qa-comfy-pending', requestBody: { prompt: zh }, createdAt: now - 360_000, updatedAt: now - 1_000,
       videoJob: {
@@ -164,6 +167,7 @@ const run = async () => {
   assert.equal(await referenceCard.getByRole('button', { name: '上移图片 1', exact: true }).count(), 0, 'old card-level reorder control was removed');
   await referenceCard.getByRole('button', { name: '从图片资产库选择', exact: true }).click();
   let imageDialog = page.getByRole('dialog', { name: '从图片资产库选择生成参考图' });
+  await imageDialog.getByRole('tab', { name: '槽位用途' }).click();
   await imageDialog.getByLabel('本段图片槽 1 用途', { exact: true }).waitFor();
   assert.equal(await imageDialog.getByLabel('本段图片槽 2 用途', { exact: true }).inputValue(), 'composition');
   await imageDialog.getByLabel('本段图片槽 2 用途', { exact: true }).selectOption('character');
@@ -173,6 +177,7 @@ const run = async () => {
   assert.match(await referenceCard.innerText(), /人物2（槽2）/u, 'the slot editor purpose is reflected in the selected-slot badge');
   await page.getByRole('button', { name: '从提示词导演台选择', exact: true }).click();
   let dialog = page.getByRole('dialog', { name: '从提示词导演台选择提示词' });
+  await dialog.getByLabel('选择提示词格式').selectOption('ordinary');
   await dialog.getByLabel('描述语言', { exact: true }).selectOption('zh');
   await dialog.locator('.vd-choice').filter({ hasText: '第 2 段' }).click();
   assert.equal(await dialog.locator('.vd-prompt-preview').textContent(), chinese);
@@ -181,6 +186,7 @@ const run = async () => {
   assert.equal(await page.locator('.vd-reference-row').count(), 2, 'existing refs are deduplicated, not bound to a new shot');
   await page.getByRole('button', { name: '从提示词导演台选择', exact: true }).click();
   dialog = page.getByRole('dialog', { name: '从提示词导演台选择提示词' });
+  await dialog.getByLabel('选择提示词格式').selectOption('ordinary');
   await dialog.getByLabel('描述语言', { exact: true }).selectOption('en');
   await dialog.locator('.vd-choice').filter({ hasText: '第 2 段' }).click();
   assert.equal(await dialog.locator('.vd-prompt-preview').textContent(), english);
@@ -259,9 +265,12 @@ const run = async () => {
   await videoCard.getByText('查看本次提示词、图片和参数', { exact: true }).click();
   assert.equal(await videoCard.locator('.asset-video-source pre').first().textContent(), english);
   assert.equal(await videoCard.locator('.asset-video-source-image').count(), 2);
+  await videoCard.getByText('查看本次提示词、图片和参数', { exact: true }).click();
+  await videoCard.getByText('详细信息',{exact:true}).click();
   assert.ok(await videoCard.getByText('192 × 108', { exact: true }).isVisible());
   await page.screenshot({ path: path.join(outputDirectory, 'video-library-result-1280x800.png'), fullPage: false }); screenshots.push('video-library-result-1280x800.png');
   stages.push('task hidden from video director, uniquely visible with 37% progress in generation tasks, background completion, single download, playable video and provenance verified');
+  await videoCard.getByText('详细信息',{exact:true}).click();
   await videoCard.getByRole('button', { name: '载入相同设置再次生成', exact: true }).click();
   await page.locator('.video-director-view').waitFor();
   assert.equal(await page.getByLabel('本次生成使用的完整提示词', { exact: true }).inputValue(), english);
