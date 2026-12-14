@@ -1714,7 +1714,7 @@ export class VideoGenerationEngine {
     if (draft.source?.promptFormat) draft.source = { ...draft.source, promptFingerprint: sourceContentHash(draft.prompt) };
     if (draft.backend === 'comfyui') {
       assertNoEmbeddedVideoCredentials(parseComfyVideoWorkflow(workflow!.workflowJson), `批量第 ${index + 1} 项 ComfyUI 工作流`);
-      bindComfyVideoWorkflow(workflow!, validationDraft.prompt, validationImages, validationDraft.parameters, validationDraft.references);
+      bindComfyVideoWorkflow(workflow!, validationDraft.prompt, validationImages, validationDraft.parameters, validationDraft.references, [], undefined, [], undefined, true);
       // Slot roles configured by a workflow describe the physical input, but
       // image roles are selected per segment.  A mismatch is surfaced by the
       // director UI as a warning only; it must not block a valid upload or
@@ -2176,7 +2176,7 @@ export class VideoGenerationEngine {
       assertNoEmbeddedVideoCredentials(template, '视频 API 模板');
     }
     if (draft.backend === 'comfyui') assertNoEmbeddedVideoCredentials(parseComfyVideoWorkflow(workflow!.workflowJson), 'ComfyUI 视频工作流');
-    if (draft.backend === 'comfyui') bindComfyVideoWorkflow(workflow!, draft.prompt, assets.map((asset) => asset.fileName || asset.name), draft.parameters, draft.references);
+    if (draft.backend === 'comfyui') bindComfyVideoWorkflow(workflow!, draft.prompt, assets.map((asset) => asset.fileName || asset.name), draft.parameters, draft.references, [], undefined, [], undefined, true);
     if (draft.backend === 'api') {
       const body = buildVideoApiBody(config!, draft, assets.map((_, index) => `image-validation-${index}`), audioAssets.map((_, index) => `audio-validation-${index}.wav`));
       assertOfficialH3Submission(body, draft, project);
