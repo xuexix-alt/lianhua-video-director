@@ -1,10 +1,10 @@
 import {buildDirectorContext} from './superDirector';
 import {buildDirectorInstruction} from './directorInstructions';
 import {renderH3DeliverySections} from './h3DeliverySections';
-import {telaPlan,telaWindows,type TelaForm} from './telaPlan';
+import {boundaryKey,telaPlan,telaWindows,type TelaForm} from './telaPlan';
 import type {Storyboard,TextApiConfig} from './types';
 
-export type Cut={source:string;label:string;seconds:number;text:string;carry:string;endState?:string;reset?:boolean;locked?:boolean;
+export type Cut={source:string;label:string;seconds:number;text:string;carry:string;windowStates?:Record<string,string>;endState?:string;reset?:boolean;locked?:boolean;
   references?:string[];pictures?:number[];origin?:{start:number;end:number;block:number};fields?:Record<string,string>};
 export type Brief={cuts:Cut[];reference:string;local:string;direction:string;anchors:string;images?:string[];imports?:{name:string;raw:string}[];superDirector?:boolean};
 export type DirectorEvent={kind:'skill'|'tool'|'model'|'review'|'cancelled'|'failed';message:string};
@@ -58,7 +58,9 @@ export function timeline(cuts:Cut[],width:number,overlap=39){
     const shots=ranges.flatMap((r,i)=>r.start<w.endExclusive&&r.end>w.firstNew?[i]:[]);
     const first=shots[0];
     const continuing=first!==undefined&&ranges[first].start<w.firstNew;
-    return {shots,continuing,plannedState:continuing?cuts[first].carry:first>0&&!cuts[first].reset?cuts[first-1].endState||cuts[first-1].carry:'',
+    const key=continuing?boundaryKey(cuts[first].source,first,ranges[first],width,overlap,w.firstNew):undefined;
+    const override=key?cuts[first].windowStates?.[key]?.trim():'';
+    return {shots,continuing,boundaryKey:key,plannedState:continuing?override||cuts[first].carry:first>0&&!cuts[first].reset?cuts[first-1].endState||cuts[first-1].carry:'',
       elapsedFrames:continuing?w.firstNew-ranges[first].start:0,
       remainingFrames:continuing?ranges[first].end-w.firstNew:0,
       reset:first!==undefined&&!continuing&&!!cuts[first].reset};
@@ -84,7 +86,9 @@ export function compileDirector(brief:Brief,form:TelaForm){
     nonDiegeticMusic:form.audio==='none'?'':combined('non_diegetic_music')},
     {mode:full?'full-reference':'integrated',language:'en',audioMode:form.audio});
   const imported=cuts.some(c=>c.fields)?{anchors:anchors.trim(),master:prompt,fields:cuts.map(c=>c.fields)}:undefined;
-  const director={imported,ranges:ranges.map((r,i)=>({...r,label:cuts[i].label,reset:!!cuts[i].reset})),local:local.trim(),carries:cuts.map(c=>c.carry.trim()),ends:cuts.map(c=>c.endState?.trim()||""),sources:cuts.map(c=>c.source)};
+  const director={imported,
+    ...(cuts.some(c=>c.windowStates)?{windowStates:cuts.map(c=>c.windowStates||{})}:{}),
+    ranges:ranges.map((r,i)=>({...r,label:cuts[i].label,reset:!!cuts[i].reset})),local:local.trim(),carries:cuts.map(c=>c.carry.trim()),ends:cuts.map(c=>c.endState?.trim()||""),sources:cuts.map(c=>c.source)};
   if([prompt,director.local,...director.carries,...director.ends].some(s=>s.includes('||')))throw Error('词条或镜头中包含 Tela 分窗符 ||，请先编辑该段文字。');
   const patch={prompt,seconds,director,window:form.window,images:form.images};
   return {patch,plan:telaPlan({...form,...patch}),cuts,ledger};

@@ -4231,6 +4231,7 @@ export const requestShotRecommendation = async (
     /** Explicit delivery format; absent or Seedance never enables H3 directing. */
     targetPromptFormat?: 'h3' | 'seedance' | 'wan3' | 'happywan';
     superDirectorEnabled?: boolean;
+    fiveStagePlanning?: boolean;
     /** Actual selected connection facts, never extra planning authority. */
     executionContext?: VideoPromptExecutionContext;
     sceneStaging?: readonly SceneStaging[];
@@ -4310,6 +4311,7 @@ export const requestShotRecommendation = async (
     requiredShotCount: params.requiredShotCount,
     hasReferences: params.referenceContext ? true : undefined,
     superDirectorEnabled: params.superDirectorEnabled,
+    fiveStagePlanning: params.fiveStagePlanning,
   }, (context) => { traceTechniqueIds = context.techniqueIds; });
   const superDirectorCameraContext = superDirectorRules ? await buildHostCameraPlanningContext({
     cameraTerms: params.cameraTerms,

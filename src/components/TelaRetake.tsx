@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import type {TelaJob,Retake} from '../telaPlan';
+import {directorCarry,type TelaJob,type Retake} from '../telaPlan';
 import {renderH3DeliverySections} from '../h3DeliverySections';
 
 export default function TelaRetake({job,submit,busy}:{job:TelaJob;submit:(request:Retake)=>Promise<void>;busy:boolean}){
@@ -45,7 +45,7 @@ export default function TelaRetake({job,submit,busy}:{job:TelaJob;submit:(reques
         const video=event.currentTarget.closest('article')?.querySelector('video');
         if(video){video.pause();video.currentTime=(n+.25)/24;}
       }}>{i?'查看尾帧':'查看首帧'}</button>)}</div>
-      {active>=0&&<small>计划状态 · 镜 {active+1}　{job.form.director?.carries[active]||'未填写'}</small>}
+      {active>=0&&<small>计划状态 · 镜 {active+1}　{directorCarry(job.form,active,start)||'未填写'}</small>}
       <label>成片观察 · 按区间记在本机<input value={observation} placeholder="实际站位、左右手、动作偏差…" onChange={e=>change({observation:e.target.value})}/></label>
       {job.review?.note&&<small>本版验收意见 · {job.review.note}</small>}
       <label>新的过渡动作<textarea placeholder="描述从第一帧到最后一帧的动作与运镜" value={text} onChange={e=>change({text:e.target.value})}/></label>

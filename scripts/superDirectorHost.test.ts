@@ -47,11 +47,11 @@ Object.defineProperty(globalThis, 'window', { configurable: true, value: { lianh
   },
 } } });
 try {
-  async function capture(targetPromptFormat?: 'h3' | 'seedance', superDirectorEnabled?: boolean, extraRequirement = '摄影指令：/TOPDOWN /GROUNDLEVEL') {
+  async function capture(targetPromptFormat?: 'h3' | 'seedance', superDirectorEnabled?: boolean, extraRequirement = '摄影指令：/TOPDOWN /GROUNDLEVEL', fiveStagePlanning = false) {
     requests = [];
     const result = await requestShotRecommendation(config, {
       durationSec: 5, requiredShotCount: 1, workflow: 'drama', pace: 'standard', story,
-      extraRequirement, targetPromptFormat, superDirectorEnabled,
+      extraRequirement, targetPromptFormat, superDirectorEnabled, fiveStagePlanning,
     }, { reviewWithAi: true });
     assert.equal(requests.length, 2);
     assert.equal(result.shots[0].dialogue, shot.dialogue);
@@ -68,6 +68,13 @@ try {
     assert.equal(system.includes(SUPER_DIRECTOR_REVIEW_RULE), index === 1);
     assert.deepEqual(messages.find(m => m.role === 'user'), baseline[index].find(m => m.role === 'user'));
   }
+  const five = await capture('h3', true, undefined, true);
+  assert.equal(five.length, enabled.length);
+  assert.equal(JSON.stringify(five[0]).split('吃猪侠五项规划').length,2);
+  assert.deepEqual(five[1],enabled[1]);
+  assert.doesNotMatch(JSON.stringify(enabled),/吃猪侠五项规划/);
+  assert.deepEqual(await capture('seedance',true,undefined,true),baseline);
+  assert.deepEqual(await capture('h3',false,undefined,true),baseline);
   const explicit = '摄影指令：/MS /STATIC';
   const explicitOff = await capture('h3', false, explicit);
   assert.deepEqual(await capture('seedance', true, explicit), explicitOff);

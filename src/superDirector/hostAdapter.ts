@@ -19,7 +19,18 @@ export interface HostDirectorPlanningInput {
   hasReferences?: boolean;
   /** Explicit independent opt-in; existing presets remain compatible. */
   superDirectorEnabled?: boolean;
+  fiveStagePlanning?: boolean;
 }
+
+// Adapted from Chizhuxia v1.3.6. Timing authority and all schemas remain with the host.
+export const FIVE_STAGE_PLANNING_RULE = [
+  '【吃猪侠五项规划 · 仅本次新分镜】以下判断在内部完成，沿用本次授权和原字段。',
+  '剧情拆解：从当前采用稿找出每次局面变化的起因、行动、结果和观众得知的时机。保留人物知情范围与原文揭示顺序。',
+  '分镜设计：每镜一个主要观看重点，可包含多次相关行为。关键瞬间检查景别、遮挡、焦点和停留时间。接触双方须看清时让它们同框，优先在原镜内调构图。',
+  '时长分配：先容纳整句、交接与互斥动作，再安排切点。缩减重复铺垫和装饰，保留原稿行动、次数和必要反应。时长不足按当前任务反馈。',
+  '多人对白：按每次实际发话绑定原词、说话人、听者、画内外和镜内时窗。听者反应可同时发生。真实重复分别保留，已有跨切续句跟随原声源，不重起。',
+  '动作与环境：承接前一动作的惯性，写清支撑、接触与运动方向。有依据的近处变化与触发动作同拍，远处反馈按传播路径展开。镜尾只记录已经到达的状态，下镜沿用手、物和动作进度。',
+].join('\n');
 
 export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput, onSelected?: (context: ReturnType<typeof buildDirectorContext>) => void): string {
   if (input.targetPromptFormat !== 'h3') return '';
@@ -41,6 +52,7 @@ export function buildHostDirectorPlanningRules(input: HostDirectorPlanningInput,
         ? '音乐影像：优先沿已知音乐时间轴和情绪递进设计，音乐资料缺失时不猜节拍或编造歌词。'
         : '智能分镜：比较至少两种可能的观察安排，选择叙事信息与画面表现兼顾且足够简单的方案；只交付采用稿，不输出备选过程。';
   return ['【超级导演：仅供本次新分镜规划】', taskRule, context.ruleText, cameraPlanningRules(task), DIRECTOR_CONTINUITY_PLANNING_RULE,
+    ...(input.fiveStagePlanning ? [FIVE_STAGE_PLANNING_RULE] : []),
     '技法是条件性参考，不是镜头清单；不改变已确定的剧情、镜数、时长、身份、对白、资产或输出字段。'].join('\n');
 }
 

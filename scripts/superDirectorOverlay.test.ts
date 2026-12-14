@@ -1,4 +1,4 @@
-import { SUPER_DIRECTOR_OVERLAY_MARKER, readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from '../src/superDirector/overlaySettings';
+import { planningOverlayOptions, SUPER_DIRECTOR_OVERLAY_MARKER, readSuperDirectorOverlayFingerprint, readSuperDirectorOverlayTuple, restoreSuperDirectorOverlayDraft, superDirectorOverlayForPlanning, superDirectorOverlaySuffix } from '../src/superDirector/overlaySettings';
 let checks=0;
 function eq(a:unknown,b:unknown,label:string){checks++;if(!Object.is(a,b))throw Error(label+': '+JSON.stringify(a)+' != '+JSON.stringify(b));}
 const legacy=Array.from({length:27},(_,i)=>'legacy-'+i);
@@ -32,4 +32,10 @@ for (const scope of [{kind:'single',enabled:true},{kind:'master',fingerprint:ena
 const chapterA={superDirectorOverlay:true};const chapterB={superDirectorOverlay:false};
 eq(restoreSuperDirectorOverlayDraft(chapterA.superDirectorOverlay,false),true,'chapter A');
 eq(restoreSuperDirectorOverlayDraft(chapterB.superDirectorOverlay,true),false,'chapter B no leak');
+const five=JSON.stringify([...legacy,...superDirectorOverlaySuffix('h3',true,true)]);
+eq(planningOverlayOptions('h3',{kind:'single',enabled:true},true).fiveStagePlanning,true,'single five');
+eq(planningOverlayOptions('h3',{kind:'segment',fingerprint:enabled},true).fiveStagePlanning,undefined,'old approval');
+eq(planningOverlayOptions('h3',{kind:'master',fingerprint:five},false).fiveStagePlanning,true,'frozen five');
+eq(planningOverlayOptions('h3',{kind:'segment',fingerprint:five},false).fiveStagePlanning,true,'segment five');
+eq(planningOverlayOptions('wan3',{kind:'segment',fingerprint:five},true).fiveStagePlanning,undefined,'H3 only');
 console.log('V0.4 overlay focused checks passed: '+checks);

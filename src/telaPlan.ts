@@ -2,7 +2,7 @@ import {renderH3DeliverySections} from './h3DeliverySections';
 export type TelaMode = 'image' | 'ref' | 'frame';
 export type TelaSpeed = 'normal' | 'pika' | 'turbo';
 export interface TelaForm {
-  director?:{imported?:{anchors:string;master:string;fields:(Record<string,string>|undefined)[]};local:string;carries:string[];ends?:string[];sources:string[];ranges?:{start:number;end:number;label:string;reset:boolean}[]};
+  director?:{windowStates?:Record<string,string>[];imported?:{anchors:string;master:string;fields:(Record<string,string>|undefined)[]};local:string;carries:string[];ends?:string[];sources:string[];ranges?:{start:number;end:number;label:string;reset:boolean}[]};
   mode:TelaMode; prompt:string; size:string; seconds:number; window:number; blend:'auto'|'pin'|'average'|'warmup';
   overlap?:number;rope?:'local'|'global';steps?:number;cfg?:number;sampler?:string;shift?:string;
   swap?:{uses:string[];blur:number;fix:boolean;denoise:number;skipMulti:boolean};
@@ -52,6 +52,18 @@ export interface TelaBridge {
   cancel:(id:string)=>Promise<void>;
 }
 export const telaDefaults = ():TelaForm=>({mode:'ref',prompt:'',size:'768x448',seconds:6,window:141,blend:'auto',speed:'normal',budget:'8gb',seed:-1,images:[],clip:'',audio:'none',checkpoint:'',encoder:'',strength:1,spark:true});
+
+// A boundary note belongs to one edit and one window layout, never the AI request.
+export function boundaryKey(source:string, index:number, range:{start:number;end:number}, width:number, overlap:number|undefined, frame:number){
+  return JSON.stringify([source,index,range.start,range.end,width,overlap??39,frame]);
+}
+
+export function directorCarry(form:TelaForm,index:number,frame:number){
+  const d=form.director,range=d?.ranges?.[index];
+  if(!d || !range)return d?.carries[index]||'';
+  const key=boundaryKey(d.sources[index],index,range,form.window,form.overlap,frame);
+  return d.windowStates?.[index]?.[key]?.trim() || d.carries[index] || '';
+}
 
 export function telaWindows(seconds:number,width:number,overlap=39) {
   const target=Math.max(0.1,Math.min(3600,Number(seconds)||1));
@@ -119,7 +131,7 @@ function planWindows(form:TelaForm) {
     if(director){
       windows.forEach((w,k)=>{
         const start=Math.round(time*24);
-        if(k&&start<w.firstNew)carry[k]=director.carries[i]||'';
+        if(k&&start<w.firstNew)carry[k]=directorCarry(form,i,w.firstNew);
         if(k&&start===w.firstNew){
           reset[k]=!!director.ranges?.[i]?.reset;
           carry[k]=reset[k]?'':director.ends?.[i-1]||director.carries[i-1]||'';

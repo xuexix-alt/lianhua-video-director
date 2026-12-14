@@ -142,6 +142,20 @@ export default function LongDirector({project,form:base,config,apply,close}:Prop
   }
   const alternative=result&&tailOption(result.patch.seconds,result.patch.window,form.overlap);
   const replan=(width:number)=>result&&preview(compileDirector({...active,cuts:result.cuts},{...form,window:width}));
+  function editBoundary(index:number,key:string,value:string){
+    if(!result)return;
+    // Preserve the original editable draft separately from the reviewed AI text.
+    const update=(items:Cut[])=>items.map((cut,i)=>{
+      if(i!==index)return cut;
+      const windowStates={...cut.windowStates};
+      if(value.trim())windowStates[key]=value.replace(/\|\|/g,' ');
+      else delete windowStates[key];
+      return {...cut,windowStates};
+    });
+    const next=compileDirector({...active,cuts:update(result.cuts)},{...form,window:result.patch.window});
+    set(prev=>({...prev,cuts:update(prev.cuts)}));
+    preview(next);
+  }
   let outgoing='';
   try{outgoing=modelInput(active,form.window,form.overlap);}catch{/* show actionable message on run */}
   return <dialog ref={dialog} className="ld" aria-label="分镜合成长视频" onCancel={e=>{e.preventDefault();if(!busy)close();}}>
@@ -234,6 +248,12 @@ export default function LongDirector({project,form:base,config,apply,close}:Prop
             <summary>窗 {i+1}　{w.from.toFixed(2)}–{w.to.toFixed(2)} 秒</summary>
             <small>镜 {result.ledger[i].shots.map(n=>n+1).join('、')} · 新增 {w.endExclusive-w.firstNew} 帧 · 重叠 {w.overlap} 帧{w.to-w.from<1?' · 新增不足 1 秒，建议核对尾窗':''}</small>
             {result.ledger[i].continuing&&<small>计划承接 · 本镜已进行 {(result.ledger[i].elapsedFrames/24).toFixed(2)} 秒，剩余 {(result.ledger[i].remainingFrames/24).toFixed(2)} 秒　{result.ledger[i].plannedState||'未填写姿态，沿用上一窗动作'}</small>}
+            {result.ledger[i].boundaryKey&&<label>此窗接续状态 · 镜 {result.ledger[i].shots[0]+1} · 第 {w.firstNew} 帧
+              <input disabled={busy} placeholder="留空沿用本镜状态，只写画面和动作进度"
+                value={result.cuts[result.ledger[i].shots[0]].windowStates?.[result.ledger[i].boundaryKey!]??''}
+                onChange={e=>editBoundary(result.ledger[i].shots[0],result.ledger[i].boundaryKey!,e.target.value)}/>
+              <small>仅用于当前镜头位置和窗宽，随预览写入 Tela。不会发给改写模型。</small>
+            </label>}
             {!result.ledger[i].continuing&&result.ledger[i].plannedState&&<small>承接上一镜末态 · {result.ledger[i].plannedState}</small>}
             {result.ledger[i].reset&&<small>新场景开始</small>}
             <pre>{result.plan.parts[i]}</pre></details>)}

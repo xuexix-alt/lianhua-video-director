@@ -29,16 +29,23 @@ try {
       if (mobile) await page.getByRole('button', { name: '更多设置', exact: true }).click();
       const toggle = page.getByRole('checkbox', { name: /叠加 H3 超级导演/ });
       assert.equal(await toggle.isChecked(), false);
+      const five = page.getByRole('checkbox', {name:'吃猪侠五项规划'});
+      assert.equal(await five.count(),0);
       await toggle.check();
+      assert.equal(await five.isChecked(),false);
+      await five.check();
       assert.equal(await toggle.isChecked(), true);
       if (!mobile) {
         await page.getByRole('button', { name: 'Seedance', exact: true }).click();
         assert.equal(await toggle.isDisabled(), true);
+        assert.equal(await five.count(),0);
         assert.equal(await toggle.isChecked(), false);
         await page.getByRole('button', { name: 'MiniMax H3', exact: true }).click();
         assert.equal(await toggle.isChecked(), true);
       }
+      assert.equal(await five.isChecked(),true);
       await toggle.uncheck();
+      assert.equal(await five.count(),0);
       assert.equal(await toggle.isChecked(), false);
       assert.deepEqual(errors, []);
       assert.deepEqual(cameraRequests, []);

@@ -75,7 +75,12 @@ try{
  await page.getByText('待确认',{exact:false}).waitFor();
  assert.equal(await page.locator('.ld-preview > details:not(.ld-chat)').count(),4);
  if(process.argv[2])await page.screenshot({path:process.argv[2]});
+ const windowTwo=page.locator('.ld-preview > details:not(.ld-chat)').nth(1);
+ await windowTwo.locator('summary').click();
+ await windowTwo.getByRole('textbox',{name:/此窗接续状态/}).fill('The bow passes the leaf.');
+ assert.match(await windowTwo.locator('pre').innerText(),/The bow passes the leaf/);
  await click('采用建议窗宽');
+ assert.doesNotMatch(await windowTwo.locator('pre').textContent(),/The bow passes the leaf/);
  await page.getByText('恢复原窗宽 · 141 帧').waitFor();
  await click('确认写入 Tela');
  assert.equal(await page.evaluate(()=>window.payload),undefined);

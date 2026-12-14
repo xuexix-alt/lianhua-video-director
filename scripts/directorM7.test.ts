@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compileDirector,timeline} from '../src/directorRuntime';
-import {telaDefaults,type RenderPlan} from '../src/telaPlan';
+import {compileDirector,timeline,modelInput} from '../src/directorRuntime';
+import {telaDefaults,telaPlan,type RenderPlan} from '../src/telaPlan';
 import {reviewTelaContinuity} from '../src/telaPreflight';
 import {detect} from '../src/promptPreset/runtime';
 import {generateModelPromptChinese} from '../src/modelPromptOutput';
@@ -50,4 +50,22 @@ for(const targetId of ['wan3','happywan','seedance'] as const)test(targetId+' wr
   if(targetId==='seedance')await generateOfficialSeedancePrompt({input:{...input,targetId:'seedance-2.5'},request});
   else await generateModelPromptChinese({input:{...input,targetId},request});
   assert.equal(calls,1);
+});
+
+test('window-specific states stay local and match only the edited boundary',()=>{
+  const long={...cuts[0],seconds:15};
+  const {ledger}=timeline([long],141);
+  const windowStates={[ledger[1].boundaryKey!]:'reaching out',[ledger[2].boundaryKey!]:'holding steady'};
+  const shot={...long,windowStates};
+  const input={...brief,cuts:[shot]};
+  const result=compileDirector(input,form);
+  assert.deepEqual(result.ledger.map(r=>r.plannedState),['','reaching out','holding steady','lifting']);
+  assert.match(result.plan.parts[1],/reaching out/);
+  assert.match(result.plan.parts[2],/holding steady/);
+  assert.doesNotMatch(result.plan.parts[3],/holding steady/);
+  assert.doesNotMatch(modelInput(input,141),/reaching out|holding steady/);
+  assert.doesNotMatch(telaPlan({...form,...result.patch,window:124}).parts.join(''),/reaching out|holding steady/);
+  for(const changed of [{source:'other'},{seconds:14}]){
+    assert.equal(timeline([{...shot,...changed}],141).ledger[1].plannedState,'lifting');
+  }
 });
