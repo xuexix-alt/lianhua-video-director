@@ -89,7 +89,7 @@ export function jzlManagerSettings(raw:unknown, options:{skill:JzlSkillId;audio:
   if(!Number.isFinite(options.megapixels)||options.megapixels<=0||options.megapixels>4)throw Error('像素量必须大于 0 且不超过 4MP');
   const base=object(raw), gp=object(base.gen_params||{}), pc=object(base.prompt_cfg||{});
   return JSON.stringify({...base,_schema:3,auto_save:true,gen_params:{...gp,segment:'固定'+options.window+'秒',aspect_ratio:'跟随源片（推荐）',megapixels:options.megapixels,audio_mode:options.audio},
-    prompt_cfg:{...pc,use_llm:options.builtin,source:options.builtin?'内置skill':'界面输入',builtin:jzlSkill(options.skill).file}});
+    prompt_cfg:{...pc,use_llm:options.builtin,source:options.builtin?'内置skill':'界面输入',builtin:jzlSkill(options.skill).file,llm_backend:'本地模型 [local]',api:{}}});
 }
 /** Uploaded names are receipts, never client filesystem paths. Clear demo media and compact references explicitly. */
 export function bindJzlEdit(nodes:Graph, prompt:string, images:string[], videos:string[], audios:string[], parameters:Record<string,unknown>, preflight=false) {
@@ -100,6 +100,16 @@ export function bindJzlEdit(nodes:Graph, prompt:string, images:string[], videos:
   for(const key of Object.keys(parameters))if(!['manager_settings','image_desc'].includes(key)&&parameters[key]!=null&&parameters[key]!=='')throw Error('JZL 未支持参数：'+key);
   const manager=object(parameters.manager_settings??edit.manager_settings), gp=object(manager.gen_params||{});
   const mode=gp.audio_mode||'使用原声';
+  const pc=object(manager.prompt_cfg||{});
+  if(pc.source==='内置skill'&&pc.use_llm){
+    const selected=JZL_SKILLS.find(s=>jzlSkill(s[0]).file===pc.builtin);
+    if(!selected)throw Error('未知内置 JZL Skill');
+    if(images.length<selected[4])throw Error('所选 JZL Skill 缺少参考图片');
+    if(['23','24'].includes(selected[0])&&mode!=='参考音频')throw Error('口播/唱歌专项需要参考音频');
+  } else {
+    const errors=validateJzlPrompt(prompt,images.length,mode);
+    if(errors.length)throw Error('JZL 提示词校验失败：'+errors.join('；'));
+  }
   if(!['使用原声','参考音频','模型生成'].includes(mode))throw Error('无效的 JZL 音频模式');
   if(!preflight&&(mode==='参考音频'?audios.length!==1:audios.length!==0))throw Error('参考音频与声音模式不匹配');
   const safePath=(name:string)=>{const p=name.replace(/\\/g,'/');if(!p||p.startsWith('/')||/^[A-Za-z]:/.test(p)||p.split('/').includes('..'))throw Error('非法上传回执路径');return p;};
@@ -109,7 +119,8 @@ export function bindJzlEdit(nodes:Graph, prompt:string, images:string[], videos:
   edit.video_desc=prompt;
   edit.image_desc=String(parameters.image_desc??'');
   edit.manager_settings=JSON.stringify(manager);
-  // Keep only the merged output; do not publish temporary segments as separate task results.
-  nodes[d.outputId].inputs.merge=true;nodes[d.outputId].inputs.keep_segments=false;
+  // The merge node advertises segment previews even after deletion. Keep files for recovery;
+  // the host result resolver selects the merged output, not the first segment.
+  nodes[d.outputId].inputs.merge=true;nodes[d.outputId].inputs.keep_segments=true;
   return nodes;
 }
