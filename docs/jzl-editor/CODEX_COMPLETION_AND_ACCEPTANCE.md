@@ -3,9 +3,9 @@
 > 任务性质：已有实现的工程审计、补全、修复、回归测试和端到端验收。  
 > 目标不是重新设计一套编辑器，而是把当前分支上的初版接入真正做成可运行、可维护、可验证的功能。  
 > 执行人：Codex。  
-> 仓库：\`xuexix-alt/lianhua-video-director\`  
-> 工作分支：\`feature/h3-jzl-video-editor\`  
-> 当前审计基线：\`a8827a65ecba5c304922bdb874f8cccf75398559\`（开始工作前请重新确认分支 HEAD）。
+> 仓库：`xuexix-alt/lianhua-video-director`  
+> 工作分支：`feature/h3-jzl-video-editor`  
+> 当前审计基线：`a8827a65ecba5c304922bdb874f8cccf75398559`（开始工作前请重新确认分支 HEAD）。
 
 ---
 
@@ -30,28 +30,28 @@
 
 先执行并记录：
 
-- \`git status --short\`
-- \`git branch --show-current\`
-- \`git rev-parse HEAD\`
-- \`git log --oneline -12\`
-- \`git diff --stat main...HEAD\`（若本地没有 main，先 fetch 远端引用；不要 reset）
+- `git status --short`
+- `git branch --show-current`
+- `git rev-parse HEAD`
+- `git log --oneline -12`
+- `git diff --stat main...HEAD`（若本地没有 main，先 fetch 远端引用；不要 reset）
 - 检查锁文件和 Node 版本，沿用项目既有包管理器与依赖版本。
 
-当前分支应为 \`feature/h3-jzl-video-editor\`。本任务书的基线 SHA 是编写时核对到的 SHA，Codex 启动时若 HEAD 已变化，以当前分支最新状态为准，并在报告中记录。
+当前分支应为 `feature/h3-jzl-video-editor`。本任务书的基线 SHA 是编写时核对到的 SHA，Codex 启动时若 HEAD 已变化，以当前分支最新状态为准，并在报告中记录。
 
 重点审计以下文件（文件名可能已在后续提交中变化，先以实际仓库为准）：
 
-- \`src/components/JzlEditPanel.tsx\`：全能编辑工作台、状态管理、流式提示词、预审和提交。
-- \`src/components/JzlEditPanel.css\`：编辑器布局与响应式样式。
-- \`src/jzlVideoEditor.ts\`：24 项 Skill 注册表、提示词规则、格式校验、工作流识别和素材总线绑定。
-- \`src/jzlSkillSource.ts\`：读取 JZL 原版 Skill 的接口。
-- \`src/jzlWorkflowTemplate.ts\`：API 工作流模板。
-- \`src/comfyuiVideo.ts\`：JZL 工作流识别、参数绑定、音频容量、输出回收。
-- \`src/videoGeneration.ts\`：预检、素材上传、任务提交和结果处理。
-- \`src/videoAudioCapabilities.ts\`、\`src/videoAudioReferences.ts\`：参考音频能力与绑定。
-- \`src/components/VideoRemix.tsx\`、\`src/App.tsx\`：入口和页面导航。
-- \`scripts/jzlVideoEditor.test.ts\`：当前专项回归测试。
-- \`docs/jzl-editor/README.md\`、\`docs/jzl-editor/NOTICE.md\`：现有说明与许可声明。
+- `src/components/JzlEditPanel.tsx`：全能编辑工作台、状态管理、流式提示词、预审和提交。
+- `src/components/JzlEditPanel.css`：编辑器布局与响应式样式。
+- `src/jzlVideoEditor.ts`：24 项 Skill 注册表、提示词规则、格式校验、工作流识别和素材总线绑定。
+- `src/jzlSkillSource.ts`：读取 JZL 原版 Skill 的接口。
+- `src/jzlWorkflowTemplate.ts`：API 工作流模板。
+- `src/comfyuiVideo.ts`：JZL 工作流识别、参数绑定、音频容量、输出回收。
+- `src/videoGeneration.ts`：预检、素材上传、任务提交和结果处理。
+- `src/videoAudioCapabilities.ts`、`src/videoAudioReferences.ts`：参考音频能力与绑定。
+- `src/components/VideoRemix.tsx`、`src/App.tsx`：入口和页面导航。
+- `scripts/jzlVideoEditor.test.ts`：当前专项回归测试。
+- `docs/jzl-editor/README.md`、`docs/jzl-editor/NOTICE.md`：现有说明与许可声明。
 
 先梳理调用链，画出从 UI 选素材到任务成功、成片入库的真实数据流。尤其确认所有任务最终是否都经过原有 VideoGenerationController / task snapshot / ComfyUI queue / history / output resolver，不允许另造一套绕开现有任务体系的提交通道。
 
@@ -88,7 +88,7 @@
 - 未选媒体是否必须完全省略，还是需要显式空数组；
 - 原工作流里预置的演示素材是否必须清空。
 
-重点检查当前代码中的 \`bindJzlEdit\`、\`safePath\` 和 \`jzlMapping\`。确认它们与原版插件的解析实现一致。禁止仅凭字段名推断字段含义。
+重点检查当前代码中的 `bindJzlEdit`、`safePath` 和 `jzlMapping`。确认它们与原版插件的解析实现一致。禁止仅凭字段名推断字段含义。
 
 ### 2.3 manager_settings 核验
 
@@ -116,7 +116,7 @@
 
 ### 2.4 Skill 全文读取接口核验
 
-当前代码尝试调用 \`/jzl/swap_skill_text\`。必须从原插件路由实现核实：
+当前代码尝试调用 `/jzl/swap_skill_text`。必须从原插件路由实现核实：
 
 - URL 路径是否准确；
 - GET 还是 POST；
@@ -128,7 +128,7 @@
 - 是否允许通过莲华现有 Desktop videoRequest 代理调用；
 - CORS 与浏览器端 fallback 是否可行。
 
-不要假设返回字段一定叫 \`ok/name/text\`。如原版接口不是当前实现的形式，按真实接口修复。
+不要假设返回字段一定叫 `ok/name/text`。如原版接口不是当前实现的形式，按真实接口修复。
 
 读取 Skill 必须只读，不应修改服务器 Skill 文件。不得把完整 Skill 文本写入日志。
 
@@ -197,7 +197,7 @@
 
 至少检查：
 
-- \`[SHOT_START]\`、\`===H3_PROMPT===\`、\`[SHOT_END]\` 是否是当前 JZL 任务要求的真实包裹格式；
+- `[SHOT_START]`、`===H3_PROMPT===`、`[SHOT_END]` 是否是当前 JZL 任务要求的真实包裹格式；
 - 六段字段是否准确、顺序是否正确、是否允许额外字段；
 - 每个字段是否允许多行；
 - 字段名是否必须独占一行；
@@ -205,9 +205,9 @@
 - 多窗口是否需要每窗重复完整六段结构；
 - 是否需要保留原片已有对白、语言、音效、背景音乐；
 - 参考音频模式和原片原声模式下，overall_soundscape 与 non_diegetic_music 的要求；
-- 源视频引用必须是 \`<Video 1>\`；
-- 参考图只能使用真实绑定的 \`<Picture 1>\` 至 \`<Picture N>\`；
-- 参考音频只能在确实上传时使用 \`<Audio 1>\`；
+- 源视频引用必须是 `<Video 1>`；
+- 参考图只能使用真实绑定的 `<Picture 1>` 至 `<Picture N>`；
+- 参考音频只能在确实上传时使用 `<Audio 1>`；
 - 不允许出现不存在的 Picture、Video、Audio 序号；
 - 不允许引用第二条源视频或不存在的音频；
 - 引用标签出现在代码、解释文字或普通描述中时，是否应被校验器误判；
@@ -241,21 +241,21 @@
 11. 所有参数绑定必须作用于本次任务的 workflow clone，不得修改用户设置中保存的原始工作流。
 12. 上传失败、素材丢失、服务端路径无效、工作流不匹配时，要在排队前阻断并显示可理解的错误。
 
-重点核对 \`bindComfyVideoWorkflow\` 的所有调用位置，尤其是单任务预检、批量预检、真实提交和历史任务恢复。不能只修其中一个调用点。
+重点核对 `bindComfyVideoWorkflow` 的所有调用位置，尤其是单任务预检、批量预检、真实提交和历史任务恢复。不能只修其中一个调用点。
 
 ### 6.1 引用绑定
 
 - 图片引用顺序与 UI 顺序、Skill 中 Picture 编号一致。
 - 源视频只有一个，实际绑定到 JZL loader 的正确视频槽。
 - 参考音频只有一条时，实际绑定到正确音频槽。
-- \`bindingId\` 只作为项目内部稳定映射标识，必须和真正媒体总线字段一致。
+- `bindingId` 只作为项目内部稳定映射标识，必须和真正媒体总线字段一致。
 - 对普通 ComfyUI / Easy H3 Media 工作流做回归，确保音频、图片和视频绑定不发生串线。
 
 ### 6.2 原片音轨与参考音频
 
 必须通过真实插件代码确认：
 
-- \`audio_enabled\` 的真实含义；
+- `audio_enabled` 的真实含义；
 - 参考音频是否会覆盖原片音频、与原片混合，还是仅作为模型参考；
 - 参考音频模式下原视频音轨是否应关闭；
 - 模型生成模式下是否应关闭源音轨；
@@ -274,7 +274,7 @@
 3. 窗口边界、重叠、上下文保留、尾窗处理由哪个节点/参数控制。
 4. 原版是否会自动做跨窗连续性处理，莲华不得虚构“保证连续性”的能力。
 5. 输出节点是否真的完成拼接，拼接输出文件名和 ComfyUI history 的结构是什么。
-6. 不能只凭 \`_merged_数字_\` 这样的猜测正则识别成片；必须对照实际 XB 输出命名和 history 输出结构。
+6. 不能只凭 `_merged_数字_` 这样的猜测正则识别成片；必须对照实际 XB 输出命名和 history 输出结构。
 7. 如果只有分段，没有唯一最终成片，应标记任务失败或待恢复，不得报告成功。
 8. 如果拼接成功，必须只把最终成片作为主要结果入库；分段可作为恢复素材或调试素材，不应错误地成为多个主结果。
 9. 拼接节点报错、部分分段缺失、重复输出、history 不完整、下载失败等情况要有明确状态。
@@ -318,7 +318,7 @@
 - 离开页面或切换项目时正确取消/清理请求；
 - 所有错误提示使用中文、具体、可操作，不泄露服务端路径和密钥。
 
-特别核查当前 \`VideoRemix.tsx\` 的新增入口、\`navigate('shot-workshop')\` 等 ViewKey 是否有效，以及新页面传入的 project/settings/send/navigate 是否与现有 props 类型完全一致。
+特别核查当前 `VideoRemix.tsx` 的新增入口、`navigate('shot-workshop')` 等 ViewKey 是否有效，以及新页面传入的 project/settings/send/navigate 是否与现有 props 类型完全一致。
 
 ## 9. 第八阶段：安全、稳定性和兼容性
 
@@ -338,22 +338,22 @@
 
 先检查 package.json 中现有脚本，沿用真实脚本名称。当前基线可重点关注：
 
-- \`npm run build\`
-- \`npm run test:typecheck\`
-- \`npm run test:comfyui\`
-- \`npm run test:video-generation\`
-- \`npm run test:video-settings\`
-- \`npm run test:video-audio-reference-ui\`
-- \`npm run test:video-reference-slots\`
-- \`npm run test:video-director-ui\`
-- \`npm run test:super-director\`
-- \`npm run test:super-director-ui\`
+- `npm run build`
+- `npm run test:typecheck`
+- `npm run test:comfyui`
+- `npm run test:video-generation`
+- `npm run test:video-settings`
+- `npm run test:video-audio-reference-ui`
+- `npm run test:video-reference-slots`
+- `npm run test:video-director-ui`
+- `npm run test:super-director`
+- `npm run test:super-director-ui`
 
 这些脚本若在当前分支不存在，先查明原因，不得自行假设命令已运行。
 
 ### 10.1 JZL 单元测试
 
-完善现有 \`scripts/jzlVideoEditor.test.ts\`，覆盖：
+完善现有 `scripts/jzlVideoEditor.test.ts`，覆盖：
 
 - 24 项 Skill 的编号、名称、文件名、分类和图片要求；
 - 动物换人/人换动物的方向；
@@ -459,8 +459,8 @@
 - [ ] XB 拼接结果被准确识别，失败不伪装成功。
 - [ ] 任务快照、取消、恢复、重试、历史兼容通过回归。
 - [ ] 新 UI 的入口、状态、错误、响应式布局通过测试。
-- [ ] \`npm run build\` 通过。
-- [ ] \`npm run test:typecheck\` 通过。
+- [ ] `npm run build` 通过。
+- [ ] `npm run test:typecheck` 通过。
 - [ ] JZL 专项测试通过。
 - [ ] 相关既有回归通过。
 - [ ] 真实 ComfyUI/GPU 测试通过，或明确注明未执行且不宣称整体验收通过。
@@ -468,7 +468,7 @@
 
 ## 13. 最终交付报告格式
 
-Codex 完成后，在 \`docs/jzl-editor/ACCEPTANCE_REPORT.md\` 生成验收报告，至少包含：
+Codex 完成后，在 `docs/jzl-editor/ACCEPTANCE_REPORT.md` 生成验收报告，至少包含：
 
 1. 执行分支、开始/结束 SHA、工作区状态；
 2. 原版插件与工作流核对结果（附原始文件路径、节点 ID 或源码位置）；
