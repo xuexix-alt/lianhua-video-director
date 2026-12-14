@@ -1,9 +1,10 @@
+import {EnvironmentCheck} from './ComfyEnvironment';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { effectiveComfyVideoParameterBindings, importComfyVideoWorkflow, parseComfyVideoWorkflow, type ComfyVideoNodeMap } from '../comfyuiVideo';
 import type { ComfyVideoConfig, ComfyVideoInputBinding, ComfyVideoMapping, ComfyVideoWorkflowPreset } from '../videoGenerationTypes';
 import {
-  activateVideoWorkflowPreset, assertSafeVideoWorkflowJson, copyVideoWorkflowPreset, createVideoWorkflowDraft,
+  copyEasyH3References, activateVideoWorkflowPreset, assertSafeVideoWorkflowJson, copyVideoWorkflowPreset, createVideoWorkflowDraft,
   deleteVideoWorkflowPreset, exportVideoWorkflowJson, formatVideoWorkflowJson, importVideoWorkflowPreset, isVideoWorkflowConnection,
   inspectVideoWorkflowWarnings, isVideoWorkflowReady, readVideoWorkflowInput, saveVideoWorkflowPreset, updateVideoWorkflowInput,
   validateVideoWorkflowPreset, videoWorkflowDeletionFallback,
@@ -18,10 +19,10 @@ export interface VideoWorkflowManagerProps {
   initialWorkflowId?: string;
 }
 
-type EditorTab = 'basic' | 'mapping' | 'parameters' | 'json';
+type EditorTab = 'check' | 'basic' | 'mapping' | 'parameters' | 'json';
 type MappingTab = 'prompt' | 'images' | 'videos' | 'output';
 interface Confirmation { title: string; body: string; actionLabel: string; danger?: boolean; action: () => void }
-const tabs: Array<[EditorTab, string]> = [['basic', '基本信息'], ['mapping', '节点映射'], ['parameters', '参数设置'], ['json', 'API JSON']];
+const tabs: Array<[EditorTab, string]> = [['basic', '基本信息'], ['check', '环境检查'], ['mapping', '节点映射'], ['parameters', '参数设置'], ['json', 'API JSON']];
 const errorText = (cause: unknown) => cause instanceof Error ? cause.message : '操作未完成，请检查工作流设置。';
 const jsonKey = (value: unknown) => JSON.stringify(value);
 const scalarText = (value: unknown) => typeof value === 'string' ? value : value === undefined ? '' : JSON.stringify(value);
@@ -290,9 +291,13 @@ export function VideoWorkflowManager({ config, getCurrentConfig, onChange, onClo
           <div className="vwm-current"><span>当前使用</span><strong title={current?.name}>{current?.name || '尚未选择'}</strong><small>选中编辑 ≠ 设为当前</small></div>
         </aside>
         <main className="vwm-editor">{draft ? <>
-          <div className="vwm-editor-heading"><div><strong title={draft.name}>{draft.name || '未命名工作流'}</strong><span className={`vwm-state${dirty ? ' pending' : ''}`}>{dirty ? '未保存' : parsed.issues.length ? '待配置草稿' : '已保存'}</span></div><div className="vwm-editor-actions"><button type="button" className="btn small" onClick={copy}>复制</button><button type="button" className="btn small" onClick={() => { switchTab('basic'); requestAnimationFrame(() => { nameRef.current?.focus(); nameRef.current?.select(); }); }}>重命名</button><button type="button" className="btn small danger" disabled={!savedDraft} onClick={remove}>删除</button></div></div>
+          <div className="vwm-editor-heading"><div><strong title={draft.name}>{draft.name || '未命名工作流'}</strong><span className={`vwm-state${dirty ? ' pending' : ''}`}>{dirty ? '未保存' : parsed.issues.length ? '待配置草稿' : '已保存'}</span></div><div className="vwm-editor-actions"><button type="button" className="btn small" onClick={copy}>复制</button>{draft.workflowJson.includes('FeiHouEasyH3Setup')&&<button type="button" className="btn small" title="仅副本清空图库、媒体输入和预接 RefMod，改由导演台分配" onClick={()=>{
+            try{loadDraft(copyEasyH3References(materializeDraft(),currentConfig().workflows),false);setTab('basic');setMessage('已生成独立参考稿，清空预设图库、媒体和 RefMod。保存选用后由资产提供输入。');}
+            catch(e){setError(errorText(e));}
+          }}>新建 H3 参考副本</button>}<button type="button" className="btn small" onClick={() => { switchTab('basic'); requestAnimationFrame(() => { nameRef.current?.focus(); nameRef.current?.select(); }); }}>重命名</button><button type="button" className="btn small danger" disabled={!savedDraft} onClick={remove}>删除</button></div></div>
           <nav className="vwm-tabs" role="tablist" aria-label="视频工作流编辑分页">{tabs.map(([key, label]) => <button type="button" role="tab" aria-selected={tab === key} aria-controls={`vwm-panel-${key}`} id={`vwm-tab-${key}`} className={tab === key ? 'active' : ''} key={key} onClick={() => switchTab(key)}>{label}{key === 'parameters' && parameterEntries.length ? ` ${parameterEntries.length}` : ''}</button>)}</nav>
           <div className={`vwm-tab-panel vwm-tab-${tab}`} id={`vwm-panel-${tab}`} role="tabpanel" aria-labelledby={`vwm-tab-${tab}`}>
+            {tab === 'check' && <EnvironmentCheck key={JSON.stringify([draft.id,config.baseUrl])} config={config} draft={draft} patch={patchDraft}/>}
             {tab === 'basic' && <>
               <label className="field"><span>工作流名称</span><input ref={nameRef} aria-label="视频工作流名称" value={draft.name} placeholder="如 Wan 2.2 首尾帧 / H3 多参考视频" onChange={(event) => patchDraft({ name: event.target.value })} /></label>
               <div className="vwm-summary-grid"><div><span>API 节点</span><strong>{Object.keys(parsed.nodes).length}</strong></div><div><span>提示词输入</span><strong>{draft.mapping.prompt.length}</strong></div><div><span>图片槽位</span><strong>{draft.mapping.images.length}</strong></div><div><span>最终输出</span><strong>{draft.mapping.outputNodeId || '自动识别结果'}</strong></div></div>

@@ -13,13 +13,18 @@ const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',co
    id:'b',sourceStoryTitle:'清晨的湖面',durationSec:15,shots:['纸船进入画面','小船经过树叶','轻轻靠岸'].map((prompt,i)=>({prompt,id:String(i),startSec:i*5,endSec:i*5+5}))
  }]};
  const messages=[];
- window.lianhuaDesktop={directorAgent:{
+ window.lianhuaDesktop={request:async req=>{
+   window.textRequest=JSON.parse(req.body);
+   if(window.badReview)return {status:200,body:JSON.stringify({choices:[{message:{content:'{}'},finish_reason:'stop'}]})};
+   const content=JSON.stringify({pictures:[{picture:1,use:'retain the original waves'}]});
+   return {status:200,body:JSON.stringify({choices:[{message:{content},finish_reason:'stop'}]})};
+ },directorAgent:{
    history:async()=>({messages:messages.slice(),threadId:messages.length?'thread':undefined}),
    subscribe:cb=>{window.emitAgent=cb;return ()=>{window.emitAgent=undefined}},
    turn:async req=>{
      window.agentRequest=req;
      window.emitAgent({...req,kind:'tool',text:'preview_windows'});
-     const text=req.mode==='chat'?'建议检查接缝。':JSON.stringify({action:'compile_h3',shots:[1,2,3].map(id=>({id,text:'Action '+id,carry:'steady'}))});
+     const text=req.mode==='workspace'?JSON.stringify({pictures:[{picture:1,use:'retain the water texture'}]}):req.mode==='chat'?'建议检查接缝。':JSON.stringify({action:'compile_h3',shots:[1,2,3].map(id=>({id,text:'Action '+id,carry:'steady'}))});
      messages.push({user:req.prompt.slice(0,30),answer:text,tools:1});
      return {text};
    },
@@ -33,7 +38,7 @@ const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',co
    presets:async()=>[{name:'组合',data:{entries:[{name:'柔光',content:'warm light',enabled:false}]}}],
    info:async()=>({models:['ref2va'],encoders:['encoder'],inventory:{rows:[]}})
  }};
- createRoot(document.getElementById('root')).render(<TelaPanel project={project} config={{enabled:false}}/>);
+ createRoot(document.getElementById('root')).render(<TelaPanel project={project} config={{enabled:true,model:'test',provider:'openai_compatible',baseUrl:'https://example.invalid/v1',apiKey:'dummy',maxTokens:2000,temperature:.4}}/>);
 `},bundle:true,jsx:'automatic',write:false,outdir:'tmp',loader:{'.woff2':'empty','.png':'empty','.svg':'empty'},logLevel:'silent'});
 const browser=await chromium.launch({headless:true});
 try{
@@ -54,6 +59,8 @@ try{
  await page.getByRole('checkbox',{name:'柔光'}).check();
  await click('加入本机画面词');
  await page.locator('.ld-chat > summary').click();
+ assert.equal(await page.getByLabel('分镜助手服务').inputValue(),'text');
+ await page.getByLabel('分镜助手服务').selectOption('codex');
  await page.getByLabel('Codex 导演指令').fill('请检查分窗');
  await click('提问');
  await page.getByText('建议检查接缝。',{exact:true}).waitFor();
@@ -126,5 +133,33 @@ try{
  assert.deepEqual(mapped.form.images,['a']);
  assert.ok(!mapped.prompt.includes('sample reference'));
  assert.ok(mapped.prompt.includes('subject_definitions:')&&mapped.prompt.includes('<Picture 1> water.')&&!mapped.prompt.includes('@demo'));
+ await page.locator('[data-tela-review] > summary').click();
+ assert.equal(await page.getByLabel('参考校对方式').inputValue(),'text');
+ await page.evaluate(()=>{window.badReview=true;window.agentRequest=null;});
+ await click('文本 API 校对用途');
+ await page.getByText(/返回内容超出参考用途范围/).waitFor();
+ assert.equal(await page.evaluate(()=>window.agentRequest),null);
+ assert.equal(await page.getByLabel('Tela 提示词').inputValue(),mapped.form.prompt);
+ await page.evaluate(()=>{window.badReview=false;});
+ await click('文本 API 校对用途');
+ await page.getByText('已生成用途建议，请检查后确认。').waitFor();
+ const textRequest=await page.evaluate(()=>window.textRequest);
+ assert.equal(textRequest.response_format.type,'json_object');
+ assert.doesNotMatch(JSON.stringify(textRequest.messages),/warm light|sample reference|data:image/);
+ assert.equal(await page.getByLabel('Tela 提示词').inputValue(),mapped.form.prompt);
+ await page.getByLabel('参考校对方式').selectOption('codex');
+ await click('Codex 校对用途');
+ await page.getByText('已生成用途建议，请检查后确认。').waitFor();
+ const agent=await page.evaluate(()=>window.agentRequest);
+ assert.equal(agent.mode,'workspace');assert.ok(agent.skill);
+ assert.doesNotMatch(agent.prompt,/warm light|sample reference|water\./);
+ assert.equal(await page.getByLabel('Tela 提示词').inputValue(),mapped.form.prompt);
+ await click('确认写入参考说明');
+ await page.getByLabel('重叠帧数').selectOption('22');
+ await page.getByRole('button',{name:/生成视频.*预检/}).click();
+ const checked=await page.evaluate(()=>window.pending);
+ assert.equal(checked.form.overlap,22);
+ assert.ok(checked.prompt.split('||').every(t=>t.includes('retain the water texture')));
+ assert.equal(await page.evaluate(()=>window.payload.form.prompt),mapped.form.prompt);
  console.log('Verified 3 shots / 4 windows / local additions / explicit queue handoff / draft recovery.');
 }finally{await browser.close();}

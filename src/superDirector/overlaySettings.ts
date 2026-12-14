@@ -3,7 +3,7 @@
  * replacement for the director style or an inferred property of a preset. */
 export const SUPER_DIRECTOR_OVERLAY_MARKER = 'super-director-overlay-v1';
 const CONFIRMED_OVERLAY_INDEX = 27;
-export type DirectorOverlayFormat = 'h3' | 'seedance';
+export type DirectorOverlayFormat = 'h3' | 'seedance' | 'wan3' | 'happywan';
 
 export function superDirectorOverlaySuffix(format: DirectorOverlayFormat, enabled: boolean): readonly string[] {
   return format === 'h3' && enabled === true ? [SUPER_DIRECTOR_OVERLAY_MARKER] : [];

@@ -165,6 +165,8 @@ export default function LongDirector({project,form:base,config,apply,close}:Prop
           <textarea aria-label={'第 '+(i+1)+' 镜'} value={c.text} placeholder="画面、动作、运镜和台词" onChange={e=>edit(i,{text:e.target.value})}/>
           <div className="ld-row"><input aria-label="镜头秒数" type="number" min=".1" step=".1" value={c.seconds||''} onChange={e=>edit(i,{seconds:+e.target.value})}/>秒
             <input aria-label="接续状态" placeholder="跨窗延续的姿态、位置" value={c.carry} onChange={e=>edit(i,{carry:e.target.value,locked:true})}/></div>
+          {c.endState!==undefined&&<label className="ld-row">镜尾状态
+            <input aria-label="镜尾状态" title="仅在下一窗从下一镜开始时使用，留空沿用接续状态。转场时不继承。" placeholder="留空沿用接续状态" value={c.endState} onChange={e=>edit(i,{endState:e.target.value})}/></label>}
           <div className="ld-row">
             <button className="btn small" aria-pressed={!!c.locked} onClick={()=>edit(i,{locked:!c.locked})}>{c.locked?'已锁定接续状态':'允许 AI 更新状态'}</button>
             {i>0&&<button className="btn small" aria-pressed={!!c.reset} onClick={()=>edit(i,{reset:!c.reset})}>{c.reset?'切换场景':'连续动作'}</button>}
@@ -209,11 +211,11 @@ export default function LongDirector({project,form:base,config,apply,close}:Prop
       </fieldset>
       <div className="ld-preview">
         <h3>03　审阅接续</h3>
-        <DirectorChat project={project.id} busy={busy} seconds={seconds} width={form.window} overlap={form.overlap} outgoing={outgoing}
+        <DirectorChat config={config} project={project.id} busy={busy} seconds={seconds} width={form.window} overlap={form.overlap} outgoing={outgoing}
           lock={working} run={ask=>run(true,ask)} adopt={text=>change({direction:[brief.direction,text].filter(Boolean).join('\n')})}/>
-        <small>24 fps · {form.window?(result?.patch.window??form.window)+' 帧 / 窗':'单窗'} · {form.audio==='none'?'静音':'生成声音'}</small>
+        <small>24 fps · {form.window?(result?.patch.window??form.window)+' 帧 / 窗':'单窗'} · {form.audio==='none'?'静音':form.audio==='forced'?'参考片原声':'生成声音'}</small>
         <div className="ld-row"><button className="btn" disabled={busy||!cuts.length} onClick={()=>void run(false)}>本地组装</button>
-        {busy?(controller.current&&<button className="btn" onClick={()=>controller.current?.abort()}>停止</button>):<button className="btn primary" disabled={!config.enabled||!cuts.length} onClick={()=>void run(true)}>发送并用 AI 改写</button>}</div>
+        {busy?(controller.current&&<button className="btn" onClick={()=>controller.current?.abort()}>停止</button>):<button className="btn primary" disabled={!config.enabled||!cuts.length} onClick={()=>void run(true)}>用文本 API 改写分镜</button>}</div>
         <small>{config.enabled?config.model+' · 最多 2 次请求':'文本 API 未启用，可先本地组装'}</small>
         {storageError&&<p role="alert">本机草稿保存失败，请先保留文本。</p>}
         {error&&<p role="alert">{error}</p>}
@@ -232,6 +234,7 @@ export default function LongDirector({project,form:base,config,apply,close}:Prop
             <summary>窗 {i+1}　{w.from.toFixed(2)}–{w.to.toFixed(2)} 秒</summary>
             <small>镜 {result.ledger[i].shots.map(n=>n+1).join('、')} · 新增 {w.endExclusive-w.firstNew} 帧 · 重叠 {w.overlap} 帧{w.to-w.from<1?' · 新增不足 1 秒，建议核对尾窗':''}</small>
             {result.ledger[i].continuing&&<small>计划承接 · 本镜已进行 {(result.ledger[i].elapsedFrames/24).toFixed(2)} 秒，剩余 {(result.ledger[i].remainingFrames/24).toFixed(2)} 秒　{result.ledger[i].plannedState||'未填写姿态，沿用上一窗动作'}</small>}
+            {!result.ledger[i].continuing&&result.ledger[i].plannedState&&<small>承接上一镜末态 · {result.ledger[i].plannedState}</small>}
             {result.ledger[i].reset&&<small>新场景开始</small>}
             <pre>{result.plan.parts[i]}</pre></details>)}
           <button disabled={busy} className="btn small" onClick={()=>change({cuts:result.cuts})}>用本次结果继续编辑分镜</button>

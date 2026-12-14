@@ -1,7 +1,7 @@
 import type { LocalCodexOperation, LocalCodexResult } from './localCodex';
 
-type Operation = LocalCodexOperation;
-type Result = LocalCodexResult;
+type Operation = Exclude<LocalCodexOperation,{kind:'imageCapability'}>;
+type Result = Exclude<LocalCodexResult,{kind:'imageCapability'}>;
 export type LocalAntigravityRequest = Operation & { requestId: string; streamText?: boolean };
 export type LocalAntigravityResult = Result;
 

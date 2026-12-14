@@ -34,12 +34,12 @@ function validate(render,media,args,engine,retake){
   const {form:f,frames,prompt}=render;
   const image=f.mode==='image';
   if(!['image','frame','ref'].includes(f.mode)||!['normal','pika','turbo'].includes(f.speed)||
-    !['none','generate'].includes(f.audio)||(!image&&f.window>0&&!['auto','pin','average','warmup'].includes(f.blend))||
+    !['none','generate','forced'].includes(f.audio)||(f.audio==='forced'&&(f.mode!=='ref'||!f.clip))||(!image&&f.window>0&&!['auto','pin','average','warmup'].includes(f.blend))||
     !['auto','6gb','8gb','10gb','12gb'].includes(f.budget)||typeof f.spark!=='boolean'||
     !Number.isFinite(f.strength)||!Number.isInteger(f.seed)||f.seed<0||f.seed>2147483647)
     throw Error('请核对模式、显存、种子或加速参数');
   if(typeof prompt!=='string'||!prompt.trim())throw Error('缺少生成提示词');
-  const compatible=image?/image/i:f.mode==='frame'?/fl2v/i:/ref2v|remix/i;
+  const compatible=image?/image/i:f.mode==='frame'?/fl2v/i:/ref2v|remix|viggle[_-]remake/i;
   if(!compatible.test(f.checkpoint))throw Error('主模型与当前参考模式不匹配');
   if(f.speed==='pika'&&(!/ref2v/i.test(f.checkpoint)||/w4a8/i.test(f.checkpoint)))throw Error('当前模型不匹配 Pika Flex');
   if(f.speed==='turbo'&&/convrot/i.test(f.checkpoint))throw Error('此 FL2V ConvRot 模型与 Turbo 权重不匹配，请选择标准模式');
@@ -85,6 +85,7 @@ async function references(items,dir,resolveAsset){
 function modelFiles(config,form){
   const files=[['diffusion_models',form.checkpoint],['text_encoders',form.encoder]];
   if(form.speed!=='normal')files.push(['loras',config[form.speed]]);
+  files.push(...require('./telaAdapters.cjs').adapters(config,form).files);
   return files.map(([dir,name])=>{
     const stat=fs.statSync(path.join(config.modelRoot,dir,name));
     if(!stat.size)throw Error('模型文件为空 '+name);

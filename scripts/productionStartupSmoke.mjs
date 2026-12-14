@@ -32,7 +32,7 @@ try {
   await page.locator('.sidebar').waitFor();
   assert.ok((await page.locator('body').innerText()).includes(`v${version}`));
   await page.locator('.sidebar').getByRole('button', { name: '视频导演台', exact: true }).click();
-  await page.locator('.section-heading').getByRole('heading', { name: '视频导演台', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '1. 本次视频提示词', exact: true }).waitFor();
   assert.deepEqual(report.pageErrors, []);
   assert.deepEqual(report.blockedRequests, []);
   report.passed = true;

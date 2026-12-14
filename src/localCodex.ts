@@ -1,12 +1,14 @@
 import type { ImageApiConfig, TextApiConfig } from './types';
 
 export type LocalCodexOperation =
+  | { kind: 'imageCapability' }
   | { kind: 'models'; vision?: boolean }
   | { kind: 'text'; model: string; system: string; prompt: string; images: string[]; imageDetail?: 'auto' | 'low' | 'high'; outputSchema?: Record<string, unknown> }
   | { kind: 'image'; model: string; prompt: string; images: string[]; width: number; height: number };
 
 export type LocalCodexRequest = LocalCodexOperation & { requestId: string };
 export type LocalCodexResult =
+  | { kind: 'imageCapability'; supported: boolean | null }
   | { kind: 'models'; models: string[] }
   | { kind: 'text'; text: string; usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number; prompt_tokens_details?: { cached_tokens: number } } }
   | { kind: 'image'; dataUrl: string };

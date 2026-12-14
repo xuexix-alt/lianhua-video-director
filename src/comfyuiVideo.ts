@@ -6,6 +6,7 @@ import { convertComfyUICanvasWorkflow, isComfyUICanvasWorkflow } from './comfyui
 import { compileComfyH3ReferenceImageOrders, readH3ReferenceImageOrders } from './h3ReferenceImageOrder';
 import { inferComfyVideoDurationBinding, mergeComfyVideoDurationBinding } from './comfyuiVideoDuration';
 
+import {installAssetMods,type AssetMod} from './h3AssetDelivery';
 type Node = { class_type: string; inputs: Record<string, unknown>; _meta?: { title?: string } };
 export type ComfyVideoNodeMap = Record<string, Node>;
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -422,6 +423,7 @@ export const bindComfyVideoWorkflow = (
   videoReferences?: readonly import('./videoMotionTypes').VideoMotionReference[],
   uploadedAudios: string[] = [],
   audioReferences?: readonly import('./videoAudioTypes').VideoAudioReference[],
+  mods?:AssetMod[],
   preflight = false,
 ): ComfyVideoNodeMap => {
   const nodes = structuredClone(parseComfyVideoWorkflow(preset.workflowJson));
@@ -472,6 +474,7 @@ export const bindComfyVideoWorkflow = (
   });
   omitUnusedH3ReferenceInputs(nodes, preset.mapping,
     uploadedImages.map((_, index) => references ? videoReferenceSlotIndex(references[index], index) : index));
+  installAssetMods(nodes,media?.nodeId,mods);
   return nodes;
 };
 

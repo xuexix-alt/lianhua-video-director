@@ -23,6 +23,7 @@ import { cancelledVideoBatchTaskBeforePost, validVideoBatchPreviousTail, videoBa
 import { videoReferenceUsage } from './videoReferenceUsage';
 import { videoReferenceSelection } from './videoReferenceSlots';
 import { assertVideoTransportImageData, assertVideoTransportImageSource, normalizeVideoTransportImage, videoTransportReferenceAsset, VIDEO_TRANSPORT_IMAGE_INVALID } from './videoTransportImage';
+import {environmentId} from './comfyEnvironment';
 import { prepareVideoH3ReferenceDraft } from './videoH3ReferenceBinding';
 import { sourceContentHash } from './sourceContentHash';
 import { getVideoTailCharacterPlacement, getVideoTailReferencePlacements } from './videoTailReference';
@@ -116,7 +117,8 @@ const officialH3SubmissionIssue = (
   const board = project?.storyboards.find((item) => item.id === draft.source?.storyboardId);
   const binding = draft.h3ReferenceBinding;
   const audio = draft.audioReferenceBinding;
-  const imagePrompt = audio && draft.prompt === audio.renderedPrompt ? audio.basePrompt : draft.prompt;
+  const visual = audio && draft.prompt === audio.renderedPrompt ? audio.basePrompt : draft.prompt;
+  const imagePrompt = draft.h3Delivery?.rendered===visual?draft.h3Delivery.base:visual;
   const mediaUpdate = draft.h3MediaModeUpdate;
   const authoredSource = mediaUpdate && binding?.basePrompt === mediaUpdate.updatedPrompt
     ? mediaUpdate.sourcePrompt : binding?.basePrompt;
@@ -1688,7 +1690,7 @@ export class VideoGenerationEngine {
     // Preflight the *future* frame slot as well. A text-only template/workflow
     // must fail before segment 1 can create a billable remote task.
     const validationImages = assets.map((asset, assetIndex) => asset ? `image-validation-${assetIndex}-${asset.fileName || asset.name}` : 'future-tail-validation.png');
-    const boundValidation = this.prepareReferenceDraft(project, validationDraft, { backend: draft.backend, workflow, api: config,
+    const boundValidation = this.prepareReferenceDraft(project, validationDraft, { backend: draft.backend, server:environmentId(comfy.baseUrl), workflow, api: config,
       previousTailIndex: requestedTail?.selectionMode === 'ai-assisted' ? undefined : requestedTail?.placement.index });
     if (boundValidation.issue) throw new Error(boundValidation.issue);
     Object.assign(validationDraft, boundValidation.draft);
@@ -1702,6 +1704,7 @@ export class VideoGenerationEngine {
     // Pending-tail drafts keep their pre-insertion image array for dependency
     // placement, but display/fingerprint the exact eventual submission text.
     draft.prompt = validationDraft.prompt;
+    draft.h3Delivery = validationDraft.h3Delivery;
     draft.h3ReferenceBinding = validationDraft.h3ReferenceBinding;
     draft.h3MediaMode = validationDraft.h3MediaMode;
     draft.h3MediaModeUpdate = validationDraft.h3MediaModeUpdate;
@@ -1718,7 +1721,8 @@ export class VideoGenerationEngine {
       const jzl = isJzlMapping(workflow!.mapping);
       bindComfyVideoWorkflow(workflow!, validationDraft.prompt, validationImages, validationDraft.parameters, validationDraft.references,
         jzl ? videoAssets.map((_,i)=>'video-validation-'+i+'.mp4') : [], jzl ? validationDraft.videoReferences : undefined,
-        jzl ? audioAssets.map((_,i)=>'audio-validation-'+i+'.wav') : [], jzl ? validationDraft.audioReferences : undefined, !jzl);
+        jzl ? audioAssets.map((_,i)=>'audio-validation-'+i+'.wav') : [], jzl ? validationDraft.audioReferences : undefined,
+        validationDraft.h3Delivery?.mods, !jzl);
       // Slot roles configured by a workflow describe the physical input, but
       // image roles are selected per segment.  A mismatch is surfaced by the
       // director UI as a warning only; it must not block a valid upload or
@@ -1797,7 +1801,7 @@ export class VideoGenerationEngine {
     }
     draft.references = videoReferenceUsage(draft.references, { backend: draft.backend, workflow: prepared.workflow, api: prepared.config,
       slotRoles: draft.referenceSlotRoles ?? (draft.origin === 'custom' && draft.promptMode === 'raw' ? [] : undefined) });
-    const boundDraft = this.prepareReferenceDraft(project, draft, { backend: draft.backend, workflow: prepared.workflow, api: prepared.config,
+    const boundDraft = this.prepareReferenceDraft(project, draft, { backend: draft.backend, server:environmentId(prepared.comfy.baseUrl), workflow: prepared.workflow, api: prepared.config,
       previousTailIndex: previousTail?.selectionMode === 'ai-assisted' ? undefined : previousTail?.referenceIndex });
     if (boundDraft.issue) throw new Error(boundDraft.issue);
     Object.assign(draft, boundDraft.draft);
@@ -2152,7 +2156,7 @@ export class VideoGenerationEngine {
     if (!reuse && draft.backend === 'comfyui' && workflow) draft.workflowId = workflow.id;
     draft.references = videoReferenceUsage(draft.references, { backend: draft.backend, workflow, api: config,
       slotRoles: draft.referenceSlotRoles ?? (draft.origin === 'custom' && draft.promptMode === 'raw' ? [] : undefined) });
-    const boundDraft = this.prepareReferenceDraft(project, draft, { backend: draft.backend, workflow, api: config });
+    const boundDraft = this.prepareReferenceDraft(project, draft, { backend: draft.backend, server:environmentId(comfy.baseUrl), workflow, api: config });
     if (boundDraft.issue) throw new Error(boundDraft.issue);
     Object.assign(draft, boundDraft.draft);
     if (!reuse) Object.assign(draft, prepareVideoAudioDraft(project, draft, config, workflow));
@@ -2184,7 +2188,8 @@ export class VideoGenerationEngine {
       const jzl = isJzlMapping(workflow!.mapping);
       bindComfyVideoWorkflow(workflow!, draft.prompt, assets.map((asset) => asset.fileName || asset.name), draft.parameters, draft.references,
         jzl ? videoAssets.map((_,i)=>'video-validation-'+i+'.mp4') : [], jzl ? draft.videoReferences : undefined,
-        jzl ? audioAssets.map((_,i)=>'audio-validation-'+i+'.wav') : [], jzl ? draft.audioReferences : undefined, !jzl);
+        jzl ? audioAssets.map((_,i)=>'audio-validation-'+i+'.wav') : [], jzl ? draft.audioReferences : undefined,
+        draft.h3Delivery?.mods, !jzl);
     }
     if (draft.backend === 'api') {
       const body = buildVideoApiBody(config!, draft, assets.map((_, index) => `image-validation-${index}`), audioAssets.map((_, index) => `audio-validation-${index}.wav`));
@@ -2481,7 +2486,7 @@ export class VideoGenerationEngine {
           preparation: { ...task.videoJob!.preparation!, uploadedVideos }, message: `已传入参考视频 ${index + 1}/${videos.length}${uploadNote}` } });
       }
       const body = draft.backend === 'api' ? buildVideoApiBody(config!, draft, imageValues, audioValues, videoValues) : {
-        prompt: bindComfyVideoWorkflow(workflow!, uploadedVideoPrompt(draft.prompt, draft.videoReferences), imageValues, draft.parameters, draft.references, videoValues, draft.videoReferences, audioValues, draft.audioReferences), client_id: task.videoJob!.snapshot.clientId,
+        prompt: bindComfyVideoWorkflow(workflow!, uploadedVideoPrompt(draft.prompt, draft.videoReferences), imageValues, draft.parameters, draft.references, videoValues, draft.videoReferences, audioValues, draft.audioReferences,draft.h3Delivery?.mods), client_id: task.videoJob!.snapshot.clientId,
       };
       if (config?.provider === 'rhtv_web' || config?.provider === 'rh_web') body.client_id = task.videoJob!.snapshot.clientId;
       if (draft.backend === 'api') {
@@ -3563,8 +3568,8 @@ export class VideoGenerationEngine {
         if (!statusEndpoint) { this.patch(task, { error: '此任务的接口快照没有状态查询端点。' }, { stage: 'stopped', trackingStopped: true, message: '缺少状态查询端点；任务未重新提交' }); return; }
         const queryUrl = statusEndpoint.replace(/\{id\}/gu, encodeURIComponent(task.remoteTaskId!));
         const response = await this.request(task, config.provider === 'runninghub'
-          ? { url: queryUrl, method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: task.remoteTaskId! }) }
-          : { url: queryUrl, headers });
+          ? { url: queryUrl, method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: task.remoteTaskId! }), timeoutMs: 20_000 }
+          : { url: queryUrl, headers, timeoutMs: 20_000 });
         if (!currentPoll()) return;
         const mapped = parseVideoApiResult(response, config);
         if ((config.provider === 'rhtv_web' || config.provider === 'rh_web') && mapped.remoteTaskId !== task.remoteTaskId) throw new Error('网页任务编号和原任务不一致，未接收其他结果');
@@ -3725,7 +3730,7 @@ export class VideoGenerationEngine {
       const savedMessage = (resultSelectionRequired ? `${customRawRunningHub && directVideoCandidates.length ? '本次返回的' : 'ZIP 内'} ${assets.length} 段视频已保存，请选择本任务使用的成片；后续尾帧衔接正在等待` : '已保存到视频资产库')
         + (failures.length ? `；另有 ${failures.length} 个输出无法读取：${failures.join('；')}` : '')
         + (outputSelectionWarning ? `；${outputSelectionWarning}` : '');
-      const filingMessage = resultSelectionRequired || failures.length ? savedMessage : '已保存到视频资产库';
+      const filingMessage = savedMessage;
       this.options.setState((current) => applyOwnedProjectUpdate(current, task.videoJob!.snapshot.projectId, (project) => {
         const existing = project.generationTasks.find((item) => item.id === task.id);
         if (!existing || this.disposed || this.stopping.has(task.id) || (existing as VideoGenerationTask).videoJob?.trackingStopped

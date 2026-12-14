@@ -39,7 +39,7 @@ const fixture = () => {
 test('current images and output parameters replace stale declarations without altering the source or story', () => {
   const { state, draft, prepare } = fixture(); const before = JSON.stringify(state.project);
   const current = prepare().draft;
-  assert.match(current.prompt, /分辨率720p/u); assert.match(current.prompt, /画幅9:16/u);
+  assert.match(current.prompt, /分辨率720p/u); assert.match(current.prompt, /画面比例9:16/u);
   const references = current.prompt.split('参考素材与职责：')[1].split('主体连续性：')[0];
   assert.doesNotMatch(references, /本次未提供|全部人物、道具与场景均以文字|原稿写作时/u);
   assert.ok(references.includes('庭院按“清晨开放的石砖庭院”建立空间。'));

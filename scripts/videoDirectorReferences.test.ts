@@ -44,8 +44,8 @@ assert.deepEqual(changed.references, draft.references, 'hidden deleted IDs are n
 const selectedPrivate = useCurrentVideoDraftImages({ ...draft, references: [] }, [privateLibraryImage.id], [privateLibraryImage]);
 assert.deepEqual(
   selectedPrivate.references,
-  [{ assetId: privateLibraryImage.id, role: 'character' }],
-  'the current-library picker can use every selected image asset, including private-profile images',
+  [{ assetId: privateLibraryImage.id, role: 'private-part' }],
+  'the current-library picker preserves the dedicated private-profile role',
 );
 assert.equal(JSON.stringify({ current, snapshot, draft }), originalState, 'source assets, task snapshots and prior draft remain immutable');
 console.log('videoDirectorReferences: frozen previews, deleted live image, no fallback, explicit new selection and seed retention passed');

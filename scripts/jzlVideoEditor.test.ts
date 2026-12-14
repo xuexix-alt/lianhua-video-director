@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { JZL_SKILLS, JZL_FIELDS, jzlSkill, validateJzlPrompt, detectJzlEdit, jzlMapping, jzlManagerSettings, bindJzlEdit } from '../src/jzlVideoEditor';
 import { jzlWorkflowTemplate } from '../src/jzlWorkflowTemplate';
+import { bindComfyVideoWorkflow } from '../src/comfyuiVideo';
 const graph = () => JSON.parse(jzlWorkflowTemplate());
 const prompt = (body='<Video 1> follows <Picture 1>.') => '[SHOT_START]\n===H3_PROMPT===\n'+JZL_FIELDS.map(f=>f+': '+body).join('\n')+'\n[SHOT_END]';
 assert.equal(JZL_SKILLS.length,24);
@@ -24,6 +25,10 @@ assert.equal(g['10'].inputs.keep_segments,true);
 assert.throws(()=>bindJzlEdit(graph(),prompt(),['ref.png'],[],[],{}));
 assert.throws(()=>bindJzlEdit(graph(),prompt(),['../ref.png'],['clip.mp4'],[],{}));
 assert.throws(()=>bindJzlEdit(graph(),prompt(),['ref.png'],['clip.mp4'],['audio.wav'],{}));
+// The two branch-specific arguments must not displace one another: JZL
+// preflight can omit a video.
+const preset = { workflowJson: jzlWorkflowTemplate(), mapping: jzlMapping(graph())! };
+assert.doesNotThrow(() => bindComfyVideoWorkflow(preset, prompt(), ['ref.png'], {}, undefined, [], undefined, [], undefined, undefined, true));
 const settings=jzlManagerSettings(graph()['9'].inputs.manager_settings,{skill:'23',audio:'参考音频',window:8,builtin:true,megapixels:0.4});
 const a=graph();bindJzlEdit(a,'Change speaker',['ref.png'],['clip.mp4'],['voice.wav'],{manager_settings:settings});
 assert.equal(JSON.parse(a['8'].inputs.media_settings).audios[0].path,'voice.wav');

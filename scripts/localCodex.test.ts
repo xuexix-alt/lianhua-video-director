@@ -20,6 +20,7 @@ test('the selected Codex profiles reuse the desktop bridge for models, text, vis
     request: () => assert.fail('local profiles must not use the HTTP transport'),
     requestLocalCodex: async (payload: LocalCodexRequest) => {
       requests.push(payload);
+      if (payload.kind === 'imageCapability') return {kind:'imageCapability',supported:true};
       if (payload.kind === 'models') return { kind: 'models', models: ['fixture-model'] };
       if (payload.kind === 'image') return { kind: 'image', dataUrl: pixel };
       return { kind: 'text', text: payload.images.length ? '{"name":"蓝色门"}' : '文本回答' };
@@ -30,8 +31,9 @@ test('the selected Codex profiles reuse the desktop bridge for models, text, vis
     assert.equal(await requestTextModel(textApi, '系统规则', '文本问题'), '文本回答');
     assert.deepEqual(await requestVisionAnalysis(textApi, 'location', pixel), { fields: { name: '蓝色门' } });
     let started = false;
-    assert.equal((await requestImageModel(imageApi, { prompt: '门廊', referenceImages: [pixel] }, () => { started = true; })).dataUrl, pixel);
+    assert.equal((await requestImageModel({...imageApi,model:'stale-text-model'}, { prompt: '门廊', referenceImages: [pixel] }, () => { started = true; })).dataUrl, pixel);
     assert.ok(started);
+    assert.equal(requests[3].kind==='image'&&requests[3].model,'');
     assert.deepEqual(requests.map(request => request.kind), ['models', 'text', 'text', 'image']);
     assert.deepEqual(requests.slice(2).map(request => 'images' in request ? request.images : []), [[pixel], [pixel]]);
     assert.equal(requests.some(request => Object.hasOwn(request, 'apiKey') || Object.hasOwn(request, 'baseUrl')), false);
@@ -56,7 +58,11 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   switch (method) {
     case 'initialize': reply({ userAgent: 'fixture' }); break;
     case 'account/read': reply({ account: { type: mode === 'api-key' ? 'apiKey' : 'chatgpt' } }); break;
+    case 'modelProvider/capabilities/read':
+      reply({imageGeneration:mode==='supported',webSearch:true});
+      break;
     case 'model/list':
+      if (mode==='unsupported') process.exit(1);
       reply({ data: [
         { model: 'text-only', isDefault: true, inputModalities: ['text'] },
         { model: 'vision-model', inputModalities: ['text', 'image'] },
@@ -71,11 +77,17 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
     case 'thread/start':
       if (params.config.mcp_servers['fixture-connector'].enabled !== false) process.exit(1);
       if (!params.ephemeral || params.sandbox !== 'read-only' || params.approvalPolicy !== 'never') process.exit(1);
+      if (['image','inline','supported'].includes(mode) && (params.model!=='vision-model'||!params.baseInstructions.includes('image generation'))) process.exit(1);
       if (mode === 'vision' && params.model !== 'vision-model') process.exit(1);
       reply({ thread: { id: 'fixture-thread' }, sandbox: { type: 'readOnly' }, approvalPolicy: 'never' });
       break;
     case 'turn/start':
       reply({ turn: { id: 'fixture-turn' } });
+      if (mode === 'supported') process.exit(1);
+      if (mode === 'model-error') {
+        event('turn/completed',{turn:{status:'failed',error:{message:"The 'private-model' model is not supported when using Codex with a ChatGPT account."}}});
+        break;
+      }
       if (mode === 'pending') break;
       if (mode === 'vision') {
         const image = params.input[1];
@@ -106,6 +118,18 @@ test('app-server catalog, visual input, final answer and usage follow the JSON-R
   });
 });
 
+test('image support is a provider capability, independent from text and vision models',async()=>{
+  for(const supported of [true,false]){
+    const result=await requestLocalCodex({kind:'imageCapability'},{launch:launchFixture(supported?'supported':'unsupported')});
+    assert.deepEqual(result,{kind:'imageCapability',supported});
+  }
+});
+
+test('ChatGPT model rejection is actionable without exposing original error',async()=>{
+  await assert.rejects(requestLocalCodex({kind:'image',prompt:'A door',width:1024,height:1024,images:[]},{launch:launchFixture('model-error')}),
+    (e:Error)=>e.message.includes('不支持本次生图会话模型')&&!e.message.includes('private-model'));
+});
+
 test('only verified generated images inside the Codex image directory are imported', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lianhua-codex-test-'));
   const generatedRoot = path.join(root, 'generated_images');
@@ -114,7 +138,7 @@ test('only verified generated images inside the Codex image directory are import
   const outside = path.join(root, 'outside.png');
   fs.writeFileSync(file, Buffer.from(samples.png, 'base64'));
   fs.copyFileSync(file, outside);
-  const request = { kind: 'image', prompt: 'A blue door', width: 1024, height: 1024, images: [] };
+  const request = { kind: 'image', model:'old-text-model', prompt: 'A blue door', width: 1024, height: 1024, images: [] };
   try {
     assert.deepEqual(await requestLocalCodex(request, { launch: launchFixture('image', file), generatedRoot }), { kind: 'image', dataUrl: pixel });
     assert.deepEqual(await requestLocalCodex(request, { launch: launchFixture('inline', file), generatedRoot }), { kind: 'image', dataUrl: pixel });

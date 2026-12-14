@@ -1,20 +1,22 @@
 import {buildDirectorContext} from './superDirector';
+import {buildDirectorInstruction} from './directorInstructions';
 import {renderH3DeliverySections} from './h3DeliverySections';
 import {telaPlan,telaWindows,type TelaForm} from './telaPlan';
 import type {Storyboard,TextApiConfig} from './types';
 
-export type Cut={source:string;label:string;seconds:number;text:string;carry:string;reset?:boolean;locked?:boolean;
+export type Cut={source:string;label:string;seconds:number;text:string;carry:string;endState?:string;reset?:boolean;locked?:boolean;
   references?:string[];pictures?:number[];origin?:{start:number;end:number;block:number};fields?:Record<string,string>};
 export type Brief={cuts:Cut[];reference:string;local:string;direction:string;anchors:string;images?:string[];imports?:{name:string;raw:string}[];superDirector?:boolean};
 export type DirectorEvent={kind:'skill'|'tool'|'model'|'review'|'cancelled'|'failed';message:string};
 export type Ask=(system:string,user:string,signal:AbortSignal)=>Promise<string>;
 export const directorSkills={
-  continuity:'Preserve the shot order, timing, named identities, positions, lighting and direction of motion. Continue each action from the previous shot. Preserve spoken words verbatim, once, wrapped in <d> and </d>.',
+  continuity:'Preserve the shot order, timing, named identities, positions, lighting and direction of motion. Unless a cut resets the scene, preserve wardrobe, hand contact and props at the last established state. Resume the current movement without replaying completed actions. Preserve spoken words verbatim, once, wrapped in <d> and </d>.',
   h3:'Write concise positive H3 camera and action sentences in English. Keep spoken and visible text in its original language. Use only supplied reference labels. Write no headings, timestamps, Shot labels or section names. Carry describes the ongoing action at a window boundary: identity, screen position, facing, gaze, moving hand, props, motion phase and camera direction, without speech or sound. Respect locked states. A reset allows a new setting and action.',
 };
 
 export function selectedSkills(brief:Brief){
-  const skills=[{name:'H3 · 三段 / 六段',rule:directorSkills.h3}];
+  const guidance=buildDirectorInstruction({task:'long-video'});
+  const skills=[{name:'统一导演指导 · v'+guidance.version,rule:guidance.text},{name:'H3 · 三段 / 六段',rule:directorSkills.h3}];
   if(brief.cuts.length>1||brief.cuts.some(c=>c.seconds>5))skills.push({name:'长视频接续',rule:directorSkills.continuity});
   if(brief.cuts.some(c=>c.origin))skills.push({name:'FeiHou · 2026-11-14',rule:'Preserve each assigned <Picture N> and <Video 1> label. Source ranges refer to source footage only. Cut on reset boundaries and continue movement within a split block.'});
   if(brief.superDirector){
@@ -34,6 +36,7 @@ export function storyboardCuts(board:Storyboard,title:string):Cut[]{
     references:[...(board.globalReferenceAssetIds||[]),...(s.referenceAssetIds||[])],
     source:source+':'+s.id,label:label+' · '+(i+1),seconds:s.endSec-s.startSec,
     text:s.prompt?.trim()||[s.subject,s.space,s.action,s.performance,s.camera,s.lighting,s.dialogue,s.sound,s.result].filter(Boolean).join(' '),
+    endState:s.result?.replace(/<d>[\s\S]*?<\/d>/gi,'').trim(),
     carry:[s.subject,s.space,s.direction,s.action,s.camera,s.lighting].filter(Boolean).join(' ').replace(/<d>[\s\S]*?<\/d>/gi,'').trim(),
   }));
 }
@@ -55,7 +58,7 @@ export function timeline(cuts:Cut[],width:number,overlap=39){
     const shots=ranges.flatMap((r,i)=>r.start<w.endExclusive&&r.end>w.firstNew?[i]:[]);
     const first=shots[0];
     const continuing=first!==undefined&&ranges[first].start<w.firstNew;
-    return {shots,continuing,plannedState:continuing?cuts[first].carry:'',
+    return {shots,continuing,plannedState:continuing?cuts[first].carry:first>0&&!cuts[first].reset?cuts[first-1].endState||cuts[first-1].carry:'',
       elapsedFrames:continuing?w.firstNew-ranges[first].start:0,
       remainingFrames:continuing?ranges[first].end-w.firstNew:0,
       reset:first!==undefined&&!continuing&&!!cuts[first].reset};
@@ -81,8 +84,8 @@ export function compileDirector(brief:Brief,form:TelaForm){
     nonDiegeticMusic:form.audio==='none'?'':combined('non_diegetic_music')},
     {mode:full?'full-reference':'integrated',language:'en',audioMode:form.audio});
   const imported=cuts.some(c=>c.fields)?{anchors:anchors.trim(),master:prompt,fields:cuts.map(c=>c.fields)}:undefined;
-  const director={imported,ranges:ranges.map((r,i)=>({...r,label:cuts[i].label,reset:!!cuts[i].reset})),local:local.trim(),carries:cuts.map(c=>c.carry.trim()),sources:cuts.map(c=>c.source)};
-  if([prompt,director.local,...director.carries].some(s=>s.includes('||')))throw Error('词条或镜头中包含 Tela 分窗符 ||，请先编辑该段文字。');
+  const director={imported,ranges:ranges.map((r,i)=>({...r,label:cuts[i].label,reset:!!cuts[i].reset})),local:local.trim(),carries:cuts.map(c=>c.carry.trim()),ends:cuts.map(c=>c.endState?.trim()||""),sources:cuts.map(c=>c.source)};
+  if([prompt,director.local,...director.carries,...director.ends].some(s=>s.includes('||')))throw Error('词条或镜头中包含 Tela 分窗符 ||，请先编辑该段文字。');
   const patch={prompt,seconds,director,window:form.window,images:form.images};
   return {patch,plan:telaPlan({...form,...patch}),cuts,ledger};
 }

@@ -17,6 +17,8 @@ export interface VideoDesktopRequest {
   bodyEncoding?: 'utf8' | 'base64';
   multipart?: { fields?: Record<string, string> | Array<{ name: string; value: string }>; files: Array<{ fieldName?: string; name?: string; fileName: string; dataUrl: string }> };
   responseType?: 'text' | 'base64' | 'auto';
+  /** Status queries must not wait forever. Uploads and downloads omit this. */
+  timeoutMs?: number;
 }
 export interface VideoDesktopProgressEvent { watchId: string; type: 'message' | 'connected' | 'disconnected' | 'error'; data?: unknown; message?: string }
 export interface GeneratedMediaDownloadRequest {
@@ -76,7 +78,7 @@ export type VideoGenerationBackend = 'api' | 'comfyui';
 /** UI source; cloud workflows reuse the authenticated API task transport. */
 export type VideoGenerationSource = VideoGenerationBackend | 'runninghub' | 'runninghub-web';
 /** Authored delivery format, independent of the configured video connection. */
-export type VideoPromptFormat = 'h3' | 'seedance' | 'ordinary';
+export type VideoPromptFormat = 'h3' | 'seedance' | 'wan3' | 'happywan' | 'ordinary';
 export interface VideoPromptSource {
   chapterId?: string;
   storyboardId?: string;
@@ -121,6 +123,7 @@ export interface VideoImageReference {
   transportImage?: VideoTransportImage;
 }
 export interface VideoGenerationDraft {
+  h3Delivery?: import('./h3AssetDelivery').Delivery;
   /** Duration supplied by the source edit, until the user overrides it. */
   sourceDurationSec?: number;
   name: string;
@@ -144,6 +147,10 @@ export interface VideoGenerationDraft {
   references: VideoImageReference[];
   /** Defaults copied from a saved segment, so replacing them never consumes a manual override. */
   automaticStoryboardFrames?: { storyboardId: string; firstFrameAssetId?: string; lastFrameAssetId?: string };
+  /** Location pictures supplied by the previous segment's automatic defaults. */
+  automaticSceneReferenceAssetIds?: string[];
+  /** A saved single-segment image choice, including an explicitly empty selection. */
+  manualReferenceStoryboardId?: string;
   audioReferences?: VideoAudioReference[];
   videoReferences?: VideoMotionReference[];
   /** Request-local motion-reference prose, derived only from clips actually transmitted. */
@@ -196,6 +203,7 @@ export interface ComfyVideoMapping {
   outputNodeId?: string;
 }
 export interface ComfyVideoWorkflowPreset {
+  environments?:Record<string,import('./comfyEnvironment').ModelBinding[]>;
   id: string;
   name: string;
   workflowJson: string;

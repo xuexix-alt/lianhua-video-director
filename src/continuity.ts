@@ -1023,6 +1023,206 @@ export const hasExplicitClothingStateChange = (value: string): boolean => Boolea
   || nudityStateFromText(value),
 );
 
+const OPENING_NUDE_SIGNAL = /全身赤裸|赤裸全身|赤身裸体|一丝不挂|全裸|彻底赤裸|脱了个精光|脱得精光|脱个精光|脱光|赤裸的身体|赤裸着|赤裸地|赤裸立|赤裸站|赤裸跪|赤裸仰|赤裸躺|赤裸挂|赤裸坐|裸体|裸着身子|裸着身体|全身裸着|赤条条|光着身子|光着身体|身无寸缕|不着寸缕|没穿衣服|没有穿衣服|未穿衣服|身上没有(?:衣服|衣物)/u;
+const OPENING_REDRESS_SIGNAL = /穿上|穿回|穿好|重新穿|套上衣服|披上衣服|披上外衣|披上斗篷/u;
+const OPENING_ART_NUDITY = /雕塑|雕像|绘画|画像|壁画|艺术作品|人体艺术|人体写生/u;
+const OPENING_THROUGH_CLOTH = /隔着(?:衣服|衣物|衣衫|裙子|裤子|内裤|布料|布)/u;
+const OPENING_REMOVAL_VERB = /脱下|脱掉|脱去|褪下|剥下|扒光|解开(?:衣服|衣物|衬衫|短裙|裙子|裤子|腰带)/u;
+/** The plot says these clothes are still on. Bare contact does not remove them. */
+const OPENING_STILL_DRESSED = /没脱|未脱|还没脱|尚未脱|不曾脱|没有脱|衣裳未解|衣衫整齐|衣冠整齐|衣服还在|衣裳还在|仍穿着|还穿着|依旧穿着|未宽衣|没宽衣|衣不解|未解衣/u;
+/** Skin contact the plot has already reached. Naming the dossier outfit after
+ * this puts those clothes back on. A kiss, a hug, or contact through cloth
+ * does not count. */
+const OPENING_BARE_CONTACT = /舔阴|口交|交合|性交|抽插|抽送|含入|(?:含|吮|舔)(?:着|住|过)?.{0,16}(?:肉棒|阴茎|龟头|阴唇|阴蒂|阴部|阴道)|(?:舌头|舌尖|嘴唇|嘴巴|嘴).{0,8}(?:舔|贴|抵|含|离开).{0,16}(?:阴|下身|肉棒|阴茎|腿间|两腿)|(?:阴茎|肉棒|阳具|龟头)(?:已经|正|仍)?(?:插入|顶入|送入|没入|进入|抵住|抵着|贴着)|(?:插入|顶入|送入|没入)(?:了)?.{0,16}(?:阴道|体内|身体|肉穴|后穴)|下身(?:已经)?(?:赤裸|裸露|光着)|阴部(?:裸露|张开)|阴唇|胯间|(?:脸|头|嘴)(?:从|埋在|埋进|贴在|离开).{0,16}(?:下身|两腿之间|腿间|胯间)/u;
+const WORN_ANCHOR_CLAUSE = /(?:身着|穿着|仍穿|穿戴|(?<![衣])着)[^，,；;。\n]{0,80}/u;
+const WORN_CLOTHING_PHRASE = /(?:身着|穿着|仍穿|穿戴着|穿戴|内为|内穿|内衬|外罩|外披|披着|套着|戴着|脚穿|脚上穿|腰间系着|腰系|穿(?=[^，,；;。\n]{0,24}(?:衣|裙|裤|袍|衫|褂|靴|鞋|袜|篷|衬|巾|帽|扣|带)))[^，,；;。\n]{0,80}/u;
+const GARMENT_ONLY_CLAUSE = /斗篷|衬衣|衬衫|短裙|长裙|连裤袜|丝袜|皮靴|乐福鞋|皮带|蝴蝶结|系带|里衣|外袍|长裤|内裤|抹胸|文胸|胸罩|纽扣/u;
+const BODY_MARK_CLAUSE = /发|眼|瞳|脸|眉|鼻|唇|肤|身形|身高|岁/u;
+
+export interface OpeningClothing {
+  name: string;
+  opening: '全身赤裸';
+}
+
+const namesInOpeningClause = (part: string, names: readonly string[]): string[] => {
+  const found: string[] = [];
+  let rest = part;
+  for (const name of names) {
+    if (!rest.includes(name)) continue;
+    found.push(name);
+    rest = rest.split(name).join(' ');
+  }
+  return found;
+};
+
+const openingClauseIsBare = (part: string, allowRemoval: boolean): boolean => {
+  if (OPENING_ART_NUDITY.test(part) || OPENING_THROUGH_CLOTH.test(part) || OPENING_STILL_DRESSED.test(part)) return false;
+  if (OPENING_NUDE_SIGNAL.test(part) || OPENING_BARE_CONTACT.test(part)) return true;
+  return allowRemoval && nudityStateFromText(part) === '全裸';
+};
+
+const openingClothesCameOff = (part: string, allowRemoval: boolean): boolean => {
+  if (OPENING_ART_NUDITY.test(part) || OPENING_THROUGH_CLOTH.test(part) || OPENING_STILL_DRESSED.test(part)) return false;
+  if (OPENING_NUDE_SIGNAL.test(part)) return true;
+  return allowRemoval && nudityStateFromText(part) === '全裸';
+};
+
+const consumeOpeningClothing = (
+  text: string,
+  names: readonly string[],
+  state: Map<string, '全身赤裸'>,
+  dressedLock: Set<string>,
+  carry: { name: string },
+  allowRemoval: boolean,
+  sentenceLimit?: number,
+): void => {
+  const sentences = text.split(/[。！？!?；;\n]+/u).map((item) => item.trim()).filter(Boolean);
+  const slice = sentenceLimit === undefined ? sentences : sentences.slice(0, sentenceLimit);
+  slice.forEach((sentence, index) => {
+    if (!allowRemoval && OPENING_REMOVAL_VERB.test(sentence) && !OPENING_STILL_DRESSED.test(sentence)) return;
+    const sentenceNames = namesInOpeningClause(sentence, names);
+    const nearby = namesInOpeningClause([slice[index - 1], sentence, slice[index + 1]].filter(Boolean).join(''), names);
+    for (const clause of sentence.split(/[，,]/u)) {
+      const part = clause.trim();
+      if (!part) continue;
+      const named = namesInOpeningClause(part, names);
+      if (named.length === 1) carry.name = named[0];
+      const bare = openingClauseIsBare(part, allowRemoval);
+      const clothesStay = OPENING_STILL_DRESSED.test(part);
+      const collective = /两人|二人|双方|他们|她们/u.test(part);
+      const subjects = named.length
+        ? named
+        : (bare || clothesStay) && sentenceNames.length
+          ? sentenceNames
+          : (bare || clothesStay) && nearby.length > 0 && nearby.length <= 2
+            ? nearby
+            : (bare || clothesStay) && names.length <= 2
+              ? [...names]
+              : collective && sentenceNames.length
+                ? sentenceNames
+                : !bare && !clothesStay && carry.name
+                  ? [carry.name]
+                  : [];
+      if (!subjects.length) continue;
+      if (clothesStay) {
+        subjects.forEach((name) => {
+          state.delete(name);
+          dressedLock.add(name);
+        });
+        continue;
+      }
+      if (OPENING_REDRESS_SIGNAL.test(part)) {
+        subjects.forEach((name) => state.delete(name));
+        continue;
+      }
+      if (openingClothesCameOff(part, allowRemoval)) {
+        subjects.forEach((name) => {
+          dressedLock.delete(name);
+          state.set(name, '全身赤裸');
+        });
+        continue;
+      }
+      if (!bare) continue;
+      subjects.filter((name) => !dressedLock.has(name)).forEach((name) => state.set(name, '全身赤裸'));
+    }
+  });
+};
+
+/** Clothing already settled before this shot. Prior text is the story so far.
+ * `currentStory` is only the opening of this segment: a bare body already in
+ * progress counts, and a removal that this segment itself performs does not
+ * rewrite the entrance. 没脱、仍穿着、衣衫还在时保持资料服装。之后写明脱光
+ * 才改成全身赤裸。再穿上则把衣服写回来。没有这些结果时沿用资料服装。 */
+export const openingClothingFromPriorStory = (
+  priorStory: string,
+  names: readonly string[],
+  currentStory = '',
+): OpeningClothing[] => {
+  const unique = [...new Set(names.map((name) => name.trim()).filter(Boolean))]
+    .sort((left, right) => right.length - left.length);
+  if ((!priorStory.trim() && !currentStory.trim()) || !unique.length) return [];
+  const state = new Map<string, '全身赤裸'>();
+  const dressedLock = new Set<string>();
+  const carry = { name: '' };
+  consumeOpeningClothing(priorStory, unique, state, dressedLock, carry, true);
+  consumeOpeningClothing(currentStory, unique, state, dressedLock, carry, false, 2);
+  return unique
+    .filter((name) => state.get(name) === '全身赤裸')
+    .map((name) => ({ name, opening: '全身赤裸' as const }));
+};
+
+export const priorSegmentStoryText = (
+  segments: readonly {
+    index: number;
+    title?: string;
+    summary?: string;
+    content?: string;
+    entryState?: string;
+    exitState?: string;
+    continuityPack?: string;
+  }[],
+  segmentIndex: number,
+): string => segments
+  .filter((item) => item.index < segmentIndex)
+  .flatMap((item) => [item.title, item.summary, item.entryState, item.content, item.exitState, item.continuityPack])
+  .map((item) => (item || '').trim())
+  .filter(Boolean)
+  .join('\n');
+
+/** Drop dossier garments from a face description once this shot is bare.
+ * Hair, face and age stay. */
+const stripWornClothingPhrase = (part: string): string => {
+  let current = part;
+  let next = current.replace(WORN_CLOTHING_PHRASE, '');
+  while (next !== current) {
+    current = next;
+    next = current.replace(WORN_CLOTHING_PHRASE, '');
+  }
+  return current.trim();
+};
+
+export const appearanceWithoutWornClothes = (appearance: string): string => appearance
+  .split(/[，,]/u)
+  .map((part) => stripWornClothingPhrase(part.trim()))
+  .filter((part) => part && !WORN_ANCHOR_CLAUSE.test(part) && !(GARMENT_ONLY_CLAUSE.test(part) && !BODY_MARK_CLAUSE.test(part)))
+  .join('，');
+
+export const anchorWithoutWornClothes = (anchor: string): string => appearanceWithoutWornClothes(anchor);
+
+/** The saved lock can still name the dossier outfit. Once the story has
+ * already removed it, that phrase is not this shot's clothing. */
+export const continuityLockForOpeningClothing = (
+  lock: string,
+  openings: readonly OpeningClothing[],
+  characters: readonly { name: string; outfit?: string; anchor?: string; negativeContinuity?: string }[],
+): string => {
+  if (!openings.length) return lock;
+  const nude = new Set(openings.map((item) => item.name));
+  let text = lock;
+  for (const character of characters) {
+    if (!nude.has(character.name)) continue;
+    const negative = (character.negativeContinuity || '').trim();
+    if (negative && /服|衣|裙|裤|袍/u.test(negative)) text = text.split(negative).join('');
+  }
+  text = text.replace(new RegExp(WORN_ANCHOR_CLAUSE.source, 'gu'), '');
+  text = text.replace(/不得无故改变[^，,；;。\n]{0,24}服[^，,；;。\n]{0,12}/gu, '');
+  for (const character of characters) {
+    if (!nude.has(character.name) || !character.outfit) continue;
+    text = text.split(character.outfit).join('');
+  }
+  text = text
+    .split('同一镜头组中的人物身份、默认衣橱/身份服装基底、长期装备/辨识物、空间轴线和主光源保持连续')
+    .join('同一镜头组中的人物身份、稳定身体特征、长期装备/辨识物、空间轴线和主光源保持连续；当前衣着按前面剧情已经成立的结果，这一镜没有穿上就不写回资料服装')
+    .split('默认衣橱/身份服装基底').join('衣橱基底（不是这一镜的衣着）')
+    .replace(/衣橱基底（不是这一镜的衣着）：\s*(?=[，,；;。]|$)/gu, '');
+  const line = `这一镜开场衣着：${openings.map((item) => `${item.name}${item.opening}`).join('。')}。人物身份的衣着只写这个。`;
+  return `${line}\n${text}`
+    .replace(/[，,]{2,}/gu, '，')
+    .replace(/[；;]{2,}/gu, '；')
+    .replace(/[，,]\s*[；;]/gu, '；')
+    .trim();
+};
+
 const isNudeState = (value: string): boolean => /(?:全裸|裸露|半裸|赤裸|nude|naked|topless|bottomless)/iu.test(value);
 const isDressedState = (value: string): boolean => /(?:完整着装|衣着完整|穿戴整齐|穿在身上|fully\s+dressed)/iu.test(value);
 const isNoContactState = (value: string): boolean => /(?:无接触|没有.*接触|no\s+contact)/iu.test(value);

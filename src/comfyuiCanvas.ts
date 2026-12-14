@@ -274,7 +274,7 @@ export const convertComfyUICanvasWorkflow = (canvas: JsonObject): JsonObject => 
     });
     result[id] = { class_type: node.type, inputs: apiInputs, _meta: { title: typeof node.title === 'string' ? node.title : node.type } };
   }
-  if (!Object.keys(result).length) throw new Error('ComfyUI 画布 JSON 没有可执行节点。');
+  if (!Object.keys(result).length) throw new Error('ComfyUI 画布 JSON 没有可执行节点，请导入含执行节点的画布或 API 格式工作流。');
   // Return ordinary JSON objects while retaining special input names as own
   // data properties. Construction above never invokes object-prototype setters.
   return JSON.parse(JSON.stringify(result)) as JsonObject;

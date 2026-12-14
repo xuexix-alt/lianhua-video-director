@@ -1,4 +1,5 @@
 import { normalizeH3PerformancePlan } from './h3PerformancePlan';
+import { validateH3HandContacts, type H3HandContacts, type H3HandSide } from './h3HandContinuity';
 import type { H3PerformanceEvent, H3PerformancePlan, H3PerformanceVisualEvent, VideoShot } from './types';
 
 const seconds = (value: number): string => String(Number(value.toFixed(3)));
@@ -23,6 +24,12 @@ export interface H3VisualSourceAction {
   sourceFact?: string;
   /** Visible facial, eye, mouth, or other non-verbal reaction in this action. */
   expression?: string;
+  /** Both hands after this action, relative to the actor's own body. */
+  handsAfter?: { leftHand: string; rightHand: string; handContacts?: H3HandContacts };
+  /** Explicitly distinguish actor hand operations from passive events. */
+  handAction?: boolean;
+  /** Hands that must be free before this action begins. */
+  requiresFreeHands?: readonly H3HandSide[];
   sound?: string;
   startSec?: number;
   endSec?: number;
@@ -32,6 +39,12 @@ export interface H3VisualSourceAction {
 export interface H3VisualSource {
   shotIndex: number;
   staging?: string;
+  /** Named or action-relevant visible actors, not anonymous crowd extras. */
+  visibleActors?: string[];
+  /** Entry hand state for every visible actor, relative to their own body. */
+  handStates?: Array<{ actor: string; leftHand: string; rightHand: string; handContacts?: H3HandContacts }>;
+  /** Source-grounded scene/time jump; a change of camera is not a break. */
+  handContinuityBreak?: string;
   actions?: H3VisualSourceAction[];
   camera?: { framing?: string; position?: string; motion?: string; composition?: string };
   lighting?: string;
@@ -40,6 +53,64 @@ export interface H3VisualSource {
 export type H3VisualTimelineSource = H3VisualSource & {
   adoptedSpace?: string;
   adoptedDirection?: string;
+};
+
+const HAND_ACTION_EVIDENCE = /(?:左手|右手|双手|手指|手掌|手部|手中|手里|掌中|用手|握住|抓住|拿起|持有|托住|扶住|按下|推开|拉开|接过|递给|交给|放下|松开|拾起|捡起|\bhand\b|\bfinger\b|\bpalm\b|\bgrip\b|\bhold\b|\bpick up\b|\bpass\b|\btouch\b|\bpress\b)/iu;
+const HAND_OBJECT_MANIPULATION_EVIDENCE = /(?:(?:拧|旋转|转动|打开|关闭|按下|点击|点按|滑动|触碰|触摸|拆开|扣上|系上|解开|戴上|摘下|拿起|放回|放进|取出|收起|提起|递给|接过|交给).{0,8}(?:手机|杯|钥匙|笔|门|瓶盖|背包|道具|物件|按钮|屏幕|拉链)|\b(?:twist|turn|open|close|press|tap|swipe|touch|pick up|put down|hand over|remove|wear)\b.{0,24}\b(?:phone|cup|key|bottle|door|bag|button|screen|zipper)\b)/iu;
+
+/** Every shot must declare its visible actor inventory and matching hand states; hand-action entries also require complete post-action states. */
+export const h3VisualHandStateIssues = (sources: ReadonlyMap<number, H3VisualTimelineSource>): string[] => {
+  const issues: string[] = [];
+  for (const [shotIndex, source] of sources) {
+    const handStates = Array.isArray(source.handStates) ? source.handStates : [];
+    const visibleActors = (Array.isArray(source.visibleActors) ? source.visibleActors : []).map(inlineText).filter(Boolean);
+    if (!Array.isArray(source.visibleActors)) issues.push('第' + shotIndex + '镜缺少visibleActors数组；无可见人物时也应明确返回空数组。');
+    else if (source.visibleActors.some((actor) => !inlineText(actor))) issues.push('第' + shotIndex + '镜visibleActors包含空人物名称。');
+    const duplicateVisibleActor = visibleActors.find((actor, index) => visibleActors.indexOf(actor) !== index);
+    if (duplicateVisibleActor) issues.push('第' + shotIndex + '镜visibleActors中的人物“' + duplicateVisibleActor + '”重复。');
+    if (!Array.isArray(source.handStates)) issues.push('第' + shotIndex + '镜缺少handStates数组；无可见人物时也应明确返回空数组。');
+    const byActor = new Map<string, { leftHand: string; rightHand: string }>();
+    for (const state of handStates) {
+      if (!state || typeof state !== 'object') { issues.push('第' + shotIndex + '镜handStates包含无效项目。'); continue; }
+      const actor = inlineText(state.actor);
+      const left = inlineText(state.leftHand);
+      const right = inlineText(state.rightHand);
+      if (!actor || !left || !right) {
+        issues.push('第' + shotIndex + '镜 handStates 必须包含actor、leftHand、rightHand。');
+        continue;
+      }
+      if (byActor.has(actor)) issues.push('第' + shotIndex + '镜人物“' + actor + '”的handStates重复。');
+      byActor.set(actor, { leftHand: left, rightHand: right });
+    }
+    for (const actor of visibleActors) if (!byActor.has(actor)) {
+      issues.push('第' + shotIndex + '镜可见人物“' + actor + '”缺少对应的leftHand/rightHand状态。');
+    }
+    for (const actor of byActor.keys()) if (!visibleActors.includes(actor)) {
+      issues.push('第' + shotIndex + '镜handStates中的人物“' + actor + '”未列入visibleActors。');
+    }
+    const relevantActions = (Array.isArray(source.actions) ? source.actions : []).filter((action) => {
+      if (!action || typeof action !== 'object') return false;
+      if (action.handAction === true || action.handsAfter || action.requiresFreeHands?.length) return true;
+      if (action.handAction === false) return false;
+      // Legacy prose heuristic only for named actors; passive objects/camera do not consume hands.
+      if (!visibleActors.includes(inlineText(action.actor))) return false;
+      const text = [action.movement, action.visibleResult || ''].join(' ');
+      return HAND_ACTION_EVIDENCE.test(text) || HAND_OBJECT_MANIPULATION_EVIDENCE.test(text);
+    });
+    if (visibleActors.length && !handStates.length) {
+      issues.push('第' + shotIndex + '镜缺少切入时的双手状态。');
+    }
+    for (const action of relevantActions) {
+      const actor = inlineText(action.actor);
+      if (!actor || !byActor.has(actor)) {
+        issues.push('第' + shotIndex + '镜eventId=' + action.eventId + ' 缺少行动者“' + (actor || '未署名') + '”的切入双手状态。');
+      }
+      if (!inlineText(action.handsAfter?.leftHand) || !inlineText(action.handsAfter?.rightHand)) {
+        issues.push('第' + shotIndex + '镜eventId=' + action.eventId + ' 涉及手部/道具操作，但缺少handsAfter.leftHand/rightHand。');
+      }
+    }
+  }
+  return [...issues, ...validateH3HandContacts([...sources.values()])];
 };
 
 export function adoptH3ShotPresentation(
@@ -99,7 +170,10 @@ export function mergeH3VisualSources(
         const visibleResult = action.visibleResult?.trim() || '';
         const expression = action.expression?.trim() || '';
         const sound = action.sound?.trim();
-        const description = [movement && !movement.startsWith(subject) ? subject + movement : movement, visibleResult, expression]
+        const handsAfter = action.handsAfter
+          ? subject + '动作结束时，左手' + inlineText(action.handsAfter.leftHand) + '；右手' + inlineText(action.handsAfter.rightHand) + '。'
+          : '';
+        const description = [movement && !movement.startsWith(subject) ? subject + movement : movement, visibleResult, handsAfter, expression]
           .filter(Boolean).map((text) => /[。！？.!?]$/u.test(text) ? text : `${text}。`).join('');
         const silentCharacterIds = visualMetadata.get(eventId);
         return {
@@ -114,6 +188,8 @@ export function mergeH3VisualSources(
         };
       });
       const staging = inlineText(source.staging);
+      const handStateText = (source.handStates || []).map((state) =>
+        inlineText(state.actor) + '的左手：' + inlineText(state.leftHand) + '；右手：' + inlineText(state.rightHand) + '。').join(' ');
       const openingFrame = staging && staging !== '无' ? [
         staging, source.camera?.position, source.camera?.framing, source.camera?.composition, source.lighting,
       ].map(inlineText).filter((value) => value && value !== '无').join('\n') : undefined;
@@ -121,7 +197,7 @@ export function mergeH3VisualSources(
         ...shot,
         startSec: canonical.startSec,
         ...(openingFrame ? { openingFrame } : {}),
-        visualDescription: shotOpening(canonical, source) || shot.visualDescription,
+        visualDescription: [shotOpening(canonical, source), handStateText].filter(Boolean).join('\n') || shot.visualDescription,
         events: actions ? [...actions, ...shot.events.filter((event) => event.kind !== 'visual')] : shot.events,
       };
     }),

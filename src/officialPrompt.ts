@@ -207,7 +207,7 @@ export const buildOfficialH3References = (
   // the current dynamic clothing state always remains authoritative.
   responsibility: isNsfwPrivateProfileAsset(asset)
     ? nsfwPrivateReferenceResponsibility(asset)
-    : frozen?.responsibility || asset.visualAnchor || (asset.referenceEntityBinding
+    : frozen?.responsibility || asset.h3Use || asset.visualAnchor || (asset.referenceEntityBinding
       ? ({character:'facial features, hairstyle and wardrobe',location:'layout, depth and lighting',prop:'shape, material and color'})[asset.referenceEntityBinding.kind]
       : asset.prompt || undefined),
   });

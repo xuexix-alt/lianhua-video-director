@@ -9,6 +9,7 @@ import { isVideoDirectorMotionVideo } from '../videoMotionReferences';
 import { requestTextModel, parseModelJsonObject } from '../services/llm';
 import { newPlan, readShots, type RemixPlan, type RemixShot } from '../videoRemixModel';
 import { remixDraft, remixTarget, timeline } from '../videoRemix';
+import {H3AssetTools} from './H3AssetTools';
 import './VideoRemix.css';
 
 interface Props {
@@ -73,7 +74,7 @@ export default function VideoRemix({project,settings,update,navigate,send,onTela
       };
       signal.throwIfAborted();
       if(clip) {save(newPlan(asset.id,asset.durationSec),asset);switchVideo(asset.id);}
-      else save({cast:plan.cast.map((c,n)=>n===index?{...c,imageId:asset.id}:c)},asset);
+      else save({cast:plan.cast.map((c,n)=>n===index?{...c,imageId:asset.id,identity:undefined,use:undefined}:c)},asset);
     });
   }
   function generate(vision:boolean) {
@@ -150,7 +151,9 @@ export default function VideoRemix({project,settings,update,navigate,send,onTela
                 {i>0&&<select aria-label={'主体归属'+(i+1)} value={c.identity||''} onChange={e=>save({cast:plan.cast.map((a,n)=>i===n?{...a,identity:e.target.value}:a)})}>
                   <option value="">按资产关联识别</option><option value="separate">独立主体</option>
                   {plan.cast.slice(0,i).filter(a=>a.imageId&&a.imageId!==c.imageId).map((a,j)=><option key={j} value={a.imageId}>同一人 · {a.source}</option>)}</select>}
-                <input aria-label={'参考用途'+(i+1)} value={c.use||''} placeholder="参考用途，如正面五官、侧面发型" onChange={e=>save({cast:plan.cast.map((a,n)=>i===n?{...a,use:e.target.value}:a)})}/></>}
+                <input aria-label={'参考用途'+(i+1)} value={c.use||''} placeholder={image.h3Use||"参考用途，如正面五官、侧面发型"} onChange={e=>save({cast:plan.cast.map((a,n)=>i===n?{...a,use:e.target.value}:a)})}/>
+                <H3AssetTools asset={image} projectId={project.id} settings={settings} update={update}/>
+                {c.use&&<small>本镜用途优先，清空后沿用资产描述。</small>}</>}
               </div>
               <div>{fileButton('上传',i)}<button className="btn small" disabled={!!pending} onClick={()=>{
                 const unbind=(text:string)=>text.replace(/<Role (\d+)>/gu,(token,n)=>Number(n)===i+1?c.source:Number(n)>i+1?'<Role '+(Number(n)-1)+'>':token);

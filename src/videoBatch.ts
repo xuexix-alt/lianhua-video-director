@@ -1,3 +1,5 @@
+import {isVideoWorkflowReady} from './videoWorkflowLibrary';
+import {environmentId} from './comfyEnvironment';
 import { createVideoDirectorProjectSelector, rememberVideoRow, type VideoRowMemo } from './videoDirectorState';
 import { isVideoGenerationTask } from './generationTasks';
 import { videoTaskIsClearedStoppedHistory } from './videoTaskDeletionSafety';
@@ -79,6 +81,8 @@ export interface VideoBatchBuildOptions {
   /** Segment-specific format selection, independent of language/connection. */
   promptFormats?: Readonly<Record<string, VideoPromptFormat>>;
   includeStoryboardReferences?: boolean;
+  /** Existing continuity selections were confirmed against the original reference order. */
+  skipSceneDefaults?: Readonly<Record<string, unknown>>;
   backend?: VideoGenerationDraft['backend'];
   apiProfileId?: string;
   runningHubWorkflowId?: string;
@@ -422,7 +426,7 @@ export const videoBatchH3ReferenceContext = (
   draft: Pick<VideoGenerationDraft, 'backend' | 'apiProfileId' | 'workflowId' | 'runningHubWorkflowId' | 'referenceSlotRoles'> & Partial<Pick<VideoGenerationDraft, 'parameters'>>,
 ): VideoH3ReferenceContext => (
   draft.backend === 'comfyui'
-    ? { backend: 'comfyui', workflow: selectedComfyVideoWorkflow(settings, draft.workflowId), slotRoles: draft.referenceSlotRoles }
+    ? { backend: 'comfyui', server:environmentId(settings.comfyuiVideo?.baseUrl||''), workflow: selectedComfyVideoWorkflow(settings, draft.workflowId), slotRoles: draft.referenceSlotRoles }
     : { backend: 'api', api: videoConfiguredApiState(settings, { ...draft, parameters: draft.parameters || {} }).api, slotRoles: draft.referenceSlotRoles }
 );
 
@@ -469,6 +473,7 @@ export const videoBatchRequestFingerprint = (
     : undefined,
   language: draft.source?.language || 'zh',
   prompt: draft.prompt,
+  ...(draft.h3Delivery?.mods.length?{refmods:draft.h3Delivery.mods}:{}),
   references: referenceManifest(referenceUsageForConnection(draft, connectionIdentity, referenceOffset), assets, assetIndex),
   ...(draft.audioReferences?.length ? { audios: audioReferenceManifest(draft.audioReferences, assets, assetIndex) } : {}),
   ...(draft.videoReferences?.length ? { videos: motionReferenceManifest(draft.videoReferences, assets, assetIndex) } : {}),
@@ -503,6 +508,7 @@ const snapshotRequestFingerprint = (snapshot: VideoGenerationSnapshot): string =
     : undefined,
   language: snapshot.draft.source?.language || 'zh',
   prompt: snapshot.draft.prompt,
+  ...(snapshot.draft.h3Delivery?.mods.length?{refmods:snapshot.draft.h3Delivery.mods}:{}),
   references: snapshotReferenceManifest(snapshot),
   ...(snapshot.audios?.length ? { audios: snapshotAudioManifest(snapshot) } : {}),
   ...(snapshot.videos?.length ? { videos: snapshotMotionManifest(snapshot) } : {}),
@@ -729,19 +735,18 @@ const buildChoiceCandidate = (
   associateTasks = true,
   assetIndex?: VideoBatchAssetIndex,
 ): VideoBatchChoiceCandidate => {
+  const override = options.referenceOverrides?.[videoPromptChoiceKey(choice.storyboardId, choice.language, choice.promptFormat)];
   let draft = applyVideoPromptChoice(
     isolatedDraft(settings, options),
     choice,
     project,
     options.includeStoryboardReferences !== false,
+    override || options.skipSceneDefaults?.[segment.id] ? undefined : settings,
   );
   draft = {
     ...draft,
     name: `${draft.name || choice.label} · ${choice.language === 'zh' ? '中文' : 'English'}`,
   };
-  const override = options.referenceOverrides?.[
-    videoPromptChoiceKey(choice.storyboardId, choice.language, choice.promptFormat)
-  ];
   if (override) {
     const seen = new Set<string>();
     draft = {
@@ -756,7 +761,9 @@ const buildChoiceCandidate = (
       }),
     };
   }
-  draft = prepareVideoH3ReferenceDraft(project, draft, videoBatchH3ReferenceContext(settings, draft)).draft;
+  const context=videoBatchH3ReferenceContext(settings,draft);
+  // A removed target has no authoritative picture order, including a single-slot fallback.
+  if(context.backend!=='comfyui'||isVideoWorkflowReady(selectedComfyVideoWorkflow(settings,draft.workflowId)))draft=prepareVideoH3ReferenceDraft(project,draft,context).draft;
   const promptFingerprint = videoBatchPromptFingerprint(choice);
   const referenceFingerprint = videoBatchReferenceFingerprint(draft, project.assets, assetIndex);
   const requestFingerprint = videoBatchRequestFingerprint(
@@ -869,7 +876,7 @@ export const buildVideoBatchRows = (
         en: en ? buildChoiceCandidate(source, plan, segment, en, settings, options, !cache, cache?.assetIndex) : undefined,
       });
       const row = cache ? rememberVideoRow(cache.rows, segment.id, [source, plan, segment, settings, zh, en, options.backend, options.workflowId,
-        options.apiProfileId, options.runningHubWorkflowId, options.runningHubWebAppId, options.parameters, options.includeStoryboardReferences,
+        options.apiProfileId, options.runningHubWorkflowId, options.runningHubWebAppId, options.parameters, options.includeStoryboardReferences, options.skipSceneDefaults?.[segment.id],
         zh && options.referenceOverrides?.[zh.id as VideoPromptChoiceKey], en && options.referenceOverrides?.[en.id as VideoPromptChoiceKey]], build) : build();
       const associatedZh = associate(row.zh), associatedEn = associate(row.en);
       if (associatedZh === row.zh && associatedEn === row.en) return row;

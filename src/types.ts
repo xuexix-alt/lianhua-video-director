@@ -299,7 +299,8 @@ export interface H3PerformancePlan {
     /** Stable explicit label for a voice-only source absent from visual cast. */
     name?: string;
     presence?: 'visible' | 'offscreen';
-    visualDescription: string;
+    /** Present only when the writer supplied this shot's opening look. A voice supplement does not invent one. */
+    visualDescription?: string;
     voiceDescription?: string;
   }>;
   shots: Array<{
@@ -387,6 +388,8 @@ export interface StoryboardRevision {
   targetOutput?: TargetOutput;
   /** Seedance 2.5 official natural-language output, kept separate from H3. */
   seedance25Output?: Seedance25Output;
+  /** Wan 3.0 and HappyWan natural-language deliveries, independent of H3 and Seedance. */
+  modelPromptOutputs?: Partial<Record<ModelPromptFormat, ModelPromptOutput>>;
   /** Saved shot-count authority; absent in legacy revisions. */
   shotMode?: ShotMode;
   shotCount?: number;
@@ -510,6 +513,25 @@ export interface Seedance25Output {
   sequencePromptHandoff?: SequencePromptHandoffStamp;
 }
 
+export type ModelPromptFormat = 'wan3' | 'happywan';
+
+/** Persisted bilingual delivery for a model-native natural-language prompt. */
+export interface ModelPromptOutput {
+  targetId: ModelPromptFormat;
+  promptZh: string;
+  promptEn?: string;
+  durationSec: number;
+  sourceFingerprint: string;
+  boardSourceFingerprint?: string;
+  referenceManifest: Array<Record<string, unknown>>;
+  warnings: string[];
+  generatedAt: number;
+  entityId: string;
+  englishSourceFingerprint?: string;
+  englishError?: string;
+  sequencePromptHandoff?: SequencePromptHandoffStamp;
+}
+
 /** Optional current-use association, independent of generation provenance. */
 export interface AssetReferenceEntityBinding {
   kind: 'character' | 'location' | 'prop';
@@ -567,6 +589,9 @@ export interface ReferenceAsset extends StoryboardImageFrameMetadata {
   videoSourceTask?: VideoGenerationTask;
   sourceShotId?: string;
   prompt?: string;
+  h3Use?: string;
+  h3CloudMod?: import('./h3AssetDelivery').AssetMod;
+  h3TelaMod?: {name:string;strength:number;copies:number};
   visualAnchor?: string;
   imageVariant?: ImageVariant;
   /** Private-profile images never enter ordinary character/storyboard references. */
@@ -925,7 +950,7 @@ export interface VideoSegment {
 
 export interface VideoSequencePlan {
   /** Output preference only; absent on older plans means H3. */
-  generationPromptFormat?: 'h3' | 'seedance';
+  generationPromptFormat?: 'h3' | 'seedance' | 'wan3' | 'happywan';
   storyReferenceContext?: StoryReferenceContext;
   storyReferenceFingerprint?: string;
   id: string;
@@ -979,7 +1004,7 @@ export interface VideoSequencePlan {
  * sealed with its own storyboard identity and result fingerprint. */
 export interface SequencePromptHandoffStamp {
   /** Legacy stamps without this field describe the H3/canonical path. */
-  promptFormat?: 'seedance';
+  promptFormat?: 'seedance' | 'wan3' | 'happywan';
   version: 'sequence-prompt-handoff-v1';
   projectId: string;
   planId: string;
@@ -1088,6 +1113,8 @@ export interface Storyboard {
   targetOutput?: TargetOutput;
   /** On-demand Seedance 2.5 bilingual delivery, never overwrites H3 output. */
   seedance25Output?: Seedance25Output;
+  /** On-demand Wan 3.0 and HappyWan deliveries, independent of other formats. */
+  modelPromptOutputs?: Partial<Record<ModelPromptFormat, ModelPromptOutput>>;
   firstFrameAssetId?: string;
   lastFrameAssetId?: string;
   audioLedger?: AudioCue[];
