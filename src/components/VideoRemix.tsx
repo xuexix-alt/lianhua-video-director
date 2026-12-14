@@ -1,3 +1,4 @@
+import JzlEditPanel from './JzlEditPanel';
 import { useEffect, useRef, useState } from 'react';
 import type { AppSettings, Project, ReferenceAsset, ViewKey } from '../types';
 import type { VideoGenerationDraft } from '../videoGenerationTypes';
@@ -30,6 +31,7 @@ export default function VideoRemix({project,settings,update,navigate,send,onTela
   const plan = project.videoRemixes?.find(p=>p.videoId===id) || newPlan(id,video?.durationSec);
   const [pending,setPending] = useState<RemixShot[]>();
   const [count,setCount] = useState(6);
+  const [jzlEditor,setJzlEditor] = useState(false);
   const [busy,status] = useState('');
   const [error,warn] = useState('');
   const controller = useRef<AbortController>();
@@ -113,8 +115,10 @@ export default function VideoRemix({project,settings,update,navigate,send,onTela
     send(draft);
   }
   const fileButton=(label:string,index?:number)=><label className="btn small">{label}<input hidden type="file" accept={index===undefined?'video/*':'image/*'} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)upload(file,index);}}/></label>;
+  if(jzlEditor)return <JzlEditPanel project={project} settings={settings} initialVideoId={id} onBack={()=>setJzlEditor(false)} navigate={navigate} send={send}/>;
   return <div className="remix">
     <header><div><strong>参考片改编</strong>　{video ? shots.length+' 镜 · '+total+' 秒' : '选择视频开始'}</div>
+      <button className="btn" disabled={!!busy} onClick={()=>setJzlEditor(true)}>H3 全能编辑</button>
       <button className="btn small" onClick={()=>navigate('shot-workshop')}>去镜头工坊剪片</button>
       <button className="btn small" onClick={()=>navigate('assets')}>资产库</button>
       {onTela&&<button className="btn" disabled={!!busy||!!pending||!video||!shots.length} onClick={()=>onTela(full,total,shots.some(s=>!s.added)?id:undefined)}>送到 Tela 分窗</button>}
