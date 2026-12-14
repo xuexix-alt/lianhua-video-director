@@ -26,6 +26,8 @@ type AudioWorkflow = Pick<ComfyVideoWorkflowPreset, 'mapping'>;
 
 export const videoAudioSlotCount = (api: AudioApi, workflow?: AudioWorkflow): number => comfyEasyH3AudioCapacity(workflow) || videoAudioCapability(api).capacity;
 export const videoAudioBindingId = (api: AudioApi, slotIndex: number, workflow?: AudioWorkflow): string => {
+  const jzl = workflow?.mapping.videos?.find(binding=>binding.inputName==='jzl_video_1');
+  if (jzl) return JSON.stringify([jzl.nodeId, 'jzl_audio_1']);
   const media = workflow?.mapping.easyH3Media;
   if (media) return JSON.stringify([media.nodeId, 'audio_' + String(slotIndex + 1)]);
   if (isReelBoxVideoApi(api)) return `reelbox-audio-${slotIndex + 1}`;
