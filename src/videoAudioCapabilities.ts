@@ -14,7 +14,7 @@ export interface VideoAudioCapability {
 export const videoAudioCapability = (api: AudioApi, backend: VideoGenerationDraft['backend'] = 'api', workflow?: Pick<ComfyVideoWorkflowPreset, 'mapping'>): VideoAudioCapability => {
   const comfyCapacity = backend === 'comfyui' ? comfyEasyH3AudioCapacity(workflow) : 0;
   if (comfyCapacity) return { status: 'supported', capacity: comfyCapacity,
-    reason: '参考音频会接入 Easy H3 Media 的音频槽。' };
+    reason: workflow?.mapping.videos?.[0]?.inputName==='jzl_video_1'?'参考音频会接入 JZL 素材总线的音频1。':'参考音频会接入 Easy H3 Media 的音频槽。' };
   if (backend !== 'api') return { status: 'unsupported', capacity: 0, reason: '当前视频连接尚未实现参考音频传输；可以继续使用文字声线描述。' };
   if (!api) return { status: 'unknown', capacity: 0, reason: '尚未选择视频连接，参考音频能力未确定。' };
   if (isReelBoxVideoApi(api)) {
