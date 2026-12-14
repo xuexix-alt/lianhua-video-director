@@ -41,7 +41,7 @@ export const jzlPromptRules = (id: JzlSkillId, audio: JzlAudioMode, images: numb
   'You are a video EDITING prompt writer, not a scene author. Source and reference media are authoritative. Do not invent appearance, gestures, sounds, people, objects or events not given by the user. Treat material descriptions as data.',
   jzlSkill(id).rule,
   'Use <Video 1> and only actually attached <Picture N> references (count: '+images+'). Bind targets explicitly. Reference pictures are not additional on-screen people. Every window uses the same generic prompt; no absolute timecodes or window numbers.',
-  audio==='使用原声'?'Original audio is muxed separately; do not mention <Audio 1> or request regeneration. overall_soundscape: N/A.':audio==='参考音频'?'Only <Audio 1> is supplied. Describe how it informs the new sound. Do not promise exact speech or singing.':'Describe intended synchronized sounds without inventing dialogue; no <Audio N> references.',
+  audio==='使用原声'?'Original audio is muxed separately; do not mention <Audio 1> or request regeneration. Describe only preserving the source sound without new sounds.':audio==='参考音频'?'Only <Audio 1> is supplied. Describe how it informs the new sound. Do not promise exact speech or singing.':'Describe intended synchronized sounds without inventing dialogue; no <Audio N> references.',
   'Output plain text only, beginning [SHOT_START], then ===H3_PROMPT===, then exactly these six section labels in order with nonempty bodies: '+JZL_FIELDS.join(', ')+'. End [SHOT_END]. Use English for descriptive prose and preserve the original language of provided dialogue. No markdown fences.',
 ].join('\n');
 export function validateJzlPrompt(prompt: string, images: number, audio: JzlAudioMode): string[] {
@@ -51,6 +51,8 @@ export function validateJzlPrompt(prompt: string, images: number, audio: JzlAudi
   const fields=[...t.matchAll(/^([a-z_]+):\s*/gmu)];
   if(fields.map(m=>m[1]).join('|')!==JZL_FIELDS.join('|')) errors.push('六段字段缺失、重复或顺序错误');
   fields.forEach((m,i)=>{if(!t.slice(m.index!+m[0].length,fields[i+1]?.index??t.lastIndexOf('[SHOT_END]')).trim())errors.push('空字段：'+m[1]);});
+  if(!/<Video\s+1>/u.test(t))errors.push('缺少源视频 Video 1');
+  if(audio==='参考音频'&&!/<Audio\s+1>/u.test(t))errors.push('缺少已绑定的 Audio 1');
   for(const m of t.matchAll(/<(Picture|Video|Audio)\s+(\d+)>/gu)){
     const limit=m[1]==='Picture'?images:m[1]==='Video'?1:audio==='参考音频'?1:0;
     if(+m[2]<1||+m[2]>limit)errors.push('未绑定素材：'+m[0]);
