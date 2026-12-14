@@ -508,6 +508,12 @@ export const resolveComfyVideoOutputs = (
 ): { outputs: ComfyVideoOutput[]; warning?: string; issue?: string } => {
   const outputNodeId = workflow?.mapping.outputNodeId;
   const boundOutputs = collectComfyVideoOutputs(historyEntry, baseUrl, outputNodeId);
+  if (outputNodeId && boundOutputs.length && isJzlMapping(workflow?.mapping)) {
+    const merged = boundOutputs.filter(file => /_merged_\d+_\./iu.test(file.filename));
+    if (merged.length === 1) return { outputs: merged };
+    if (!merged.length && boundOutputs.length === 1) return { outputs: boundOutputs };
+    return { outputs: [], issue: 'JZL 联合采样已有分段，但未找到唯一拼接成片。分段仍保留在 ComfyUI 输出目录，请检查 XB 拼接日志；不自动重跑。' };
+  }
   if (outputNodeId && boundOutputs.length) return { outputs: boundOutputs };
   const outputs = outputNodeId ? collectComfyVideoOutputs(historyEntry, baseUrl) : boundOutputs;
   // Pending jobs normally have no outputs. Do not repeatedly parse a possibly
