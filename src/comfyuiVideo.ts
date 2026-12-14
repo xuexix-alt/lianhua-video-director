@@ -1,3 +1,4 @@
+import { bindJzlEdit, isJzlMapping, jzlMapping } from './jzlVideoEditor';
 import type { ComfyEasyH3MediaMapping, ComfyVideoInputBinding, ComfyVideoMapping, ComfyVideoWorkflowPreset, VideoGenerationRuntime, VideoImageReference } from './videoGenerationTypes';
 import type { VideoGenerationTask } from './types';
 import { assertVideoReferenceSlots, videoReferenceSlotIndex } from './videoReferenceSlots';
@@ -86,7 +87,7 @@ const easyH3LoaderSpecs = {
 type EasyH3MediaKind = keyof typeof easyH3LoaderSpecs;
 
 export const comfyEasyH3AudioCapacity = (workflow?: Pick<ComfyVideoWorkflowPreset, 'mapping'>): number =>
-  workflow?.mapping.easyH3Media ? easyH3LoaderSpecs.audio.capacity : 0;
+  isJzlMapping(workflow?.mapping) ? 1 : workflow?.mapping.easyH3Media ? easyH3LoaderSpecs.audio.capacity : 0;
 
 const easyH3Port = (kind: EasyH3MediaKind, slot: number): string => kind + '_' + String(slot + 1);
 const easyH3InputNames = (kind: EasyH3MediaKind): string[] =>
@@ -97,6 +98,11 @@ const easyH3VideoMedia = new Map<string, ComfyEasyH3MediaMapping | undefined>();
 /** Effective slots are derived from the executable graph. The saved API JSON
  * and user-authored bindings remain the source for managing or exporting it. */
 export const withComfyEasyH3Media = (workflow: ComfyVideoWorkflowPreset): ComfyVideoWorkflowPreset => {
+  if (isJzlMapping(workflow.mapping)) return workflow;
+  // JZL uses a serialized media bus rather than individual loader inputs.
+  if (workflow.workflowJson.includes('JZL_MiniMaxVideoEdit')) {
+    try { const mapping = jzlMapping(parseComfyVideoWorkflow(workflow.workflowJson)); if (mapping) return { ...workflow, mapping }; } catch { /* incomplete workflow draft */ }
+  }
   if (workflow.mapping.easyH3Media) return workflow;
   const identity = JSON.stringify([workflow.workflowJson, workflow.mapping.outputNodeId,
     workflow.mapping.images, workflow.mapping.videos]);
@@ -268,6 +274,8 @@ const conditioningUses = (nodes: ComfyVideoNodeMap): Map<string, Set<Conditionin
 /** Video-only importer: never substitutes image generation seeds, frame counts or dimensions. */
 export const importComfyVideoWorkflow = (text: string): { workflowJson: string; mapping: ComfyVideoMapping } => {
   const nodes = parseComfyVideoWorkflow(text);
+  const jzl = jzlMapping(nodes);
+  if (jzl) return { workflowJson: JSON.stringify(nodes, null, 2), mapping: jzl };
   const preferred = preferredVideoOutput(nodes);
   const included = preferred ? ancestors(nodes, preferred[0]) : new Set(Object.keys(nodes));
   const uses = conditioningUses(nodes);
@@ -414,8 +422,17 @@ export const bindComfyVideoWorkflow = (
   videoReferences?: readonly import('./videoMotionTypes').VideoMotionReference[],
   uploadedAudios: string[] = [],
   audioReferences?: readonly import('./videoAudioTypes').VideoAudioReference[],
+  preflight = false,
 ): ComfyVideoNodeMap => {
   const nodes = structuredClone(parseComfyVideoWorkflow(preset.workflowJson));
+  if (jzlMapping(nodes)) {
+    if (references) {
+      if (references.length !== uploadedImages.length) throw Error('JZL 参考图上传数量不一致');
+      if (references.some((ref,i)=>videoReferenceSlotIndex(ref,i)!==i)) throw Error('JZL 参考图必须从图片1连续排列');
+    }
+    if (videoReferences?.some(ref=>ref.slotIndex!==0)||audioReferences?.some(ref=>ref.slotIndex!==0)) throw Error('JZL 仅使用视频1和音频1');
+    return bindJzlEdit(nodes,prompt,uploadedImages,uploadedVideos,uploadedAudios,parameters,preflight);
+  }
   if (!preset.mapping.prompt.length) throw new Error('请绑定视频工作流的提示词输入节点。');
   if (uploadedImages.length > preset.mapping.images.length) throw new Error(`工作流只有 ${preset.mapping.images.length} 个图片输入，已选择 ${uploadedImages.length} 张；请调整选图或映射，不会丢弃图片。`);
   if (references) {
